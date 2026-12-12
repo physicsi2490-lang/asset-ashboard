@@ -1,9 +1,9 @@
 // 가계부(자산 증식): 매일 수입·지출을 적고, 일·월·년 합계와 자산이 얼마나 늘었는지 그래프로 봅니다.
 // 소비 패턴과 절약 팁은 앱이 직접 계산해요 (AI 없이). Claude가 써 준 팁이 있으면 settings/bookTips 에서 함께 보여요.
-import * as db from './db.js?v=202612122346';
-import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612122346';
-import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612122346';
-import { bars, area, donut } from './charts.js?v=202612122346';
+import * as db from './db.js?v=202612122355';
+import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612122355';
+import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612122355';
+import { bars, area, donut } from './charts.js?v=202612122355';
 
 export const IN = ['월급', '부수입', '용돈', '이자·배당', '환급·지원금', '기타 수입'];
 export const OUT = ['식비', '카페·간식', '장보기', '교통·차량', '주거·관리비', '통신', '쇼핑', '의료·건강', '교육', '경조사·선물', '여가·여행', '보험', '구독', '기타 지출'];
@@ -24,6 +24,7 @@ function solRows() {
   return db.all('solEntries').filter(e => e.who === me && e.date).map(e => ({ id: 'sol-' + e.id, date: e.date, kind: e.kind === 'out' ? 'out' : 'in', cat: e.kind === 'out' ? '기타 지출' : '부수입', amount: Math.abs(+e.amount || 0) * (e.kind !== 'out' && +e.amount < 0 ? -1 : 1), memo: e.source || e.cat, sol: true }));
 }
 const all = () => db.all('book').concat(solRows());
+export const rows = all;
 const sum = l => l.reduce((s, e) => s + sv(e), 0);
 const inc = l => l.filter(e => kindOf(e) === 'in').reduce((s, e) => s + sv(e), 0);
 const exp = l => -l.filter(e => kindOf(e) === 'out').reduce((s, e) => s + sv(e), 0);
@@ -108,7 +109,9 @@ export function render(el) {
   }
   el.innerHTML = head + body + `<p class="mut sm">${S().withSol ? '쏠쏠 부수입(내 기록)도 수입에 함께 넣어 계산해요.' : '쏠쏠 부수입은 따로 계산해요.'} <button class="txt" data-act="bkSol">${S().withSol ? '빼고 보기' : '합쳐 보기'}</button>${mine.length ? '' : ' · 첫 기록을 남겨 보세요.'}</p>
     <button class="fab pri" data-act="bkAdd" aria-label="가계부 기록 추가">＋ 기록</button>`;
+  el.querySelector('.hero')?.insertAdjacentHTML('afterend', aiCard());
 }
+const aiCard = () => `<div class="card aientry"><div class="t"><b>✨ AI 가계부</b><small>캡처·말로 자동 기록하고, 가계부에게 물어보기 (Gemini)</small></div><div class="row tight"><button class="pri" data-act="bkAi">📷 캡처로 기록</button><button data-act="bkAsk">💬 묻기</button></div></div>`;
 const pnav = (k, t) => `<div class="pnav bkswipe"><button data-act="bkPrev${k}" aria-label="이전">‹</button><b>${t}</b><button data-act="bkNext${k}" aria-label="다음">›</button></div>`;
 function list(l, withDate) {
   let last = '', h = '';
@@ -166,6 +169,7 @@ document.addEventListener('click', async e => {
   if (a === 'bkAdd') sheet({ kind: 'out', date: mode === 'd' ? day : today() });
   else if (a === 'bkDel') confirmTwice(b, async () => { closeSheet(); await db.del('book', b.dataset.id); toast('삭제했어요'); });
   else if (/^bk(Prev|Next)[MYD]$/.test(a)) step(a.slice(-1), a.includes('Next') ? 1 : -1);
+  else if (a === 'bkAi' || a === 'bkAsk') (await import('./bookai.js?v=202612122355')).open(a === 'bkAsk' ? 'ask' : 'rec');
   else if (a === 'bkSol') { await db.put('settings', { ...S(), id: 'book', withSol: !S().withSol }); }
 });
 // 맨 위(기간·요약 카드)를 옆으로 밀면 전/다음 기간으로

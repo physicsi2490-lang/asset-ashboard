@@ -1,13 +1,13 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612122346';
-import * as db from './db.js?v=202612122346';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612122346';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612122346';
-import * as yen from './yen.js?v=202612122346';
-import * as ipo from './ipo.js?v=202612122346';
-import * as sol from './sol.js?v=202612122346';
-import * as book from './book.js?v=202612122346';
-import * as stk from './stocks.js?v=202612122346';
-import * as reorder from './reorder.js?v=202612122346';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612122355';
+import * as db from './db.js?v=202612122355';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612122355';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612122355';
+import * as yen from './yen.js?v=202612122355';
+import * as ipo from './ipo.js?v=202612122355';
+import * as sol from './sol.js?v=202612122355';
+import * as book from './book.js?v=202612122355';
+import * as stk from './stocks.js?v=202612122355';
+import * as reorder from './reorder.js?v=202612122355';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' },
@@ -187,6 +187,7 @@ async function doImport(t) {
 }
 
 /* ---------- 설정 ---------- */
+const hasGem = () => { try { return !!localStorage.getItem('gemKey'); } catch { return false; } };
 function renderSettings(el) {
   const H = db.all('history').sort((a, b) => b.id.localeCompare(a.id)), mode = db.storeMode();
   el.innerHTML = `<h1>설정</h1>
@@ -196,6 +197,7 @@ function renderSettings(el) {
     ${H.map(h => `<div class="ev"><b>${h.id.replace('-', '년 ')}월</b><span class="mut sm">${h.manual ? '직접 입력' : '자동'}</span><span class="when num">${won(h.net)}</span>${h.manual ? `<button class="txt dan" data-act="delHist" data-id="${h.id}">삭제</button>` : ''}</div>`).join('') || '<div class="none">아직 기록이 없어요.</div>'}</div>
   <div class="card"><h2>아래 탭 고르기</h2><p class="mut sm">자주 쓰는 탭만 켜 두세요. 꺼도 기록은 그대로 남아요. 아래 탭을 <b>길게 누르고 옆으로 끌면</b> 자리를 바꿀 수 있어요.</p>
     ${tabOrder().map(t => { const n = TABS.find(x => x[0] === t)[1]; return t === 'home' ? `<label class="item chk"><input type="checkbox" checked disabled><span class="t"><b>${n}</b><small>홈은 항상 보여요</small></span></label>` : `<label class="item chk"><input type="checkbox" data-tab="${t}" ${(uiSet().hide || []).includes(t) ? '' : 'checked'}><span class="t"><b>${n}</b></span></label>`; }).join('')}</div>
+  <div class="card"><h2>AI (Gemini) 키</h2><p class="mut sm">가계부의 「✨ AI 가계부」(캡처 자동 기록·묻기)에 쓰는 무료 키예요. 키는 이 기기에만 저장돼요.</p><p class="${hasGem() ? 'pos' : 'mut'}">${hasGem() ? '✓ 이 기기에 키가 들어 있어요' : '아직 키가 없어요'}</p><div class="row"><button data-act="aiKey">${hasGem() ? '키 바꾸기' : '키 넣기 (방법 안내)'}</button></div></div>
   <div class="card"><h2>백업</h2><p class="mut sm">전체 데이터를 글로 복사해 보관하거나, 붙여넣어 가져올 수 있어요.</p>
     <div class="row"><button data-act="exportCopy">전체 데이터 복사</button></div>
     <textarea id="importText" placeholder="백업한 글을 여기에 붙여넣기"></textarea><div class="row"><button data-act="importDo">가져오기</button></div></div>`;
@@ -209,6 +211,7 @@ document.addEventListener('click', async e => {
   else if (a === 'pasteImport') { let t = ''; try { t = await navigator.clipboard.readText(); } catch { } if (!t) { b.closest('.card').querySelector('details')?.setAttribute('open', ''); return toast('붙여넣기 권한이 없어요. 아래 칸에 직접 붙여넣어 주세요'); } await doImport(t); }
   else if (a === 'welcomeHide') { hideWelcome = true; localStorage.setItem('hideWelcome', '1'); render(); }
   else if (a === 'moveImport') await doImport($('#moveText').value);
+  else if (a === 'aiKey') (await import('./bookai.js?v=202612122355')).openKey();
   else if (a === 'login') { try { await db.login(); } catch (err) { toast('로그인하지 못했어요: ' + (err?.code || err?.message || '')); } }
   else if (a === 'logout') confirmTwice(b, () => db.logout());
   else if (a === 'holdAdd') { $('#holdRows').insertAdjacentHTML('beforeend', stk.holdRow()); $('#holdRows .hrow:last-child input')?.focus(); }

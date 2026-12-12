@@ -67,3 +67,7 @@ js/app.js             홈·자산·설정, 화면 전환, 월별 순자산 기�
 - `book` 목록: {date, kind in/out, cat, amount, memo}. 일·월·년 보기, 달력, 지출 도넛, 달마다 남은 돈 막대, 누적 자산 선 그래프.
 - 쏠쏠 부수입(내 기록)은 기본으로 수입에 합쳐 계산 (settings/book.withSol).
 - 소비 패턴·팁은 앱이 규칙으로 계산. `settings/bookTips` {text, date}가 있으면 "Claude의 조언"으로 함께 보여 줌.
+- ✨ AI 가계부 (js/bookai.js + js/gem.js): 캡처 여러 장(6장씩 나눠 처리)·메모·말하기로 수입/지출 자동 인식, 크게 보기·자르기, 말로 고치기, 가계부에게 묻기 대화.
+  - Gemini 무료 키를 사용자가 앱에서 직접 넣음. 키는 그 기기의 localStorage(`gemKey`)에만 저장되고 백업·Firestore·저장소에 올라가지 않음.
+  - 모델 이름이 바뀌어도 되게 gemini-flash-latest → 2.5-flash → flash-lite 순으로 시도(404/429/5xx면 다음).
+  - 묻기 대화는 그 기기 localStorage(`bookChat`)에 최근 40개.
