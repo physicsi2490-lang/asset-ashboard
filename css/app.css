@@ -234,6 +234,9 @@ html.noai .ai{display:none!important}
 .hold .t{flex:1;min-width:0}.hold .t b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hold .t small{color:var(--mut);font-size:12px}
 .hold .a{text-align:right}.hold .a b{display:block;font-size:14px}.hold .a small{font-size:12px}
 .hold.foot{border-bottom:0}.hold.foot small{flex:1}
-.hrow{align-items:flex-end;gap:6px}.hrow label{margin:0}.hrow .txt{min-width:36px}
+.hrow{align-items:flex-end;gap:6px}.hrow label.grow{position:relative}
+.sugg{position:absolute;left:0;right:0;top:100%;z-index:30;margin-top:4px;background:#1a1f29;border:1px solid rgba(255,255,255,.12);border-radius:12px;max-height:280px;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.sugg button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:11px 12px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.05);color:inherit;text-align:left;font:inherit;border-radius:0}
+.sugg button small{color:var(--mut);font-size:12px}.hrow label{margin:0}.hrow .txt{min-width:36px}
 .stockbox{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:rgba(0,0,0,.15)}
 .holds .up{color:#ff5b5b}.holds .dn{color:#4d94ff}

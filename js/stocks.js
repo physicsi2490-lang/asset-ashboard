@@ -1,6 +1,6 @@
 // 주식 계좌: 보유 종목(코드·수량·평균단가) + 예수금. 시세는 예약 작업이 shared/prices/items 에 넣어 줍니다.
-import * as db from './db.js?v=202612121513';
-import { esc, num } from './util.js?v=202612121513';
+import * as db from './db.js?v=202612121517';
+import { esc, num } from './util.js?v=202612121517';
 
 export const isKR = c => /^\d[0-9A-Z]{5}$/.test(c);
 export const norm = c => String(c || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -13,6 +13,19 @@ const NAMES = { 삼성전자: '005930', 삼성전자우: '005935', SK하이닉�
 const CODE_NAME = Object.fromEntries(Object.entries(NAMES).reverse().map(([n, c]) => [c, n]));
 /** 보여 줄 종목 이름: 시세에 들어온 이름 → 입력한 이름 → 아는 이름 → (모르면) 코드 */
 export const nameOf = h => { const c = resolve(h.code) || h.code, p = db.get('prices', c); return p?.name || h.name || CODE_NAME[c] || (isName(h.code) ? h.code : '') || c; };
+let LIST = [], BYNAME = new Map();
+/** 종목 목록을 불러와 이름 찾기·자동완성에 써요 */
+export async function loadList() { if (LIST.length) return; const l = await db.stockList(); if (l.length) { LIST = l; BYNAME = new Map(l.map(([c, n]) => [norm(n), c])); } }
+/** 자동완성: 입력한 글자가 들어간 종목 (앞부분이 맞는 것 먼저) */
+export function suggest(q) {
+  const k = norm(q); if (!k) return [];
+  const pool = new Map(LIST.map(([c, n]) => [c, n]));
+  for (const [n, c] of Object.entries(NAMES)) if (!pool.has(c)) pool.set(c, n);
+  for (const p of db.all('prices')) if (p.code && isKR(p.code) && p.name && !pool.has(p.code)) pool.set(p.code, p.name);
+  const out = [];
+  for (const [c, n] of pool) { const nn = norm(n); const i = nn.indexOf(k); if (i >= 0 || c.startsWith(k)) out.push([c, n, i === 0 || c.startsWith(k) ? 0 : 1, nn.length]); }
+  return out.sort((a, b) => a[2] - b[2] || a[3] - b[3]).slice(0, 8);
+}
 const okCode = c => /^[0-9A-Z.\-]{1,12}$/.test(c);
 // 국내 ETF 브랜드로 시작하거나 한글·&가 있으면 국내 종목 이름으로 봐요 (예: TIGERS&P500, KODEX200)
 export const KR_ETF = /^(KODEX|TIGER|SOL|ACE|RISE|KBSTAR|HANARO|ARIRANG|PLUS|KIWOOM|KOSEF|TIMEFOLIO|WON|BNK|UNICORN|1Q|TRUSTON|HK|FOCUS|마이다스)/;
@@ -22,6 +35,7 @@ export function resolve(input) {
   const c = norm(input); if (!c) return '';
   if (NAMES[c]) return NAMES[c];
   if (okCode(c) && !isName(c)) return c;
+  if (BYNAME.has(c)) return BYNAME.get(c);
   if (db.get('prices', c)) return c;
   const hit = db.all('prices').find(p => p.id && isKR(p.id) && norm(p.name) === c);
   if (hit) return hit.id;
@@ -68,23 +82,26 @@ export function holdingsHtml(a) {
 }
 
 /** 입력 시트: 종목 줄 */
-export const holdRow = (h = {}) => `<div class="row hrow"><label class="grow">종목 (코드·이름·티커)<input name="h_code" value="${esc(h.code ? (h.name || CODE_NAME[h.code] || h.code) : '')}" placeholder="005930·삼성전자·AAPL" autocapitalize="characters" maxlength="12"></label>
+export const holdRow = (h = {}) => `<div class="row hrow"><label class="grow">종목 (코드·이름·티커)<input name="h_code" value="${esc(h.code ? (h.name || CODE_NAME[h.code] || h.code) : '')}" placeholder="005930·삼성전자·AAPL" autocapitalize="characters" autocomplete="off" maxlength="40"><div class="sugg" hidden></div></label>
   <label style="width:6.5em">수량<input name="h_qty" inputmode="decimal" value="${h.qty ?? ''}"></label>
   <label style="width:8em">평균단가(선택)<input name="h_avg" inputmode="decimal" value="${h.avg ?? ''}" placeholder="원 / $"></label>
   <button type="button" class="txt dan" data-act="holdRm" aria-label="종목 빼기">×</button></div>`;
 export function stockSection(a) {
-  return `<div class="stockbox"${a.cat === 'stock' ? '' : ' hidden'}><p class="sub">보유 종목</p><p class="mut sm">종목 이름(예: 삼성전자)이나 종목코드(005930), 해외 티커(AAPL)와 수량만 넣으면 총 금액은 시세로 자동 계산돼요. 평균단가를 넣으면 수익률도 보여 드려요. 종목 이름은 시세를 가져올 때 채워져요.</p>
+  return `<div class="stockbox"${a.cat === 'stock' ? '' : ' hidden'}><p class="sub">보유 종목</p><p class="mut sm">종목 이름(예: 삼성전자)이나 종목코드(005930), 해외 티커(AAPL)와 수량만 넣으면 총 금액은 시세로 자동 계산돼요. 평균단가를 넣으면 수익률도 보여 드려요. 종목 칸에 이름 첫 글자를 넣으면 맞는 종목이 떠요. 눌러서 고르세요.</p>
     <div id="holdRows">${(a.holdings?.length ? a.holdings : [{}]).map(holdRow).join('')}</div>
     <div class="row"><button type="button" data-act="holdAdd">+ 종목 추가</button></div>
     <label>예수금(원, 선택)<input name="cash" data-money inputmode="numeric" value="${num(a.cash) ? w(num(a.cash)) : ''}" placeholder="주문 가능 현금"></label></div>`;
 }
 /** 시트에서 종목 읽기 */
+export function suggestHtml(q) {
+  return suggest(q).map(([c, n]) => `<button type="button" data-act="pickStock" data-name="${esc(n)}"><b>${esc(n)}</b><small>${esc(c)}</small></button>`).join('');
+}
 export function readHoldings(fd) {
   const c = fd.getAll('h_code'), q = fd.getAll('h_qty'), v = fd.getAll('h_avg'), out = [];
   out.bad = [];
   c.forEach((raw, i) => { const qty = num(q[i]); if (!String(raw).trim() || !(qty > 0)) return; const code = resolve(raw);
     if (!code) { out.bad.push(String(raw).trim()); return; }
-    const nm = String(raw).trim().replace(/\s+/g, '');
+    const nm = String(raw).trim().replace(/\s+/g, ' ');
     out.push({ code, ...(isName(nm) ? { name: nm } : {}), qty, avg: num(v[i]) || 0, market: isKR(code) || isName(code) ? 'KR' : 'US' }); });
   return out;
 }

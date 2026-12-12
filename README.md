@@ -51,5 +51,8 @@ js/sol.js             쏠쏠 장부
 js/app.js             홈·자산·설정, 화면 전환, 월별 순자산 기록
 ```
 
+- 종목 자동완성: 예약 작업이 `python3 tools/stocklist.py`로 국내 주식·ETF 전체 목록을 `shared/stocklist/items/all`에 넣고, 앱이 하루 한 번 받아 둡니다(네트워크 허용: m.stock.naver.com, finance.naver.com).
+- 설치형 앱: `manifest.webmanifest`(PNG 아이콘 192·512·maskable)와 `sw.js`(저장하지 않는 서비스 워커)로 크롬·삼성 인터넷에서 「앱 설치」가 돼요.
+
 ## 고칠 때 주의
 - 휴대폰이 예전 파일을 쓰지 않도록 js 파일을 import할 때 `?v=날짜시각`을 붙여요. 파일을 바꾸면 모든 `?v=` 값을 새 값으로 한꺼번에 바꿔 주세요 (index.html 포함).
