@@ -240,3 +240,11 @@ html.noai .ai{display:none!important}
 .sugg button small{color:var(--mut);font-size:12px}.hrow label{margin:0}.hrow .txt{min-width:36px}
 .stockbox{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:rgba(0,0,0,.15)}
 .holds .up{color:#ff5b5b}.holds .dn{color:#4d94ff}
+
+/* 길게 눌러 순서 바꾸기 */
+.acct{position:relative}.acct > .item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.acct:has(.grip) > .item{padding-right:44px}
+.grip{position:absolute;right:4px;top:0;height:62px;width:36px;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:18px;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;opacity:.7}
+.acct.dragging{position:relative;z-index:20;transition:none}
+.acct.dragging > .item{box-shadow:0 12px 30px rgba(0,0,0,.5);outline:2px solid #d9b26a;transform:scale(1.02)}
+body.sorting{-webkit-user-select:none;user-select:none}

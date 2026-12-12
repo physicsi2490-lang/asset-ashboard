@@ -1,4 +1,4 @@
-import { man, won, esc } from './util.js?v=202612121517';
+import { man, won, esc } from './util.js?v=202612121539';
 
 export const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 export const signed = n => (n < 0 ? '−' : n > 0 ? '+' : '') + man(Math.abs(n)) + '원';
