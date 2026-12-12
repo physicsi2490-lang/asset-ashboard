@@ -1,0 +1,4 @@
+# 실제 금액이 담긴 백업은 절대 올리지 마세요
+*백업*.json
+*.backup.json
+.DS_Store
