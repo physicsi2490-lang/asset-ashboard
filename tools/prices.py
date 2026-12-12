@@ -4,10 +4,11 @@
 앱 사용자가 보유 종목을 저장하면 shared/prices/want/<코드> 에 종목 코드만 올라옵니다(누가 가졌는지는 없음).
 이 스크립트는 그 목록의 현재가를 가져와 shared/prices/items/<코드> 에 씁니다. 앱은 이 값을 읽어 평가금액을 계산해요.
 - 한국 종목(6자리 코드, 예 005930·069500): 네이버 증권 m.stock.naver.com
-- 해외 종목(티커, 예 AAPL·QQQ)과 원·달러 환율(USDKRW): stooq.com (안 되면 Yahoo Finance)
+- 해외 종목(티커, 예 AAPL·QQQ): Yahoo Finance (클라우드에서 429로 자주 막혀 불안정)
+- 원·달러 환율(USDKRW): wise.com 실시간 환율 (안 되면 네이버 증권 환율)
 사용법: python3 tools/prices.py            → 마지막 줄에 요약, 실패한 코드는 "FAIL 코드 이유"로 출력
         python3 tools/prices.py --dry      → 가져오기만 하고 쓰지 않음
-필요 환경 변수: fs.py와 같음. 네트워크 허용: m.stock.naver.com, stooq.com (선택: query1.finance.yahoo.com)
+필요 환경 변수: fs.py와 같음. 네트워크 허용: m.stock.naver.com, wise.com, query1.finance.yahoo.com
 """
 import json, os, re, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(__file__))
@@ -44,29 +45,40 @@ def yahoo(sym):
     return {'code': sym, 'market': 'US', 'name': m.get('shortName') or m.get('longName') or sym, 'price': price,
             'prev': num(m.get('chartPreviousClose') or m.get('previousClose')) or price, 'currency': m.get('currency') or 'USD', 'src': 'yahoo'}
 
-def stooq(sym, code, market='US', name=None):
-    """stooq 무료 CSV 시세. sym 예: aapl.us, usdkrw"""
-    with urllib.request.urlopen(urllib.request.Request(f'https://stooq.com/q/l/?s={sym}&f=sd2t2ohlcvn&h&e=csv', headers=UA), timeout=20) as r:
-        rows = [l.split(',') for l in r.read().decode('utf-8', 'replace').strip().splitlines()]
-    if len(rows) < 2: raise ValueError('응답 없음')
-    d = dict(zip([h.strip().lower() for h in rows[0]], [v.strip() for v in rows[1]]))
-    price = num(d.get('close'))
-    if not price: raise ValueError('가격 없음(N/D)')
-    return {'code': code, 'market': market, 'name': name or d.get('name') or code, 'price': price, 'currency': 'USD' if market == 'US' else 'KRW',
-            'date': d.get('date') or '', 'src': 'stooq'}
-
 def overseas(c):
-    try: return stooq(c.lower().replace('.', '-') + '.us', c)
+    """해외 종목은 Yahoo (stooq은 2026-12 기준 봇 확인 화면으로 막힘). 429면 잠깐 쉬고 한 번 더."""
+    try: return yahoo(c)
     except Exception as e1:
+        time.sleep(4)
         try: return yahoo(c)
-        except Exception as e2: raise ValueError(f'stooq: {e1} / yahoo: {e2}')
+        except Exception as e2: raise ValueError(f'yahoo: {e2}')
+
+def wise_fx():
+    """wise.com 무료 실시간 환율 (USD→KRW). 전일 값은 24시간 전 시세로."""
+    j = get_json('https://wise.com/rates/live?source=USD&target=KRW')
+    price = num(j.get('value'))
+    if not price: raise ValueError('가격 없음')
+    d = {'code': 'USDKRW', 'market': 'FX', 'name': '원/달러 환율', 'price': price, 'currency': 'KRW', 'src': 'wise'}
+    try:
+        h = get_json('https://wise.com/rates/history+live?source=USD&target=KRW&length=2&resolution=hourly&unit=day')
+        day = [x for x in h if num(x.get('value')) and x.get('time', 0) <= j.get('time', 0) - 86400000 + 3600000]
+        if day: d['prev'] = num(day[-1]['value'])
+    except Exception: pass
+    return d
+
+def naver_fx():
+    j = get_json('https://m.stock.naver.com/front-api/marketIndex/productDetail?category=exchange&reutersCode=FX_USDKRW')['result']
+    price = num(j.get('closePrice'))
+    if not price: raise ValueError('가격 없음')
+    diff = num(j.get('fluctuations')) or 0
+    return {'code': 'USDKRW', 'market': 'FX', 'name': '원/달러 환율', 'price': price, 'prev': price - diff, 'currency': 'KRW', 'src': 'naver'}
 
 def usdkrw():
-    try: return stooq('usdkrw', 'USDKRW', 'FX', '원/달러 환율')
-    except Exception as e1:
-        try:
-            d = yahoo('KRW=X'); d.update(code='USDKRW', market='FX', name='원/달러 환율', currency='KRW'); return d
-        except Exception as e2: raise ValueError(f'stooq: {e1} / yahoo: {e2}')
+    errs = []
+    for f in (wise_fx, naver_fx):
+        try: return f()
+        except Exception as e: errs.append(f'{f.__name__}: {e}')
+    raise ValueError(' / '.join(errs))
 
 def main():
     dry = '--dry' in sys.argv
@@ -83,7 +95,7 @@ def main():
     for c in codes:
         try:
             d = usdkrw() if c == 'USDKRW' else naver(c) if is_kr(c) else overseas(c)
-            if 'prev' not in d:  # stooq은 전일 종가가 없어서, 날짜가 바뀌면 지난 값을 전일 종가로 씀
+            if "prev" not in d:  # 전일 값이 없으면, 날짜가 바뀌면 지난 값을 전일 종가로 씀
                 old = fs._req(f'{BASE()}/items/{c}', token=t)
                 o = fs.doc_out(old) if old else {}
                 if o.get('price') and o.get('date') and d.get('date') and o['date'] < d['date']: d['prev'] = o['price']
