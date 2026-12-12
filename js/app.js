@@ -1,12 +1,13 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612121546';
-import * as db from './db.js?v=202612121546';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612121546';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612121546';
-import * as yen from './yen.js?v=202612121546';
-import * as ipo from './ipo.js?v=202612121546';
-import * as sol from './sol.js?v=202612121546';
-import * as stk from './stocks.js?v=202612121546';
-import * as reorder from './reorder.js?v=202612121546';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612121835';
+import * as db from './db.js?v=202612121835';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612121835';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612121835';
+import * as yen from './yen.js?v=202612121835';
+import * as ipo from './ipo.js?v=202612121835';
+import * as sol from './sol.js?v=202612121835';
+import * as book from './book.js?v=202612121835';
+import * as stk from './stocks.js?v=202612121835';
+import * as reorder from './reorder.js?v=202612121835';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' },
@@ -33,7 +34,7 @@ function snapshot() {
 }
 
 /* ---------- 라우팅 ---------- */
-const VIEWS = ['home', 'assets', 'yen', 'ipo', 'sol', 'settings'];
+const VIEWS = ['home', 'assets', 'yen', 'ipo', 'sol', 'book', 'settings'];
 let view = 'home';
 function route() {
   if (location.hash.startsWith('#join=')) { sessionStorage.setItem('joinCode', location.hash.slice(6)); history.replaceState(null, '', '#sol'); }
@@ -45,7 +46,7 @@ function route() {
 addEventListener('hashchange', route);
 
 /* ---------- 아래 탭: 보이기/숨기기, 길게 눌러 자리 바꾸기 (계정마다 settings/ui 에 저장) ---------- */
-const TABS = [['home', '홈'], ['yen', '엔화'], ['ipo', '공모주'], ['sol', '쏠쏠'], ['assets', '자산']];
+const TABS = [['home', '홈'], ['yen', '엔화'], ['ipo', '공모주'], ['sol', '쏠쏠'], ['book', '가계부'], ['assets', '자산']];
 const uiSet = () => db.get('settings', 'ui') || {};
 function tabOrder() { const o = (uiSet().tabs || []).filter(t => TABS.some(x => x[0] === t)); return [...o, ...TABS.map(x => x[0]).filter(t => !o.includes(t))]; }
 function applyNav() {
@@ -58,7 +59,7 @@ function render(force) {
   if (!force && document.activeElement?.matches?.('section input, section textarea, section select')) { pendingRender = true; return; }
   $('#todayLabel').textContent = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
   const el = $(`section[data-v=${view}]`);
-  ({ home: renderHome, assets: renderAssets, yen: yen.render, ipo: ipo.render, sol: sol.render, settings: renderSettings })[view](el);
+  ({ home: renderHome, assets: renderAssets, yen: yen.render, ipo: ipo.render, sol: sol.render, book: book.render, settings: renderSettings })[view](el);
 }
 let pendingRender = false;
 document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && !document.activeElement?.matches?.('section input, section textarea, section select')) { pendingRender = false; render(); } }, 50));
