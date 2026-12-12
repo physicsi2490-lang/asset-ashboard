@@ -56,7 +56,7 @@ export function render(el) {
   const ml = Object.entries(s.done.reduce((m, l) => { const k = l.sellDate.slice(0, 7); (m[k] ??= { p: 0, n: 0 }).p += proceeds(l) - cost(l); m[k].n++; return m; }, {})).sort((a, b) => b[0].localeCompare(a[0]));
   const mx = Math.max(1, ...ml.map(x => Math.abs(x[1].p)));
   el.innerHTML = `
-  <div class="chead"><h1>엔화 환테크</h1><div class="row tight"><label class="btn pri file">토스 캡처 올리기<input type="file" id="yenFile" accept="image/*" multiple hidden></label><button data-act="yenTrade">+ 직접 입력</button></div></div>
+  <div class="chead"><h1>엔화 환테크</h1><div class="row tight"><label class="btn pri file ai">토스 캡처 올리기<input type="file" id="yenFile" accept="image/*" multiple hidden></label><button data-act="yenTrade">+ 직접 입력</button></div></div>
   <p class="mut sm" id="yenOcr">싸게 사서, 목표가에 같은 수량을 팝니다. 환율은 모두 100엔당 원 기준이에요.</p>
   <div id="yenReview"></div>
   <div class="kpis">

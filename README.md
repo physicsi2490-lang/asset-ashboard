@@ -14,8 +14,10 @@
 폰에서는 아래 탭바, 태블릿·PC처럼 넓은 화면에서는 오른쪽 메뉴로 바뀝니다.
 
 ## 데이터와 개인정보
-claude.ai 앱(Artifact)으로 열면 Claude 계정 저장소에 저장되어 폰과 태블릿이 자동으로 맞춰집니다.
-GitHub Pages 등 그 밖의 곳에서 열면 그 브라우저(localStorage)에만 저장됩니다.
+- claude.ai 앱(Artifact)으로 열면 Claude 계정 저장소에 저장됩니다.
+- GitHub Pages에서 열면 `js/firebase-config.js`에 적힌 무료 Firebase(Firestore)에 구글 로그인으로 저장되어 폰과 태블릿이 자동으로 맞춰집니다. 보안 규칙은 `firestore.rules`(본인 uid만 읽기·쓰기)를 Firebase 콘솔 → Firestore → 규칙에 붙여 넣습니다.
+- 둘 다 아니면 그 브라우저(localStorage)에만 저장됩니다.
+- 캡처 AI 인식은 Claude 안에서 열었을 때만 보입니다.
 저장소가 공개(public)이므로 실제 금액이 담긴 파일(백업 JSON 등)은 절대 커밋하지 마세요.
 
 ## 배포 (GitHub Pages, 무료)
@@ -35,7 +37,9 @@ python3 -m http.server 8000
 index.html            화면 뼈대
 css/app.css           다크·골드 테마, 반응형 레이아웃
 js/util.js            금액 포맷, 날짜, CSV 파서
-js/db.js              저장소 (claude.ai db 동기화, 없으면 localStorage)
+js/db.js              저장소 (claude.ai db / Firebase / localStorage)
+js/fb.js              Firebase SDK 묶음 (firebase 13.5.0, app·auth·firestore)
+js/firebase-config.js Firebase 웹 앱 설정값
 js/ui.js              입력 시트, 토스트, 공통 화면 조각
 js/charts.js          외부 라이브러리 없는 SVG 차트 (도넛·추이·막대, 터치 툴팁)
 js/yen.js             엔화 환테크

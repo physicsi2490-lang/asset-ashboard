@@ -67,10 +67,10 @@ export function render(el) {
     <div class="card hero sm"><span class="lab">${view === 'all' ? '가족 전체 · ' : esc(label(view)) + ' · '}${cur.getMonth() + 1}월 순수익</span><div class="fig num">${sgn(sum)}</div>
       <div class="delta">${psum ? `지난달보다 ${won(sum - psum)} ${sum >= psum ? '더 벌었어요' : '적어요'} · ` : ''}${y}년 누적 ${sgn(ysum)}</div>
       <div class="split3 two"><div><small>수입</small><b class="num pos">${won(inc)}</b></div><div><small>지출</small><b class="num neg">${won(exp)}</b></div></div></div>
-    <div class="card"><div class="chead"><h2>기록하기</h2><div class="row tight"><label class="btn file">캡처 첨부<input type="file" id="solFile" accept="image/*" multiple hidden></label><button data-act="solAdd">직접 추가</button></div></div>
-      <textarea id="solMemo" placeholder="캡처를 올리거나 적어 주세요.&#10;예) 기프티콘 3,800원에 사서 4,300원에 팔았음">${esc(memoText)}</textarea>
+    <div class="card"><div class="chead"><h2>기록하기</h2><div class="row tight"><label class="btn file ai">캡처 첨부<input type="file" id="solFile" accept="image/*" multiple hidden></label><button data-act="solAdd">직접 추가</button></div></div>
+      <textarea id="solMemo" class="ai" placeholder="캡처를 올리거나 적어 주세요.&#10;예) 기프티콘 3,800원에 사서 4,300원에 팔았음">${esc(memoText)}</textarea>
       <div class="thumbs">${imgs.map((f, i) => `<span><img src="${f.url}" alt="첨부 ${i + 1}"><button type="button" data-act="solImgRm" data-i="${i}" aria-label="빼기">×</button></span>`).join('')}</div>
-      <div class="row"><button class="pri grow" data-act="solAi">AI로 정리하기</button></div><p class="mut sm" id="solStatus"></p>
+      <div class="row ai"><button class="pri grow" data-act="solAi">AI로 정리하기</button></div><p class="mut sm" id="solStatus"></p>
       ${cands.length ? `<div class="cands">${cands.map((c, i) => `<div class="cand"><b>${i + 1}. ${kindOf(c) === 'out' ? '지출' : '수입'} ${won(c.amount)} · ${esc(c.cat)}</b><small>${esc(c.date)} · ${esc(label(c.who))} · ${esc(c.source)}${c.memo ? ' · ' + esc(c.memo) : ''}${c._dup ? ' · <span class="neg">같은 기록이 이미 있어요</span>' : ''}</small><div class="row tight"><button type="button" class="txt" data-act="candEdit" data-i="${i}">고치기</button><button type="button" class="txt dan" data-act="candRm" data-i="${i}">빼기</button></div></div>`).join('')}</div><div class="row"><button class="pri" data-act="candSave">모두 저장</button><button data-act="candClear">취소</button></div>` : ''}
     </div>
   </div>

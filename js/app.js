@@ -130,7 +130,7 @@ function acctSheet(id) {
 function renderSettings(el) {
   const H = db.all('history').sort((a, b) => b.id.localeCompare(a.id)), mode = db.storeMode();
   el.innerHTML = `<h1>설정</h1>
-  <div class="card"><h2>저장 위치</h2><p class="${mode === 'cloud' ? 'pos' : 'mut'}">${mode === 'cloud' ? '내 Claude 계정에 저장돼요. 폰·태블릿 어디서 열어도 같은 데이터가 보여요.' : '지금은 이 브라우저에만 저장돼요. Claude 안에서 열면 계정에 저장되고 기기끼리 동기화돼요.'}</p></div>
+  <div class="card"><h2>저장 위치</h2><p class="${mode === 'cloud' ? 'pos' : 'mut'}">${mode !== 'cloud' ? '지금은 이 브라우저에만 저장돼요.' : db.provider() === 'Firebase' ? `구글 계정(${esc(db.fbUser()?.email || '')})으로 Firebase에 저장돼요. 폰·태블릿 어디서 열어도 같은 데이터가 보여요.` : '내 Claude 계정에 저장돼요. 폰·태블릿 어디서 열어도 같은 데이터가 보여요.'}</p>${db.provider() === 'Firebase' ? '<div class="row"><button data-act="logout">로그아웃</button></div>' : ''}</div>
   <div class="card"><h2>월별 순자산 기록</h2><p class="mut sm">순자산은 매달 자동으로 기록돼요. 앱을 쓰기 전 달의 금액을 넣으면 추이 그래프에 함께 보여요.</p>
     <form class="row" id="histForm"><label>월<input name="ym" type="month"></label>${moneyIn('net', '순자산(원)', '')}<button>추가</button></form>
     ${H.map(h => `<div class="ev"><b>${h.id.replace('-', '년 ')}월</b><span class="mut sm">${h.manual ? '직접 입력' : '자동'}</span><span class="when num">${won(h.net)}</span>${h.manual ? `<button class="txt dan" data-act="delHist" data-id="${h.id}">삭제</button>` : ''}</div>`).join('') || '<div class="none">아직 기록이 없어요.</div>'}</div>
@@ -143,7 +143,9 @@ function renderSettings(el) {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, id = b.dataset.id;
-  if (a === 'addAcct') acctSheet();
+  if (a === 'login') { try { await db.login(); } catch (err) { toast('로그인하지 못했어요: ' + (err?.code || err?.message || '')); } }
+  else if (a === 'logout') confirmTwice(b, () => db.logout());
+  else if (a === 'addAcct') acctSheet();
   else if (a === 'editAcct') acctSheet(id);
   else if (a === 'delAcct') confirmTwice(b, async () => { closeSheet(); const old = await db.del('accounts', id); toast('삭제했어요', () => db.put('accounts', old)); });
   else if (a === 'delHist') await db.del('history', id);
@@ -157,11 +159,13 @@ document.addEventListener('submit', async e => {
 });
 let lastW = innerWidth; addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; later(); });
 
+if (!window.claude?.use) document.documentElement.classList.add('noai');
 route();
 db.connect(st => {
   const n = $('#syncNote');
   if (st === 'cloud') { cloudReady = true; n.hidden = true; syncLater(); snapshot(); }
   else if (st === 'slow') { n.hidden = false; n.textContent = '저장소 연결이 늦어지고 있어요. 잠시만 기다려 주세요.'; }
+  else if (st === 'login') { n.hidden = false; n.innerHTML = '폰·태블릿에서 같은 데이터를 보려면 구글 계정으로 로그인하세요. <button data-act="login">구글로 로그인</button>'; }
   else if (st === 'error') { n.hidden = false; n.textContent = '저장소에 연결하지 못했어요. 지금 입력하는 내용은 이 브라우저에만 저장돼요.'; }
   else { n.hidden = true; syncLater(); }
   later();

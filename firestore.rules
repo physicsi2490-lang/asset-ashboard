@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 내 데이터(users/<내 uid>/...)는 내 구글 로그인으로만 읽고 쓸 수 있어요.
+    match /users/{uid}/{list}/{docId} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
