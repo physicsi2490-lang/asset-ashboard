@@ -17,7 +17,7 @@
 - claude.ai 앱(Artifact)으로 열면 Claude 계정 저장소에 저장됩니다.
 - GitHub Pages에서 열면 `js/firebase-config.js`에 적힌 무료 Firebase(Firestore)에 구글 로그인으로 저장되어 폰과 태블릿이 자동으로 맞춰집니다. 보안 규칙은 `firestore.rules`를 Firebase 콘솔 → Firestore → 규칙에 붙여 넣습니다.
 - 여러 사람이 각자 구글 계정으로 씁니다. `users/<uid>/`는 본인만 읽고 씁니다. 공모주 일정은 `shared/ipo/feed`에 있어 로그인한 모두가 보고, 자동 작업 봇만 씁니다.
-- 주식 계좌: 자산 탭에서 종류를 「주식·ETF」로 고르고 종목코드(국내 6자리)·해외 티커, 수량, 평균단가를 넣으면 `shared/prices/want/<코드>`에 코드만 올라가고, 예약 작업이 `python3 tools/prices.py`로 네이버 증권·Yahoo Finance 시세를 `shared/prices/items/<코드>`에 씁니다(평일 장중 몇 차례). 앱은 이 시세로 평가금액·손익을 계산합니다.
+- 주식 계좌: 자산 탭에서 종류를 「주식·ETF」로 고르고 종목코드(국내 6자리)·해외 티커, 수량, 평균단가를 넣으면 `shared/prices/want/<코드>`에 코드만 올라가고, 예약 작업이 `python3 tools/prices.py`로 네이버 증권(국내)·stooq(해외·환율) 시세를 `shared/prices/items/<코드>`에 씁니다(평일 장중 몇 차례). 앱은 이 시세로 평가금액·손익을 계산합니다.
 - 쏠쏠 「함께 쓰기」: `books/<장부 id>` 문서의 `members`에 든 사람끼리 `solEntries`·`solMembers`를 함께 씁니다. 장부 id가 곧 초대 코드이고, 초대 링크는 `…/#join=<id>`입니다. 각자의 설정 `settings/sol.book`에 참여 중인 장부가 적힙니다.
 - 둘 다 아니면 그 브라우저(localStorage)에만 저장됩니다.
 - 캡처 AI 인식은 Claude 안에서 열었을 때만 보입니다.
