@@ -1,8 +1,8 @@
 // 쏠쏠: 가족 N잡 부수입 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612121835';
-import { esc, num, uid, today } from './util.js?v=202612121835';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612121835';
-import { bars } from './charts.js?v=202612121835';
+import * as db from './db.js?v=202612122340';
+import { esc, num, uid, today } from './util.js?v=202612122340';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612122340';
+import { bars } from './charts.js?v=202612122340';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 export const CATS_OUT = ['기프티콘·상품 구매', '리셀 상품 구매', '공모주·투자 비용', '환전·송금 수수료', '통신비·가입비', '카드 실적용 결제', '배송·교통비', '생활 소비', '기타 지출'];
@@ -90,7 +90,7 @@ export function render(el) {
       <div class="delta">${psum ? `지난달보다 ${won(sum - psum)} ${sum >= psum ? '더 벌었어요' : '적어요'} · ` : ''}${y}년 누적 ${sgn(ysum)}</div>
       <div class="split3 two"><div><small>수입</small><b class="num pos">${won(inc)}</b></div><div><small>지출</small><b class="num neg">${won(exp)}</b></div></div></div>
     <div class="card"><div class="chead"><h2>기록하기</h2><div class="row tight"><label class="btn file ai">캡처 첨부<input type="file" id="solFile" accept="image/*" multiple hidden></label><a class="btn noai-only" href="${AI_URL}" target="_blank" rel="noopener">✨ AI 정리</a><button class="noai-only" data-act="solPaste">붙여넣기</button><button data-act="solAdd">직접 추가</button></div></div>
-      <p class="mut sm noai-only">캡처 정리·쏠쏠에게 묻기는 <b>✨ AI 정리</b>(Claude)에서 해요. 거기서 보낸 기록은 1시간 안에 여기 나타나고, 바로 넣으려면 복사해서 <b>붙여넣기</b> 하세요.</p>
+      <p class="mut sm noai-only">캡처 정리·쏠쏠에게 묻기는 <b>✨ AI 정리</b>(Claude)에서 해요. 거기서 정리한 기록은 <b>복사</b> → 여기서 <b>붙여넣기</b>. 쏠쏠에게 물어보기 전에는 <button class="txt" data-act="solBookCopy">📋 장부 복사</button>를 눌러 쏠쏠 AI에 붙여 넣으면 최신 장부로 답해요.</p>
       <textarea id="solMemo" class="ai" placeholder="캡처를 올리거나 적어 주세요.&#10;예) 기프티콘 3,800원에 사서 4,300원에 팔았음">${esc(memoText)}</textarea>
       <div class="thumbs">${imgs.map((f, i) => `<span><img src="${f.url}" alt="첨부 ${i + 1}"><button type="button" data-act="solImgRm" data-i="${i}" aria-label="빼기">×</button></span>`).join('')}</div>
       <div class="row ai"><button class="pri grow" data-act="solAi">AI로 정리하기</button></div><p class="mut sm" id="solStatus"></p>
@@ -232,6 +232,14 @@ document.addEventListener('click', async e => {
   else if (a === 'candClear') { const ids = [...inboxUsed]; cands = []; inboxUsed = new Set(); for (const x of ids) await db.del('solInbox', x); rerender(); }
   else if (a === 'inboxLoad') { const docs = db.all('solInbox').filter(d => !inboxUsed.has(d.id)); for (const d of docs) { inboxUsed.add(d.id); takeItems(d.items); } rerender(); $('.cands')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   else if (a === 'solPaste') pasteSheet();
+  else if (a === 'solBookCopy') {
+    const clean = v => String(v ?? '').replace(/[|\n\r]+/g, ' ').trim();
+    const rows = entries().slice().sort((x, y) => (x.date || '').localeCompare(y.date || '')).map(e => [clean(e.date), kindOf(e), clean(e.cat), clean(e.source), Math.round(Math.abs(+e.amount || 0)), clean(e.who), clean(e.memo).slice(0, 60)].join('|')).join('\n');
+    const data = { at: Date.now(), me: S().me, members: members().map(m => ({ id: m.id, label: m.label })), rows };
+    const code = 'SOLBOOK1:' + btoa(Array.from(new TextEncoder().encode(JSON.stringify(data)), c => String.fromCharCode(c)).join(''));
+    try { await navigator.clipboard.writeText(code); toast(`장부 ${entries().length}건을 복사했어요. 쏠쏠 AI의 「장부 붙여넣기」에 붙여 넣으세요`); }
+    catch { openSheet(`<h2>장부 복사</h2><p class="mut sm">아래 글을 길게 눌러 「모두 선택」 → 「복사」 하세요.</p><textarea rows="5" readonly>${esc(code)}</textarea><div class="sact"><button type="button" data-act="close">닫기</button></div>`); }
+  }
   else if (a === 'candSave') { const ok = cands.filter(c => c.amount); for (const c of ok) { const { _dup, _src, ...r } = c; await db.put('solEntries', { ...r, created: Date.now() }); } const used = [...inboxUsed]; inboxUsed = new Set(); for (const x of used) await db.del('solInbox', x); cands = []; imgs = []; memoText = ''; toast(`${ok.length}건 저장했어요`); rerender(); }
   else if (a === 'solCsv') {
     const src = view === 'all' ? entries() : entries().filter(e => e.who === view);
