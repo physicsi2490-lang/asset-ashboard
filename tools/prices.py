@@ -20,7 +20,9 @@ import fs
 UA = {'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'}
 BASE = lambda: f"https://firestore.googleapis.com/v1/projects/{os.environ['FB_PROJECT_ID']}/databases/(default)/documents/shared/prices"
 is_kr = lambda c: bool(re.fullmatch(r'\d[0-9A-Z]{5}', c))
-is_name = lambda c: bool(re.search(r'[가-힣]', c))  # 사용자가 종목 이름(예: KODEX코스피100)으로 넣은 경우
+KR_ETF = re.compile(r'^(KODEX|TIGER|SOL|ACE|RISE|KBSTAR|HANARO|ARIRANG|PLUS|KIWOOM|KOSEF|TIMEFOLIO|WON|BNK|UNICORN|1Q|TRUSTON|HK|FOCUS)')
+# 사용자가 종목 이름(예: KODEX코스피100, TIGERS&P500)으로 넣은 경우. 앱의 isName과 같은 규칙
+is_name = lambda c: bool(re.search(r'[가-힣&]', c)) or (bool(KR_ETF.match(c)) and not is_kr(c))
 q = lambda c: urllib.parse.quote(c, safe='')
 
 def get_json(url):

@@ -1,11 +1,11 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612121504';
-import * as db from './db.js?v=202612121504';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612121504';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612121504';
-import * as yen from './yen.js?v=202612121504';
-import * as ipo from './ipo.js?v=202612121504';
-import * as sol from './sol.js?v=202612121504';
-import * as stk from './stocks.js?v=202612121504';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612121517';
+import * as db from './db.js?v=202612121517';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612121517';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612121517';
+import * as yen from './yen.js?v=202612121517';
+import * as ipo from './ipo.js?v=202612121517';
+import * as sol from './sol.js?v=202612121517';
+import * as stk from './stocks.js?v=202612121517';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' },
@@ -146,7 +146,8 @@ function acctSheet(id) {
       toast(!holdings.length ? '저장했어요' : wait ? '저장했어요. 새 종목 시세는 다음 자동 업데이트(6·10·13·16시) 때 채워져요' : '저장했어요. 시세는 하루 몇 번 자동으로 바뀌어요');
     });
   const f = $('#sForm'), sync = () => { const st = f.cat.value === 'stock', hasRows = st && [...f.querySelectorAll('[name=h_code]')].some(i => i.value.trim()); f.querySelector('.stockbox').hidden = !st; f.querySelector('.valbox').hidden = st && (hasRows || !legacy); };
-  f.oninput = sync; f.cat.onchange = sync;
+  f.oninput = e => { sync(); const i = e?.target; if (i?.name === 'h_code') { const box = i.parentElement.querySelector('.sugg'), h = stk.suggestHtml(i.value); box.innerHTML = h; box.hidden = !h; } };
+  f.cat.onchange = sync; stk.loadList();
 }
 
 /* ---------- 데이터 옮기기 (Claude 앱 → GitHub 앱) ---------- */
@@ -194,6 +195,7 @@ document.addEventListener('click', async e => {
   else if (a === 'logout') confirmTwice(b, () => db.logout());
   else if (a === 'holdAdd') { $('#holdRows').insertAdjacentHTML('beforeend', stk.holdRow()); $('#holdRows .hrow:last-child input')?.focus(); }
   else if (a === 'holdRm') { const r = b.closest('.hrow'); if ($$('#holdRows .hrow').length > 1) r.remove(); else r.querySelectorAll('input').forEach(i => i.value = ''); $('#sForm').oninput?.(); }
+  else if (a === 'pickStock') { const box = b.closest('.sugg'), i = box.parentElement.querySelector('input'); i.value = b.dataset.name; box.hidden = true; box.innerHTML = ''; i.blur(); }
   else if (a === 'addAcct') acctSheet();
   else if (a === 'editAcct') acctSheet(id);
   else if (a === 'toggleHold') { const o = !stk.open.has(id); o ? stk.open.add(id) : stk.open.delete(id); render(); }
