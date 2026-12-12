@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<meta name="description" content="엔화 환테크, 공모주, 쏠쏠 부수입까지 한 화면에서 보는 개인 통합 자산관리 대시보드">
+<title>자산 대시보드</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="glow" aria-hidden="true"></div>
+<div class="shell">
+  <main class="main" id="main">
+    <header class="top">
+      <div class="brand"><img src="icon.svg" alt="" width="34" height="34"><div><b>자산 대시보드</b><small id="todayLabel"></small></div></div>
+      <a class="iconbtn only-narrow" href="#settings" aria-label="설정">⚙</a>
+    </header>
+
+    <section data-v="home">
+      <div class="card hero">
+        <span class="lab">순자산</span>
+        <div class="fig num" id="heroTotal">0원</div>
+        <div class="delta" id="heroDelta"></div>
+        <div class="split3">
+          <div><small>총자산</small><b class="num" id="heroAssets">0</b></div>
+          <div><small>부채</small><b class="num neg" id="heroDebt">0</b></div>
+          <div><small>이번 달 부수입</small><b class="num" id="heroSide">0</b></div>
+        </div>
+      </div>
+      <div id="emptyHome" class="card empty" hidden>
+        <h3>아직 등록된 자산이 없어요</h3>
+        <p class="mut">자산 탭에서 계좌를 추가하거나, 화면이 어떻게 보이는지 예시 데이터로 먼저 둘러보세요.</p>
+        <div class="row center"><a class="btn pri" href="#assets">자산 추가하기</a><button data-act="sample">예시 데이터로 보기</button></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="chead"><h2>자산 비중</h2><span class="mut sm" id="allocNote"></span></div>
+          <div class="donutWrap"><div id="donut" class="donut"></div><div id="donutLegend" class="legend"></div></div>
+        </div>
+        <div class="card">
+          <div class="chead"><h2>월별 순자산 추이</h2><span class="mut sm">매달 자동 기록</span></div>
+          <div id="trend" class="chart"></div>
+        </div>
+      </div>
+      <h2 class="sect">투자</h2>
+      <div class="modules">
+        <a class="card mod" href="#yen"><span class="tag" style="--c:var(--s3)">엔화 환테크</span><b class="num" id="mYenVal">—</b><small id="mYenSub" class="mut"></small></a>
+        <a class="card mod" href="#ipo"><span class="tag" style="--c:var(--s2)">공모주</span><b class="num" id="mIpoVal">—</b><small id="mIpoSub" class="mut"></small></a>
+        <a class="card mod" href="#sol"><span class="tag" style="--c:var(--s7)">쏠쏠</span><b class="num" id="mSolVal">—</b><small id="mSolSub" class="mut"></small></a>
+      </div>
+    </section>
+
+    <section data-v="assets">
+      <div class="chead"><h1>자산·부채</h1><button class="pri" data-act="addAcct">+ 추가</button></div>
+      <p class="mut sm">은행·증권·연금·부동산·대출을 계좌 단위로 적어 두세요. 금액을 고치면 이번 달 기록이 함께 갱신됩니다. 엔화는 '엔화' 탭에서 자동으로 계산돼요.</p>
+      <div id="acctList"></div>
+    </section>
+
+    <section data-v="yen">
+      <div class="chead"><h1>엔화 환테크</h1><button class="pri" data-act="addLot">+ 거래</button></div>
+      <div class="kpis" id="yenKpis"></div>
+      <div class="card">
+        <div class="chead"><h2>현재 환율</h2><span class="mut sm" id="rateAt"></span></div>
+        <div class="row">
+          <label class="grow">100엔당 원<input id="rateIn" inputmode="decimal" placeholder="예: 905.3"></label>
+          <button data-act="saveRate">저장</button><button data-act="fetchRate">환율 불러오기</button>
+        </div>
+        <p class="mut sm" id="rateMsg">환율 불러오기는 무료 공개 환율(open.er-api.com, 하루 1회 갱신)을 씁니다. 은행 고시환율과 조금 다를 수 있어요.</p>
+      </div>
+      <div class="card">
+        <div class="chead"><h2>거래 내역</h2><a class="sm" id="yenLink" target="_blank" rel="noopener" hidden>내 환테크 앱 열기 ↗</a></div>
+        <div id="lotList"></div>
+      </div>
+    </section>
+
+    <section data-v="ipo">
+      <div class="chead"><h1>공모주</h1><a class="btn" id="ipoLink" target="_blank" rel="noopener">공모주 원큐 열기 ↗</a></div>
+      <div class="kpis" id="ipoKpis"></div>
+      <div class="grid2">
+        <div class="card"><div class="chead"><h2>월별 순수익</h2><span class="mut sm" id="ipoYear"></span></div><div id="ipoBars" class="chart"></div></div>
+        <div class="card"><div class="chead"><h2>다가오는 일정</h2></div><div id="ipoUpcoming"></div></div>
+      </div>
+      <div class="card">
+        <h2>공모주 원큐에서 가져오기</h2>
+        <p class="mut sm">공모주 원큐 → 자금·대출 탭 → <b>전체 데이터 복사</b>를 누른 뒤, 아래 칸에 붙여넣고 가져오기를 누르세요. 다시 가져오면 최신 내용으로 바뀝니다.</p>
+        <textarea id="ipoPaste" placeholder='{"app":"공모주 원큐", ...}'></textarea>
+        <div class="row"><button class="pri" data-act="ipoImport">가져오기</button><label class="btn file">파일에서<input type="file" id="ipoFile" accept=".json,.txt,application/json,text/plain" hidden></label><span class="mut sm" id="ipoMsg"></span></div>
+      </div>
+    </section>
+
+    <section data-v="sol">
+      <div class="chead"><h1>쏠쏠 부수입</h1><a class="btn" id="solLink" target="_blank" rel="noopener">쏠쏠 열기 ↗</a></div>
+      <div class="kpis" id="solKpis"></div>
+      <div class="grid2">
+        <div class="card"><div class="chead"><h2>월별 순수익</h2><span class="mut sm" id="solYear"></span></div><div id="solBars" class="chart"></div></div>
+        <div class="card"><div class="chead"><h2>올해 어디서 벌었나</h2></div><div id="solCats"></div></div>
+      </div>
+      <div class="card">
+        <h2>쏠쏠에서 가져오기</h2>
+        <p class="mut sm">쏠쏠 → 내역 → <b>CSV 복사</b>를 누른 뒤, 아래 칸에 붙여넣고 가져오기를 누르세요. 가져올 때마다 전체 내역이 최신으로 바뀝니다.</p>
+        <textarea id="solPaste" placeholder="날짜,누구,구분,분류,내용,금액,메모"></textarea>
+        <div class="row"><button class="pri" data-act="solImport">가져오기</button><label class="btn file">파일에서<input type="file" id="solFile" accept=".csv,text/csv,text/plain" hidden></label><span class="mut sm" id="solMsg"></span></div>
+      </div>
+    </section>
+
+    <section data-v="settings">
+      <h1>설정</h1>
+      <div class="card">
+        <h2>내 앱 주소</h2>
+        <p class="mut sm">각 투자 화면의 '열기' 버튼이 이 주소로 연결됩니다.</p>
+        <div class="form">
+          <label>공모주 원큐<input id="lnkIpo" type="url"></label>
+          <label>쏠쏠<input id="lnkSol" type="url"></label>
+          <label>엔화 환테크 (있다면)<input id="lnkYen" type="url" placeholder="https://"></label>
+        </div>
+        <div class="row"><button class="pri" data-act="saveLinks">저장</button></div>
+      </div>
+      <div class="card">
+        <h2>월별 기록</h2>
+        <p class="mut sm">순자산은 매달 자동으로 기록됩니다. 앱을 쓰기 전 달의 금액을 넣으면 추이 그래프에 함께 보여요.</p>
+        <div class="row"><label>월<input id="histYm" type="month"></label><label class="grow">순자산(만원)<input id="histVal" inputmode="numeric"></label><button data-act="addHist">추가</button></div>
+        <div id="histList"></div>
+      </div>
+      <div class="card">
+        <h2>백업</h2>
+        <p class="mut sm">데이터는 이 기기의 브라우저에만 저장되고 어디에도 올라가지 않습니다. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 꼭 백업해 두세요.</p>
+        <div class="row"><button data-act="export">백업 파일 저장</button><label class="btn file">백업 불러오기<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div>
+        <div class="row"><button class="ghost" data-act="sample" id="sampleBtn">예시 데이터 넣기</button><button class="ghost dan" data-act="wipe">모든 데이터 지우기</button></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="nav" id="nav" aria-label="메뉴">
+    <div class="navbrand only-wide"><img src="icon.svg" alt="" width="30" height="30"><b>자산 대시보드</b></div>
+    <a href="#home" data-t="home"><span class="ic">◎</span><span>홈</span></a>
+    <a href="#assets" data-t="assets"><span class="ic">▤</span><span>자산</span></a>
+    <a href="#yen" data-t="yen"><span class="ic">¥</span><span>엔화</span></a>
+    <a href="#ipo" data-t="ipo"><span class="ic">◆</span><span>공모주</span></a>
+    <a href="#sol" data-t="sol"><span class="ic">✦</span><span>쏠쏠</span></a>
+    <a href="#settings" data-t="settings" class="only-wide"><span class="ic">⚙</span><span>설정</span></a>
+  </nav>
+</div>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true"><div class="sbg" data-act="close"></div><form class="spanel" id="sForm" novalidate></form></div>
+<div class="tip" id="tip" role="status"></div>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
