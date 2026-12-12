@@ -1,9 +1,16 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // 자동 작업 전용 계정 (Firebase 이메일/비밀번호 사용자)
+    function isBot() {
+      return request.auth != null && request.auth.token.email == 'autobot@example.com';
+    }
     // 내 데이터(users/<내 uid>/...)는 내 구글 로그인으로만 읽고 쓸 수 있어요.
+    // 자동 작업 계정은 읽기와, 공모 일정·환율·설정 쓰기만 할 수 있어요.
     match /users/{uid}/{list}/{docId} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if isBot();
+      allow write: if isBot() && list in ['ipoFeed', 'yenRates', 'settings'];
     }
   }
 }
