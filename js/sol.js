@@ -62,7 +62,8 @@ export function render(el) {
   for (const e of rows) { if (e.date !== last) { last = e.date; list += `<div class="day">${md(e.date)} ${wd(e.date)}요일</div>`; } list += row(e); }
   const found = fq ? entries().filter(e => [e.source, e.memo, e.cat, label(e.who)].join(' ').toLowerCase().includes(fq.toLowerCase())).sort((a, b) => b.date.localeCompare(a.date)) : [];
   el.innerHTML = `<div class="chead"><h1>쏠쏠 부수입</h1><div class="row tight"><button data-act="solPrev" aria-label="이전 달">‹</button><b class="num">${y}년 ${cur.getMonth() + 1}월</b><button data-act="solNext" aria-label="다음 달">›</button></div></div>
-  <div class="chips">${[['all', '가족 전체'], ...ms.map(m => [m.id, m.label + (m.id === S().me ? ' (나)' : '')])].map(([v, t]) => `<button data-solv="${esc(v)}" aria-pressed="${v === view}">${esc(t)}</button>`).join('')}<button data-act="solMembers" class="ghost">✎ 가족 편집</button></div>
+  <div class="chips">${[['all', '가족 전체'], ...ms.map(m => [m.id, m.label + (m.id === S().me ? ' (나)' : '')])].map(([v, t]) => `<button data-solv="${esc(v)}" aria-pressed="${v === view}">${esc(t)}</button>`).join('')}<button data-act="solMembers" class="ghost">✎ 가족 편집</button>${canShare() ? `<button data-act="solShare" class="ghost">${db.shareState().book ? '👥 함께 쓰는 중' : '👥 함께 쓰기'}</button>` : ''}</div>
+  ${canShare() && pendingJoin() && !db.shareState().book ? `<div class="card move"><h2>쏠쏠 장부에 초대받았어요</h2><p class="mut sm">참여하면 초대한 사람과 쏠쏠 기록을 함께 보고 적을 수 있어요. 엔화·공모주·자산은 각자 따로예요.</p><div class="row"><button class="pri grow" data-act="solShare">참여하기</button><button data-act="joinDismiss">나중에</button></div></div>` : ''}
   <div class="grid2 wide-left">
     <div class="card hero sm"><span class="lab">${view === 'all' ? '가족 전체 · ' : esc(label(view)) + ' · '}${cur.getMonth() + 1}월 순수익</span><div class="fig num">${sgn(sum)}</div>
       <div class="delta">${psum ? `지난달보다 ${won(sum - psum)} ${sum >= psum ? '더 벌었어요' : '적어요'} · ` : ''}${y}년 누적 ${sgn(ysum)}</div>
@@ -118,6 +119,37 @@ function membersSheet() {
     });
 }
 
+
+/* ---------- 함께 쓰기 (공유 장부) ---------- */
+const canShare = () => db.storeMode() === 'cloud' && db.provider() === 'Firebase';
+const pendingJoin = () => sessionStorage.getItem('joinCode') || '';
+const shareLink = c => location.origin + location.pathname + '#join=' + c;
+function shareSheet() {
+  const { book, info } = db.shareState();
+  if (book) {
+    const names = (info?.members || []).map(u => info.names?.[u] || '이름 없음');
+    openSheet(`<h2>쏠쏠 함께 쓰기</h2><p>지금 <b>${names.length || 1}명</b>이 이 장부를 함께 써요${names.length ? ': ' + names.map(esc).join(', ') : ''}.</p>
+      <p class="mut sm">아래 링크를 카톡 등으로 보내면, 받은 사람이 자기 구글 계정으로 로그인해서 참여할 수 있어요. 함께 보는 건 쏠쏠뿐이고 엔화·공모주·자산은 각자 따로예요.</p>
+      <label>초대 링크<input id="shareLink" readonly value="${esc(shareLink(book))}"></label>
+      <div class="row"><button type="button" class="pri grow" data-act="shareCopy">링크 복사</button></div>
+      <div class="sact"><button type="button" class="dan" data-act="shareLeave">함께 쓰기 그만하기</button><button type="button" data-act="close">닫기</button></div>`);
+    return;
+  }
+  openSheet(`<h2>쏠쏠 함께 쓰기</h2><p class="mut sm">가족·친구와 쏠쏠 장부를 함께 쓸 수 있어요. 함께 보는 건 쏠쏠뿐이고, 엔화·공모주·자산은 각자 자기 것만 보여요.</p>
+    <h3>초대받았어요</h3><label>초대 링크 또는 코드<input name="code" value="${esc(pendingJoin())}" placeholder="받은 링크를 붙여넣기"></label>
+    <label class="item chk"><input type="checkbox" name="withMine" checked><span class="t"><b>내 기존 쏠쏠 기록도 함께 옮기기</b><small>끄면 내 기록은 내 개인 장부에만 남아요.</small></span></label>
+    <div class="row"><button class="pri grow">참여하기</button></div>
+    <h3 style="margin-top:22px">내가 만들어서 초대하기</h3><p class="mut sm">지금 내 쏠쏠 기록을 담은 공유 장부를 만들고, 초대 링크를 보낼 수 있어요.</p>
+    <div class="row"><button type="button" class="grow" data-act="shareCreate">공유 장부 만들기</button></div>
+    <div class="sact"><button type="button" data-act="close">닫기</button></div>`,
+    async fd => {
+      const code = String(fd.get('code') || '').trim(); if (!code) return toast('초대 링크나 코드를 넣어 주세요');
+      toast('참여하는 중이에요…');
+      try { await db.joinBook(code, !!fd.get('withMine')); sessionStorage.removeItem('joinCode'); closeSheet(); toast('함께 쓰기를 시작했어요'); }
+      catch (e) { console.error(e); toast(e?.message === 'code' ? '초대 코드가 맞지 않아요' : '참여하지 못했어요. 잠시 후 다시 해 주세요'); }
+    });
+}
+
 /* ---------- AI 정리 ---------- */
 async function aiRead() {
   const text = $('#solMemo').value.trim(), st = $('#solStatus');
@@ -154,6 +186,11 @@ document.addEventListener('click', async e => {
   else if (a === 'solEdit') { const it = db.get('solEntries', id); if (it) entrySheet(it); }
   else if (a === 'solDel') confirmTwice(b, async () => { closeSheet(); const old = await db.del('solEntries', id); toast('삭제했어요', () => db.put('solEntries', old)); });
   else if (a === 'solMembers') membersSheet();
+  else if (a === 'solShare') shareSheet();
+  else if (a === 'joinDismiss') { sessionStorage.removeItem('joinCode'); rerender(); }
+  else if (a === 'shareCopy') { const t = $('#shareLink').value; try { await navigator.clipboard.writeText(t); toast('링크를 복사했어요. 카톡 등으로 보내 주세요'); } catch { $('#shareLink').select(); toast('링크를 길게 눌러 복사해 주세요'); } }
+  else if (a === 'shareCreate') { b.disabled = true; toast('공유 장부를 만드는 중이에요…'); try { await db.createBook(); toast('만들었어요. 이제 초대 링크를 보내 보세요'); shareSheet(); } catch (err) { console.error(err); b.disabled = false; toast('만들지 못했어요. 잠시 후 다시 해 주세요'); } }
+  else if (a === 'shareLeave') confirmTwice(b, async () => { closeSheet(); await db.leaveBook(); toast('함께 쓰기를 그만뒀어요. 내 개인 장부로 돌아왔어요'); });
   else if (a === 'memberDel') confirmTwice(b, async () => { const n = entries().filter(x => x.who === id).length; if (n) { toast(`기록이 ${n}건 있어 삭제하지 않았어요. 기록을 먼저 옮기거나 지워 주세요.`); return; } closeSheet(); await db.del('solMembers', id); toast('삭제했어요'); });
   else if (a === 'solAi') aiRead();
   else if (a === 'solImgRm') { const it = imgs.splice(i, 1)[0]; if (it) URL.revokeObjectURL(it.url); rerender(); }

@@ -34,6 +34,7 @@ function snapshot() {
 const VIEWS = ['home', 'assets', 'yen', 'ipo', 'sol', 'settings'];
 let view = 'home';
 function route() {
+  if (location.hash.startsWith('#join=')) { sessionStorage.setItem('joinCode', location.hash.slice(6)); history.replaceState(null, '', '#sol'); }
   view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   $$('section[data-v]').forEach(s => s.classList.toggle('on', s.dataset.v === view));
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === view));
@@ -131,12 +132,14 @@ function acctSheet(id) {
 
 /* ---------- 데이터 옮기기 (Claude 앱 → GitHub 앱) ---------- */
 const mv = { msg: '', out: '' };
+let hideWelcome = localStorage.getItem('hideWelcome') === '1';
 const isEmpty = () => !db.all('ipos').length && !db.all('yenLots').length && !db.all('solEntries').length;
 function moveCard() {
-  if (db.storeMode() === 'cloud' && db.provider() === 'Firebase' && isEmpty()) return `<div class="card move"><h2>기존 데이터 가져오기</h2>
-    <ol class="steps"><li>Claude 안의 자산 대시보드를 열고, 홈 맨 위 <b>「GitHub 앱으로 옮기기」</b> 칸의 <b>「데이터 복사」</b>를 누르세요.</li><li>여기로 돌아와 아래 <b>「붙여넣고 가져오기」</b>를 누르세요.</li></ol>
-    <div class="row"><button class="pri grow" data-act="pasteImport">붙여넣고 가져오기</button></div>
-    <details><summary class="mut sm">버튼이 안 되면</summary><textarea id="moveText" placeholder="여기를 길게 눌러 붙여넣기"></textarea><div class="row"><button data-act="moveImport">가져오기</button></div></details></div>`;
+  if (db.storeMode() === 'cloud' && db.provider() === 'Firebase' && isEmpty() && !hideWelcome) return `<div class="card move"><h2>반가워요, ${esc(db.fbUser()?.name || '')}님 👋</h2>
+    <p class="mut sm">여기는 내 재테크를 굴리는 곳이에요. 내 기록은 나만 볼 수 있어요.</p>
+    <ol class="steps"><li><b>엔화</b> 탭: 엔화를 사고판 기록을 넣으면 목표가와 수익을 계산해 줘요.</li><li><b>공모주</b> 탭: 다가오는 공모주 일정이 자동으로 채워지고, 청약·수익을 기록할 수 있어요.</li><li><b>쏠쏠</b> 탭: 부수입 가계부예요. 가족·친구와 「함께 쓰기」도 돼요.</li></ol>
+    <div class="row"><button data-act="welcomeHide">알겠어요</button></div>
+    <details><summary class="mut sm">예전 백업이 있어요</summary><textarea id="moveText" placeholder="여기를 길게 눌러 붙여넣기"></textarea><div class="row"><button data-act="pasteImport">붙여넣고 가져오기</button><button data-act="moveImport">이 칸 내용 가져오기</button></div></details></div>`;
   if (db.provider() === 'Claude') return `<div class="card move"><h2>GitHub 앱으로 옮기기</h2><p class="mut sm">「데이터 복사」를 누른 뒤 GitHub 앱 홈의 「붙여넣고 가져오기」를 누르면 끝나요.</p>
     <div class="row"><button class="pri grow" data-act="moveCopy">데이터 복사</button></div>${mv.out ? `<textarea id="moveOut" readonly>${esc(mv.out)}</textarea>` : ''}<p class="mut sm" id="moveNote">${mv.msg}</p></div>`;
   return '';
@@ -166,6 +169,7 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act, id = b.dataset.id;
   if (a === 'moveCopy') { const t = JSON.stringify(db.exportAll()); try { await navigator.clipboard.writeText(t); mv.out = ''; mv.msg = '✓ 복사했어요. 이제 GitHub 앱 홈에서 「붙여넣고 가져오기」를 누르세요.'; toast('복사했어요'); } catch { mv.out = t; mv.msg = '자동 복사가 막혔어요. 위 칸을 길게 눌러 「모두 선택」 → 「복사」를 해 주세요.'; } render(); const o = $('#moveOut'); if (o) { o.focus(); o.select(); } }
   else if (a === 'pasteImport') { let t = ''; try { t = await navigator.clipboard.readText(); } catch { } if (!t) { b.closest('.card').querySelector('details')?.setAttribute('open', ''); return toast('붙여넣기 권한이 없어요. 아래 칸에 직접 붙여넣어 주세요'); } await doImport(t); }
+  else if (a === 'welcomeHide') { hideWelcome = true; localStorage.setItem('hideWelcome', '1'); render(); }
   else if (a === 'moveImport') await doImport($('#moveText').value);
   else if (a === 'login') { try { await db.login(); } catch (err) { toast('로그인하지 못했어요: ' + (err?.code || err?.message || '')); } }
   else if (a === 'logout') confirmTwice(b, () => db.logout());
