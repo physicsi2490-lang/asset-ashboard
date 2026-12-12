@@ -1,16 +1,38 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 자동 작업 전용 계정 (Firebase 이메일/비밀번호 사용자)
-    function isBot() {
-      return request.auth != null && request.auth.token.email == 'autobot@example.com';
-    }
-    // 내 데이터(users/<내 uid>/...)는 내 구글 로그인으로만 읽고 쓸 수 있어요.
-    // 자동 작업 계정은 읽기와, 공모 일정·환율·설정 쓰기만 할 수 있어요.
+    function signedIn() { return request.auth != null; }
+    function isBot() { return signedIn() && request.auth.token.email == 'autobot@example.com'; }
+    // 자동 엔화 알림은 이 계정(앱 주인)의 데이터만 읽고 씁니다.
+    function ownerUid() { return 'UWcK5RMnfTQnPYfxHeMhQjqJiNB2'; }
+
+    // 각자의 데이터: 본인만
     match /users/{uid}/{list}/{docId} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-      allow read: if isBot();
-      allow write: if isBot() && list in ['ipoFeed', 'yenRates', 'settings'];
+      allow read, write: if signedIn() && request.auth.uid == uid;
+      allow read: if isBot() && uid == ownerUid();
+      allow write: if isBot() && uid == ownerUid() && list in ['yenRates', 'settings'];
+    }
+
+    // 모두 함께 보는 공모주 일정: 로그인한 사람은 읽기, 자동 작업만 쓰기
+    match /shared/{feed}/{coll}/{docId} {
+      allow read: if signedIn();
+      allow write: if isBot();
+    }
+
+    // 쏠쏠 공유 장부: 초대 코드(장부 id)를 아는 사람이 스스로 참여, 참여자끼리만 읽고 쓰기
+    match /books/{book} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid
+                    && request.resource.data.members == [request.auth.uid];
+      allow update: if signedIn() && (
+        (request.auth.uid in resource.data.members
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'names']))
+        || (request.resource.data.members == resource.data.members.concat([request.auth.uid])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'names'])));
+      match /{list}/{docId} {
+        allow read, write: if signedIn() && list in ['solEntries', 'solMembers']
+          && request.auth.uid in get(/databases/$(database)/documents/books/$(book)).data.members;
+      }
     }
   }
 }

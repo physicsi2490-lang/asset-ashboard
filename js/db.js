@@ -1,6 +1,7 @@
 // 저장소
 // - claude.ai 안에서 열면: Claude 계정 저장소 (data/users/<id>/lists/<이름>/<문서 id>)
 // - 그 밖(GitHub Pages 등)에서 firebase-config.js가 채워져 있으면: Firebase Firestore (users/<uid>/<이름>/<문서 id>), 구글 로그인
+// - 공모주 일정은 shared/ipo/feed (모두 함께 봄), 쏠쏠은 공유 중이면 books/<코드>/
 // - 둘 다 아니면: 이 브라우저(localStorage)
 import { firebaseConfig } from './firebase-config.js';
 export const LISTS = ['accounts', 'history', 'settings', 'yenLots', 'yenRates', 'ipos', 'ipoFeed', 'loans', 'brokers', 'solEntries', 'solMembers'];
@@ -31,12 +32,12 @@ loadLocal();
 const clean = o => JSON.parse(JSON.stringify(o));
 export async function put(n, o) {
   data[n].set(o.id, o); emit(n);
-  if (cloud) { const { id, ...rest } = o; await cloud.set(n, id, clean(rest)); }
+  if (cloud) { if (READONLY(n)) return; const { id, ...rest } = o; await cloud.set(n, id, clean(rest)); }
   else saveLocal();
 }
 export async function del(n, id) {
   const old = data[n].get(id); data[n].delete(id); emit(n);
-  if (cloud) await cloud.del(n, id);
+  if (cloud) { if (!READONLY(n)) await cloud.del(n, id); }
   else saveLocal();
   return old;
 }
@@ -59,46 +60,116 @@ export async function connect(onStatus) {
   onStatus('local');
 }
 
-let fbAuth = null, F = null;
+let fbAuth = null, F = null, FS = null, user = null, cloudName = '';
 export const provider = () => cloudName;
-let cloudName = '';
+export const fbUser = () => user;
+// 쏠쏠 공유: settings/sol.book 이 있으면 쏠쏠 두 목록은 books/<book>/ 아래에서 함께 씁니다.
+// 공모주 일정(ipoFeed)은 모두가 같이 보는 shared/ipo/feed 에 있고, 자동 작업만 씁니다.
+const SOL = ['solEntries', 'solMembers'];
+let book = null, bookInfo = null, bookUnsub = null, rewatch = null;
+export const shareState = () => ({ book, info: bookInfo });
+function fbPath(n) {
+  if (n === 'ipoFeed') return ['shared', 'ipo', 'feed'];
+  if (book && SOL.includes(n)) return ['books', book, n];
+  return ['users', user.uid, n];
+}
+const READONLY = n => cloudName === 'Firebase' && n === 'ipoFeed';
 async function connectFirebase(onStatus) {
   try {
     F = await import('./fb.js');
     const app = F.initializeApp(firebaseConfig);
     fbAuth = F.getAuth(app);
-    const fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
+    FS = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
     try { await F.getRedirectResult(fbAuth); } catch { }
     let started = false;
     F.onAuthStateChanged(fbAuth, u => {
       if (!u) { if (!started) onStatus('login'); else location.reload(); return; }
       if (started) return; started = true;
-      const api = { set: (n, id, v) => F.setDoc(F.doc(fs, 'users', u.uid, n, id), v), del: (n, id) => F.deleteDoc(F.doc(fs, 'users', u.uid, n, id)) };
-      user = { email: u.email, uid: u.uid };
-      subscribe(n => F.collection(fs, 'users', u.uid, n), (q, ok, bad) => F.onSnapshot(q, ok, bad), api, onStatus, 'Firebase');
+      user = { email: u.email, uid: u.uid, name: u.displayName || (u.email || '').split('@')[0] || '친구' };
+      const api = { set: (n, id, v) => F.setDoc(F.doc(FS, ...fbPath(n), id), v), del: (n, id) => F.deleteDoc(F.doc(FS, ...fbPath(n), id)) };
+      subscribe(n => F.collection(FS, ...fbPath(n)), (q, ok, bad) => F.onSnapshot(q, ok, bad), api, onStatus, 'Firebase');
+      onChange(n => { if (n === 'settings') useBook(get('settings', 'sol')?.book || null); });
     });
   } catch (e) { console.error(e); onStatus('error'); }
 }
-let user = null;
-export const fbUser = () => user;
+function useBook(b) {
+  if (b === book) return;
+  book = b; bookInfo = null; bookUnsub?.(); bookUnsub = null;
+  if (b) bookUnsub = F.onSnapshot(F.doc(FS, 'books', b), d => { bookInfo = d.exists() ? d.data() : null; emit('book'); }, () => { bookInfo = null; emit('book'); });
+  for (const n of SOL) rewatch?.(n);
+  emit('book');
+}
 export async function login() {
   const p = new F.GoogleAuthProvider();
   try { await F.signInWithPopup(fbAuth, p); } catch (e) { if (/popup/.test(e?.code || '')) await F.signInWithRedirect(fbAuth, p); else throw e; }
 }
 export async function logout() { if (fbAuth) await F.signOut(fbAuth); }
 
+/* ---------- 쏠쏠 공유 ---------- */
+async function copyInto(b, entries, members) {
+  const items = [...members.map(o => ['solMembers', o]), ...entries.map(o => ['solEntries', o])];
+  for (let i = 0; i < items.length; i += 400) {
+    const wb = F.writeBatch(FS);
+    for (const [n, o] of items.slice(i, i + 400)) { const { id, ...rest } = o; wb.set(F.doc(FS, 'books', b, n, id), clean(rest)); }
+    await wb.commit();
+  }
+}
+const solSet = () => get('settings', 'sol') || { id: 'sol' };
+/** 새 공유 장부 만들기: 지금 내 쏠쏠 기록을 그대로 옮겨 갑니다. */
+export async function createBook() {
+  const ref = F.doc(F.collection(FS, 'books')), me = solSet().me || 'me';
+  await F.setDoc(ref, { owner: user.uid, members: [user.uid], names: { [user.uid]: user.name }, created: Date.now() });
+  const ms = all('solMembers'); const mine = ms.find(m => m.id === me);
+  const members = [...ms.filter(m => m.id !== me), { ...(mine || { id: me }), label: mine && mine.label !== '나' ? mine.label : user.name, uid: user.uid }];
+  await copyInto(ref.id, all('solEntries'), members);
+  await put('settings', { ...solSet(), me, book: ref.id });
+  return ref.id;
+}
+/** 초대 코드로 참여. withMine이면 내 기존 기록도 함께 옮겨 갑니다. */
+export async function joinBook(code, withMine) {
+  code = String(code || '').trim().replace(/^.*join=/, '');
+  if (!/^[A-Za-z0-9]{15,40}$/.test(code)) throw new Error('code');
+  const ref = F.doc(FS, 'books', code), d = await F.getDoc(ref);
+  if (!d.exists()) throw new Error('code');
+  if (!(d.data().members || []).includes(user.uid)) await F.updateDoc(ref, { members: F.arrayUnion(user.uid), ['names.' + user.uid]: user.name });
+  const oldMe = solSet().me || 'me', me = 'u-' + user.uid.slice(0, 10);
+  const members = [{ id: me, label: user.name, uid: user.uid }];
+  let entries = [];
+  if (withMine) {
+    members.push(...all('solMembers').filter(m => m.id !== oldMe).map(m => ({ ...m, id: m.id === 'me' ? 'm-' + user.uid.slice(0, 6) : m.id })));
+    entries = all('solEntries').map(e => ({ ...e, who: e.who === oldMe ? me : e.who === 'me' ? 'm-' + user.uid.slice(0, 6) : e.who }));
+  }
+  await copyInto(code, entries, members);
+  await put('settings', { ...solSet(), me, book: code, personalMe: oldMe });
+}
+/** 공유 그만하기: 내 개인 장부로 돌아갑니다 (공유 장부의 기록은 남아요). */
+export async function leaveBook() {
+  const b = book, s = solSet();
+  try { await F.updateDoc(F.doc(FS, 'books', b), { members: F.arrayRemove(user.uid) }); } catch (e) { console.error(e); }
+  const { book: _, personalMe, ...rest } = s;
+  await put('settings', { ...rest, me: personalMe || (s.me?.startsWith('u-') ? 'me' : s.me) || 'me' });
+}
+
 function subscribe(coll, listen, api, onStatus, name) {
   const timer = setTimeout(() => onStatus('slow'), 10000);
-  let got = 0;
-  for (const n of LISTS) {
-    listen(coll(n), s => {
+  let got = 0; const unsub = {};
+  const watch = n => {
+    unsub[n]?.();
+    const ok = s => {
       if (s.metadata?.fromCache && !s.docs.length && !ready[n] && name === 'Claude') return;
       const m = new Map(); for (const d of s.docs) m.set(d.id, { ...d.data(), id: d.id });
       data[n] = m;
       if (!ready[n]) { ready[n] = true; if (++got === LISTS.length) { clearTimeout(timer); cloud = api; mode = 'cloud'; cloudName = name; onStatus('cloud'); } }
       emit(n);
-    }, err => { console.error(err); clearTimeout(timer); onStatus('error'); });
-  }
+    };
+    unsub[n] = listen(coll(n), ok, err => {
+      console.error(n, err);
+      if (n === 'ipoFeed' || (book && SOL.includes(n))) { data[n] = new Map(); if (!ready[n]) ok({ docs: [] }); else emit(n); return; }
+      clearTimeout(timer); onStatus('error');
+    });
+  };
+  rewatch = watch;
+  for (const n of LISTS) watch(n);
 }
 
 export async function sampleApi() { try { return await window.claude?.use?.('sample'); } catch { return null; } }
@@ -111,4 +182,4 @@ export async function importAll(v) {
   for (let i = 0; i < jobs.length; i += 50) await Promise.all(jobs.slice(i, i + 50));
   return jobs.length;
 }
-export async function wipeAll() { for (const n of LISTS) for (const id of [...data[n].keys()]) await del(n, id); }
+export async function wipeAll() { for (const n of LISTS.filter(n => !READONLY(n) && !(book && SOL.includes(n)))) for (const id of [...data[n].keys()]) await del(n, id); }

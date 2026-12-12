@@ -2,7 +2,7 @@
 """자동 작업(예약 작업)이 Firebase Firestore를 읽고 쓰는 작은 도구.
 
 필요한 환경 변수: FB_API_KEY, FB_PROJECT_ID, FB_BOT_EMAIL, FB_BOT_PASSWORD
-사용법 (경로는 users/<uid>/ 아래 "목록/문서" 형식):
+사용법 (경로는 users/<uid>/ 아래 "목록/문서" 형식. uid 자리에 - 를 쓰면 최상위 경로, 예: - shared/ipo/feed):
   python3 tools/fs.py list  <uid> yenLots            → JSON 배열 [{id, ...}]
   python3 tools/fs.py get   <uid> settings/yen       → JSON 객체 (없으면 null)
   python3 tools/fs.py set   <uid> yenRates/2026-12-12 '{"rate":822.4}'   → 문서 전체 덮어쓰기
@@ -49,7 +49,7 @@ def doc_out(d):
 
 def main():
     cmd, uid, path = sys.argv[1:4]
-    base = f"https://firestore.googleapis.com/v1/projects/{os.environ['FB_PROJECT_ID']}/databases/(default)/documents/users/{uid}/{path}"
+    base = f"https://firestore.googleapis.com/v1/projects/{os.environ['FB_PROJECT_ID']}/databases/(default)/documents/" + (path if uid == '-' else f"users/{uid}/{path}")
     t = token()
     if cmd == 'list':
         out, page = [], ''
