@@ -1,6 +1,6 @@
 // 주식 계좌: 보유 종목(코드·수량·평균단가) + 예수금. 시세는 예약 작업이 shared/prices/items 에 넣어 줍니다.
-import * as db from './db.js';
-import { esc, num } from './util.js';
+import * as db from './db.js?v=202612121504';
+import { esc, num } from './util.js?v=202612121504';
 
 export const isKR = c => /^\d[0-9A-Z]{5}$/.test(c);
 export const norm = c => String(c || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -10,6 +10,9 @@ const NAMES = { 삼성전자: '005930', 삼성전자우: '005935', SK하이닉�
   KB금융: '105560', 신한지주: '055550', 하나금융지주: '086790', 우리금융지주: '316140', 삼성물산: '028260', 현대모비스: '012330', 한국전력: '015760', SK텔레콤: '017670', KT: '030200',
   LG전자: '066570', HMM: '011200', 삼성생명: '032830', 삼성화재: '000810', 크래프톤: '259960', 에코프로비엠: '247540', 에코프로: '086520', 한화에어로스페이스: '012450',
   HD현대중공업: '329180', 두산에너빌리티: '034020', 포스코퓨처엠: '003670', 알테오젠: '196170', KODEX200: '069500', KODEX레버리지: '122630', 'TIGER미국S&P500': '360750' };
+const CODE_NAME = Object.fromEntries(Object.entries(NAMES).reverse().map(([n, c]) => [c, n]));
+/** 보여 줄 종목 이름: 시세에 들어온 이름 → 입력한 이름 → 아는 이름 → (모르면) 코드 */
+export const nameOf = h => { const c = resolve(h.code) || h.code, p = db.get('prices', c); return p?.name || h.name || CODE_NAME[c] || (isName(h.code) ? h.code : '') || c; };
 const okCode = c => /^[0-9A-Z.\-]{1,12}$/.test(c);
 export const isName = c => /[가-힣]/.test(c);
 /** 입력한 코드·티커·이름을 시세용 키로. 모르는 이름은 이름 그대로(예약 작업이 코드를 찾아 그 이름으로 시세를 넣어 줘요). 12자 넘는 이름은 null */
@@ -30,7 +33,7 @@ export function quote(h) {
   const price = p?.price || num(h.avg) || 0, qty = num(h.qty);
   const toKrw = v => kr ? v : r ? v * r : 0;
   return {
-    name: p?.name || h.name || h.code, price, live: !!p?.price, kr,
+    name: nameOf(h), price, live: !!p?.price, kr,
     krw: toKrw(price * qty), cost: toKrw(num(h.avg) * qty), hasAvg: num(h.avg) > 0,
     chg: p?.price && p?.prev ? (p.price / p.prev - 1) * 100 : null, at: p?.at || 0,
   };
@@ -58,12 +61,12 @@ export const open = new Set();
 /** 자산 탭: 계좌 아래 보유 종목 줄 (계좌를 누르면 펼쳐져요) */
 export function holdingsHtml(a) {
   const s = acctSummary(a);
-  return `<div class="holds" data-holds="${esc(a.id)}"${open.has(a.id) ? '' : ' hidden'}>${a.holdings.map(h => { const q = quote(h), pl = q.krw - q.cost, pr = q.price ? (q.kr ? w(q.price) + '원' : '$' + q.price.toFixed(2)) : ''; return `<div class="hold"><span class="t"><b>${esc(q.name)}</b><small>${esc(h.code)} · ${num(h.qty).toLocaleString('ko-KR')}주${pr ? ' · ' + pr : ''}${q.chg != null ? ` <span class="${cls(q.chg)}">${pc(q.chg)}</span>` : q.live ? '' : ' · 시세 대기'}</small></span><span class="a"><b class="num">${q.krw || q.live ? w(q.krw) : '—'}</b>${q.hasAvg && q.live ? `<small class="num ${cls(pl)}">${sg(pl)}</small>` : ''}</span></div>`; }).join('')}
+  return `<div class="holds" data-holds="${esc(a.id)}"${open.has(a.id) ? '' : ' hidden'}>${a.holdings.map(h => { const q = quote(h), pl = q.krw - q.cost, pr = q.price ? (q.kr ? w(q.price) + '원' : '$' + q.price.toFixed(2)) : ''; return `<div class="hold"><span class="t"><b>${esc(q.name)}</b><small>${num(h.qty).toLocaleString('ko-KR')}주${pr ? ' · ' + pr : ''}${q.chg != null ? ` <span class="${cls(q.chg)}">${pc(q.chg)}</span>` : q.live ? '' : ' · 시세 대기'}</small></span><span class="a"><b class="num">${q.krw || q.live ? w(q.krw) : '—'}</b>${q.hasAvg && q.live ? `<small class="num ${cls(pl)}">${sg(pl)}</small>` : ''}</span></div>`; }).join('')}
     <div class="hold foot"><small class="mut">${num(a.cash) ? `예수금 ${w(num(a.cash))}원 · ` : ''}${s.hasPl ? `평가손익 <b class="${cls(s.pl)}">${sg(s.pl)}원 (${pc(s.pct)})</b>` : '시세 자동 반영'}${s.at ? ` · ${ago(s.at)} 시세` : ''}${s.waiting ? ` · ${s.waiting}종목 시세 대기(다음 자동 업데이트 때 채워져요)` : ''}</small><button class="txt" data-act="editAcct" data-id="${esc(a.id)}">계좌 수정</button></div></div>`;
 }
 
 /** 입력 시트: 종목 줄 */
-export const holdRow = (h = {}) => `<div class="row hrow"><label class="grow">종목 (코드·이름·티커)<input name="h_code" value="${esc(h.code || '')}" placeholder="005930·삼성전자·AAPL" autocapitalize="characters" maxlength="12"></label>
+export const holdRow = (h = {}) => `<div class="row hrow"><label class="grow">종목 (코드·이름·티커)<input name="h_code" value="${esc(h.code ? (h.name || CODE_NAME[h.code] || h.code) : '')}" placeholder="005930·삼성전자·AAPL" autocapitalize="characters" maxlength="12"></label>
   <label style="width:6.5em">수량<input name="h_qty" inputmode="decimal" value="${h.qty ?? ''}"></label>
   <label style="width:8em">평균단가(선택)<input name="h_avg" inputmode="decimal" value="${h.avg ?? ''}" placeholder="원 / $"></label>
   <button type="button" class="txt dan" data-act="holdRm" aria-label="종목 빼기">×</button></div>`;
@@ -79,7 +82,8 @@ export function readHoldings(fd) {
   out.bad = [];
   c.forEach((raw, i) => { const qty = num(q[i]); if (!String(raw).trim() || !(qty > 0)) return; const code = resolve(raw);
     if (!code) { out.bad.push(String(raw).trim()); return; }
-    out.push({ code, qty, avg: num(v[i]) || 0, market: isKR(code) || isName(code) ? 'KR' : 'US' }); });
+    const nm = String(raw).trim().replace(/\s+/g, '');
+    out.push({ code, ...(isName(nm) ? { name: nm } : {}), qty, avg: num(v[i]) || 0, market: isKR(code) || isName(code) ? 'KR' : 'US' }); });
   return out;
 }
 export function requestPrices(hs) { for (const h of hs) { const c = resolve(h.code); if (c) db.wantPrice(c, isKR(c) || isName(c) ? 'KR' : 'US'); } }

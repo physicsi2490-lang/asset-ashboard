@@ -1,11 +1,11 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js';
-import * as db from './db.js';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js';
-import { donut, area, showTip, hideTip } from './charts.js';
-import * as yen from './yen.js';
-import * as ipo from './ipo.js';
-import * as sol from './sol.js';
-import * as stk from './stocks.js';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612121504';
+import * as db from './db.js?v=202612121504';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612121504';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612121504';
+import * as yen from './yen.js?v=202612121504';
+import * as ipo from './ipo.js?v=202612121504';
+import * as sol from './sol.js?v=202612121504';
+import * as stk from './stocks.js?v=202612121504';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' },
