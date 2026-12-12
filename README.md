@@ -62,3 +62,8 @@ js/app.js             홈·자산·설정, 화면 전환, 월별 순자산 기�
 - 거기서 보낸 기록은 ① 「복사」→ 앱 쏠쏠 탭 「붙여넣기」로 바로, 또는 ② 1시간마다 도는 예약 작업이 `users/<주인>/solInbox` 에 넣어 앱에 "Claude가 정리한 기록"으로 보여 줍니다. 저장된 기록 id는 `ai-<원래 id>` 라서 두 번 들어가지 않아요.
 - 예약 작업은 `tools/solsync.py mirror` 결과를 쏠쏠 AI의 `sol/mirror` 문서에 써서 묻기에 쓰고, `sol/inbox/items` 중 status가 new인 묶음을 `tools/solsync.py push` 로 옮긴 뒤 status를 sent로 바꿉니다.
 - 아래 탭은 설정 → 「아래 탭 고르기」에서 켜고 끄고, 탭을 길게 눌러 끌어 자리를 바꿉니다 (settings/ui 문서에 저장).
+
+## 가계부 (자산 증식)
+- `book` 목록: {date, kind in/out, cat, amount, memo}. 일·월·년 보기, 달력, 지출 도넛, 달마다 남은 돈 막대, 누적 자산 선 그래프.
+- 쏠쏠 부수입(내 기록)은 기본으로 수입에 합쳐 계산 (settings/book.withSol).
+- 소비 패턴·팁은 앱이 규칙으로 계산. `settings/bookTips` {text, date}가 있으면 "Claude의 조언"으로 함께 보여 줌.
