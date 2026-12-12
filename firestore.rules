@@ -19,6 +19,13 @@ service cloud.firestore {
       allow write: if isBot();
     }
 
+    // 주식 시세 요청: 로그인한 사람은 종목 코드만 올릴 수 있음 (누가 가졌는지는 남기지 않음)
+    match /shared/prices/want/{code} {
+      allow create, update: if signedIn() && code.size() <= 12
+        && request.resource.data.keys().hasOnly(['code', 'market', 'at'])
+        && request.resource.data.code == code;
+    }
+
     // 쏠쏠 공유 장부: 초대 코드(장부 id)를 아는 사람이 스스로 참여, 참여자끼리만 읽고 쓰기
     match /books/{book} {
       allow get: if signedIn();

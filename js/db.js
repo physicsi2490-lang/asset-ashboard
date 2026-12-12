@@ -4,7 +4,7 @@
 // - 공모주 일정은 shared/ipo/feed (모두 함께 봄), 쏠쏠은 공유 중이면 books/<코드>/
 // - 둘 다 아니면: 이 브라우저(localStorage)
 import { firebaseConfig } from './firebase-config.js';
-export const LISTS = ['accounts', 'history', 'settings', 'yenLots', 'yenRates', 'ipos', 'ipoFeed', 'loans', 'brokers', 'solEntries', 'solMembers'];
+export const LISTS = ['accounts', 'history', 'settings', 'yenLots', 'yenRates', 'ipos', 'ipoFeed', 'loans', 'brokers', 'solEntries', 'solMembers', 'prices'];
 
 const LS = 'asset-dashboard-v2';
 const data = Object.fromEntries(LISTS.map(n => [n, new Map()]));
@@ -70,10 +70,16 @@ let book = null, bookInfo = null, bookUnsub = null, rewatch = null;
 export const shareState = () => ({ book, info: bookInfo });
 function fbPath(n) {
   if (n === 'ipoFeed') return ['shared', 'ipo', 'feed'];
+  if (n === 'prices') return ['shared', 'prices', 'items'];
   if (book && SOL.includes(n)) return ['books', book, n];
   return ['users', user.uid, n];
 }
-const READONLY = n => cloudName === 'Firebase' && n === 'ipoFeed';
+const READONLY = n => cloudName === 'Firebase' && (n === 'ipoFeed' || n === 'prices');
+/** 보유 종목 코드를 시세 갱신 목록에 올림 (누가 가졌는지는 남기지 않음) */
+export async function wantPrice(code, market) {
+  if (cloudName !== 'Firebase' || !/^[0-9A-Z.\-]{1,12}$/.test(code)) return;
+  try { await F.setDoc(F.doc(FS, 'shared', 'prices', 'want', code), { code, market, at: Date.now() }); } catch (e) { console.error(e); }
+}
 async function connectFirebase(onStatus) {
   try {
     F = await import('./fb.js');
@@ -164,7 +170,7 @@ function subscribe(coll, listen, api, onStatus, name) {
     };
     unsub[n] = listen(coll(n), ok, err => {
       console.error(n, err);
-      if (n === 'ipoFeed' || (book && SOL.includes(n))) { data[n] = new Map(); if (!ready[n]) ok({ docs: [] }); else emit(n); return; }
+      if (n === 'ipoFeed' || n === 'prices' || (book && SOL.includes(n))) { data[n] = new Map(); if (!ready[n]) ok({ docs: [] }); else emit(n); return; }
       clearTimeout(timer); onStatus('error');
     });
   };
