@@ -223,3 +223,6 @@ label{display:grid;gap:4px;font-size:13px;color:var(--sub)}
 .seg.sm{display:flex}
 h3{font-size:16px}
 html.noai .ai{display:none!important}
+.card.move{border-color:rgba(214,168,80,.55)}
+.steps{margin:6px 0 4px;padding-left:20px;line-height:1.7}
+.card.move textarea{margin-top:8px;min-height:90px}

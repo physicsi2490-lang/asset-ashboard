@@ -61,7 +61,7 @@ function renderHome(el) {
   const y = yen.calc(), I = ipo.summary(), Sl = sol.summary(), up = ipo.upcoming(10).slice(0, 5);
   const prev = hist.length > 1 ? hist[hist.length - 2] : null;
   const items = CATS.map(c => ({ label: c.label, value: Math.max(0, n.by[c.id]), color: c.hex })).filter(x => x.value > 0);
-  el.innerHTML = `
+  el.innerHTML = moveCard() + `
   <div class="card hero"><span class="lab">순자산</span><div class="fig num">${won(n.net)}</div>
     <div class="delta">${prev ? `지난 기록(${+prev.ym.slice(5)}월)보다 <b class="${pn(n.net - prev.y)}">${signed(n.net - prev.y)}</b>` : n.assets ? '다음 달부터 전월 대비 변화가 보여요.' : '자산 탭에서 계좌를 넣으면 순자산이 계산돼요.'}</div>
     <div class="split3"><div><small>총자산</small><b class="num">${man(n.assets)}원</b></div><div><small>부채</small><b class="num neg">${man(n.debt)}원</b></div><div><small>올해 부수입</small><b class="num ${pn(Sl.yearNet)}">${signed(Sl.yearNet)}</b></div></div></div>
@@ -126,6 +126,24 @@ function acctSheet(id) {
     async fd => { const name = String(fd.get('name')).trim(); if (!name) return toast('이름을 넣어 주세요'); closeSheet(); await db.put('accounts', { ...a, name, cat: fd.get('cat'), value: num(fd.get('value')), memo: String(fd.get('memo')).trim(), updatedAt: today() }); toast('저장했어요'); });
 }
 
+/* ---------- 데이터 옮기기 (Claude 앱 → GitHub 앱) ---------- */
+const mv = { msg: '', out: '' };
+const isEmpty = () => !db.all('ipos').length && !db.all('yenLots').length && !db.all('solEntries').length;
+function moveCard() {
+  if (db.storeMode() === 'cloud' && db.provider() === 'Firebase' && isEmpty()) return `<div class="card move"><h2>기존 데이터 가져오기</h2>
+    <ol class="steps"><li>Claude 안의 자산 대시보드를 열고, 홈 맨 위 <b>「GitHub 앱으로 옮기기」</b> 칸의 <b>「데이터 복사」</b>를 누르세요.</li><li>여기로 돌아와 아래 <b>「붙여넣고 가져오기」</b>를 누르세요.</li></ol>
+    <div class="row"><button class="pri grow" data-act="pasteImport">붙여넣고 가져오기</button></div>
+    <details><summary class="mut sm">버튼이 안 되면</summary><textarea id="moveText" placeholder="여기를 길게 눌러 붙여넣기"></textarea><div class="row"><button data-act="moveImport">가져오기</button></div></details></div>`;
+  if (db.provider() === 'Claude') return `<div class="card move"><h2>GitHub 앱으로 옮기기</h2><p class="mut sm">「데이터 복사」를 누른 뒤 GitHub 앱 홈의 「붙여넣고 가져오기」를 누르면 끝나요.</p>
+    <div class="row"><button class="pri grow" data-act="moveCopy">데이터 복사</button></div>${mv.out ? `<textarea id="moveOut" readonly>${esc(mv.out)}</textarea>` : ''}<p class="mut sm" id="moveNote">${mv.msg}</p></div>`;
+  return '';
+}
+async function doImport(t) {
+  let v; try { v = JSON.parse(t); } catch { return toast('복사한 내용이 올바르지 않아요. 다시 복사해 주세요'); }
+  if (v?.app !== '자산 대시보드') return toast('자산 대시보드 데이터가 아니에요');
+  toast('가져오는 중이에요…'); const k = await db.importAll(v); toast(`${k}개 항목을 가져왔어요`); later();
+}
+
 /* ---------- 설정 ---------- */
 function renderSettings(el) {
   const H = db.all('history').sort((a, b) => b.id.localeCompare(a.id)), mode = db.storeMode();
@@ -143,7 +161,10 @@ function renderSettings(el) {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, id = b.dataset.id;
-  if (a === 'login') { try { await db.login(); } catch (err) { toast('로그인하지 못했어요: ' + (err?.code || err?.message || '')); } }
+  if (a === 'moveCopy') { const t = JSON.stringify(db.exportAll()); try { await navigator.clipboard.writeText(t); mv.out = ''; mv.msg = '✓ 복사했어요. 이제 GitHub 앱 홈에서 「붙여넣고 가져오기」를 누르세요.'; toast('복사했어요'); } catch { mv.out = t; mv.msg = '자동 복사가 막혔어요. 위 칸을 길게 눌러 「모두 선택」 → 「복사」를 해 주세요.'; } render(); const o = $('#moveOut'); if (o) { o.focus(); o.select(); } }
+  else if (a === 'pasteImport') { let t = ''; try { t = await navigator.clipboard.readText(); } catch { } if (!t) { b.closest('.card').querySelector('details')?.setAttribute('open', ''); return toast('붙여넣기 권한이 없어요. 아래 칸에 직접 붙여넣어 주세요'); } await doImport(t); }
+  else if (a === 'moveImport') await doImport($('#moveText').value);
+  else if (a === 'login') { try { await db.login(); } catch (err) { toast('로그인하지 못했어요: ' + (err?.code || err?.message || '')); } }
   else if (a === 'logout') confirmTwice(b, () => db.logout());
   else if (a === 'addAcct') acctSheet();
   else if (a === 'editAcct') acctSheet(id);
