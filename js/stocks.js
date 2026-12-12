@@ -1,6 +1,6 @@
 // 주식 계좌: 보유 종목(코드·수량·평균단가) + 예수금. 시세는 예약 작업이 shared/prices/items 에 넣어 줍니다.
-import * as db from './db.js?v=202612121504';
-import { esc, num } from './util.js?v=202612121504';
+import * as db from './db.js?v=202612121513';
+import { esc, num } from './util.js?v=202612121513';
 
 export const isKR = c => /^\d[0-9A-Z]{5}$/.test(c);
 export const norm = c => String(c || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -9,17 +9,19 @@ const NAMES = { 삼성전자: '005930', 삼성전자우: '005935', SK하이닉�
   셀트리온: '068270', NAVER: '035420', 네이버: '035420', 카카오: '035720', 카카오뱅크: '323410', POSCO홀딩스: '005490', 포스코홀딩스: '005490', LG화학: '051910', 삼성SDI: '006400',
   KB금융: '105560', 신한지주: '055550', 하나금융지주: '086790', 우리금융지주: '316140', 삼성물산: '028260', 현대모비스: '012330', 한국전력: '015760', SK텔레콤: '017670', KT: '030200',
   LG전자: '066570', HMM: '011200', 삼성생명: '032830', 삼성화재: '000810', 크래프톤: '259960', 에코프로비엠: '247540', 에코프로: '086520', 한화에어로스페이스: '012450',
-  HD현대중공업: '329180', 두산에너빌리티: '034020', 포스코퓨처엠: '003670', 알테오젠: '196170', KODEX200: '069500', KODEX레버리지: '122630', 'TIGER미국S&P500': '360750' };
+  HD현대중공업: '329180', 두산에너빌리티: '034020', 포스코퓨처엠: '003670', 알테오젠: '196170', KODEX200: '069500', KODEX레버리지: '122630', 'TIGER미국S&P500': '360750', 'TIGERS&P500': '360750', 'TIGER미국나스닥100': '133690' };
 const CODE_NAME = Object.fromEntries(Object.entries(NAMES).reverse().map(([n, c]) => [c, n]));
 /** 보여 줄 종목 이름: 시세에 들어온 이름 → 입력한 이름 → 아는 이름 → (모르면) 코드 */
 export const nameOf = h => { const c = resolve(h.code) || h.code, p = db.get('prices', c); return p?.name || h.name || CODE_NAME[c] || (isName(h.code) ? h.code : '') || c; };
 const okCode = c => /^[0-9A-Z.\-]{1,12}$/.test(c);
-export const isName = c => /[가-힣]/.test(c);
+// 국내 ETF 브랜드로 시작하거나 한글·&가 있으면 국내 종목 이름으로 봐요 (예: TIGERS&P500, KODEX200)
+export const KR_ETF = /^(KODEX|TIGER|SOL|ACE|RISE|KBSTAR|HANARO|ARIRANG|PLUS|KIWOOM|KOSEF|TIMEFOLIO|WON|BNK|UNICORN|1Q|TRUSTON|HK|FOCUS|마이다스)/;
+export const isName = c => /[가-힣&]/.test(c) || (KR_ETF.test(c) && !isKR(c));
 /** 입력한 코드·티커·이름을 시세용 키로. 모르는 이름은 이름 그대로(예약 작업이 코드를 찾아 그 이름으로 시세를 넣어 줘요). 12자 넘는 이름은 null */
 export function resolve(input) {
   const c = norm(input); if (!c) return '';
   if (NAMES[c]) return NAMES[c];
-  if (okCode(c)) return c;
+  if (okCode(c) && !isName(c)) return c;
   if (db.get('prices', c)) return c;
   const hit = db.all('prices').find(p => p.id && isKR(p.id) && norm(p.name) === c);
   if (hit) return hit.id;
