@@ -62,21 +62,24 @@ function renderHome(el) {
   const prev = hist.length > 1 ? hist[hist.length - 2] : null;
   const items = CATS.map(c => ({ label: c.label, value: Math.max(0, n.by[c.id]), color: c.hex })).filter(x => x.value > 0);
   el.innerHTML = moveCard() + `
-  <div class="card hero"><span class="lab">순자산</span><div class="fig num">${won(n.net)}</div>
-    <div class="delta">${prev ? `지난 기록(${+prev.ym.slice(5)}월)보다 <b class="${pn(n.net - prev.y)}">${signed(n.net - prev.y)}</b>` : n.assets ? '다음 달부터 전월 대비 변화가 보여요.' : '자산 탭에서 계좌를 넣으면 순자산이 계산돼요.'}</div>
-    <div class="split3"><div><small>총자산</small><b class="num">${man(n.assets)}원</b></div><div><small>부채</small><b class="num neg">${man(n.debt)}원</b></div><div><small>올해 부수입</small><b class="num ${pn(Sl.yearNet)}">${signed(Sl.yearNet)}</b></div></div></div>
+  <div class="card hero"><span class="lab">올해 재테크로 번 돈</span><div class="fig num ${pn(Sl.yearNet)}">${signed(Sl.yearNet)}</div>
+    <div class="delta">이번 달 <b class="${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b> · 공모주·엔화·부수입을 모두 더한 금액이에요.</div>
+    <div class="split3"><div><small>엔화 평가</small><b class="num ${pn(y.unreal)}">${y.openYen ? signed(y.unreal) : '보유 없음'}</b></div><div><small>진행 공모주</small><b class="num">${I.active}종목</b></div><div><small>열흘 안 일정</small><b class="num">${up.length}건</b></div></div></div>
   <div class="modules">
     <a class="card mod" href="#yen"><span class="tag" style="--c:var(--s3)">엔화 환테크</span><b class="num">${y.openYen ? won(y.value) : '보유 없음'}</b><small class="mut">${y.openYen ? `¥${Math.round(y.openYen).toLocaleString()} · 평가 <span class="${pn(y.unreal)}">${signed(y.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(y.yearReal)}">${signed(y.yearReal)}</span></small></a>
     <a class="card mod" href="#ipo"><span class="tag" style="--c:var(--s2)">공모주</span><b class="num ${pn(I.yearNet)}">${signed(I.yearNet)}</b><small class="mut">올해 순수익 ${I.yearCount}종목 · 진행 중 ${I.active}종목 · 가용 ${man(I.avail)}원</small></a>
     <a class="card mod" href="#sol"><span class="tag" style="--c:var(--s7)">쏠쏠</span><b class="num ${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b><small class="mut">이번 달 가족 부수입 · 올해 ${signed(Sl.yearNet)}</small></a>
   </div>
   <div class="grid2">
+    <div class="card"><div class="chead"><h2>다가오는 공모주 일정</h2><a class="sm" href="#ipo">전체 ›</a></div>${up.length ? up.map(e => `<div class="ev"><span class="dot" style="background:${e.c}"></span><div class="grow"><b>${esc(e.i.name)}</b> <span class="mut sm">${e.t}</span></div><span class="when">${md(e.d)}</span></div>`).join('') : '<div class="none">열흘 안에 잡힌 일정이 없어요.</div>'}</div>
+    <div class="card"><div class="chead"><h2>월별 부수입</h2><span class="mut sm">${new Date().getFullYear()}년 · 쏠쏠 장부 기준</span></div><div id="sideBars" class="chart"></div></div>
+  </div>
+  <h2 class="sectit">내 자산 한눈에</h2>
+  <div class="card"><div class="split3 flat"><div><small>총자산</small><b class="num">${man(n.assets)}원</b></div><div><small>부채</small><b class="num neg">${man(n.debt)}원</b></div><div><small>순자산</small><b class="num">${man(n.net)}원</b></div></div>
+    <p class="mut sm" style="margin:10px 0 0">${prev ? `지난 기록(${+prev.ym.slice(5)}월)보다 <b class="${pn(n.net - prev.y)}">${signed(n.net - prev.y)}</b>` : n.assets ? '다음 달부터 전월 대비 변화가 보여요.' : '자산 탭에서 계좌를 넣으면 계산돼요.'}</p></div>
+  <div class="grid2">
     <div class="card"><div class="chead"><h2>자산 비중</h2><span class="mut sm">${n.debt ? `부채 ${man(n.debt)}원 별도` : ''}</span></div><div class="donutWrap"><div id="donut" class="donut"></div><div id="donutLegend" class="legend"></div></div></div>
     <div class="card"><div class="chead"><h2>월별 순자산 추이</h2><span class="mut sm">매달 자동 기록</span></div><div id="trend" class="chart"></div></div>
-  </div>
-  <div class="grid2">
-    <div class="card"><div class="chead"><h2>월별 부수입</h2><span class="mut sm">${new Date().getFullYear()}년 · 쏠쏠 장부 기준</span></div><div id="sideBars" class="chart"></div></div>
-    <div class="card"><div class="chead"><h2>다가오는 공모주 일정</h2><a class="sm" href="#ipo">전체 ›</a></div>${up.length ? up.map(e => `<div class="ev"><span class="dot" style="background:${e.c}"></span><div class="grow"><b>${esc(e.i.name)}</b> <span class="mut sm">${e.t}</span></div><span class="when">${md(e.d)}</span></div>`).join('') : '<div class="none">열흘 안에 잡힌 일정이 없어요.</div>'}</div>
   </div>`;
   const legend = $('#donutLegend');
   if (!items.length) $('#donut').innerHTML = '<div class="none" style="text-align:center">자산을 추가하면 비중이 그려져요.</div>';
