@@ -3,14 +3,14 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function isBot() { return signedIn() && request.auth.token.email == 'gulyeo-bot@example.com'; }
-    // 자동 엔화 알림은 이 계정(앱 주인)의 데이터만 읽고 씁니다.
+    // 자동 작업(엔화 알림, 쏠쏠 AI 연결)은 이 계정(앱 주인)의 데이터만 읽고 씁니다.
     function ownerUid() { return 'UWcK5RMnfTQnPYfxHeMhQjqJiNB2'; }
 
     // 각자의 데이터: 본인만
     match /users/{uid}/{list}/{docId} {
       allow read, write: if signedIn() && request.auth.uid == uid;
       allow read: if isBot() && uid == ownerUid();
-      allow write: if isBot() && uid == ownerUid() && list in ['yenRates', 'settings'];
+      allow write: if isBot() && uid == ownerUid() && list in ['yenRates', 'settings', 'solInbox'];
     }
 
     // 모두 함께 보는 공모주 일정: 로그인한 사람은 읽기, 자동 작업만 쓰기
@@ -39,6 +39,9 @@ service cloud.firestore {
       match /{list}/{docId} {
         allow read, write: if signedIn() && list in ['solEntries', 'solMembers']
           && request.auth.uid in get(/databases/$(database)/documents/books/$(book)).data.members;
+        // 쏠쏠 AI(Claude)가 '쏠쏠에게 묻기'에 쓰도록, 앱 주인이 참여한 장부만 자동 작업이 읽기
+        allow read: if isBot() && list in ['solEntries', 'solMembers']
+          && ownerUid() in get(/databases/$(database)/documents/books/$(book)).data.members;
       }
     }
   }

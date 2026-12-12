@@ -56,3 +56,9 @@ js/app.js             홈·자산·설정, 화면 전환, 월별 순자산 기�
 
 ## 고칠 때 주의
 - 휴대폰이 예전 파일을 쓰지 않도록 js 파일을 import할 때 `?v=날짜시각`을 붙여요. 파일을 바꾸면 모든 `?v=` 값을 새 값으로 한꺼번에 바꿔 주세요 (index.html 포함).
+
+## 쏠쏠 AI (Claude, 무료)
+- 캡처 정리·AI 정리·쏠쏠에게 묻기는 Claude 안의 페이지 「쏠쏠 AI」(https://claude.ai/artifact/N6jYQuJVc2QjhvskDMGt6n)에서 합니다. 쓰는 사람의 Claude 플랜으로 돌아가서 추가 요금이 없어요.
+- 거기서 보낸 기록은 ① 「복사」→ 앱 쏠쏠 탭 「붙여넣기」로 바로, 또는 ② 1시간마다 도는 예약 작업이 `users/<주인>/solInbox` 에 넣어 앱에 "Claude가 정리한 기록"으로 보여 줍니다. 저장된 기록 id는 `ai-<원래 id>` 라서 두 번 들어가지 않아요.
+- 예약 작업은 `tools/solsync.py mirror` 결과를 쏠쏠 AI의 `sol/mirror` 문서에 써서 묻기에 쓰고, `sol/inbox/items` 중 status가 new인 묶음을 `tools/solsync.py push` 로 옮긴 뒤 status를 sent로 바꿉니다.
+- 아래 탭은 설정 → 「아래 탭 고르기」에서 켜고 끄고, 탭을 길게 눌러 끌어 자리를 바꿉니다 (settings/ui 문서에 저장).
