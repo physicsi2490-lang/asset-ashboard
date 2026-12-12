@@ -1,9 +1,9 @@
 // 가계부(자산 증식): 매일 수입·지출을 적고, 일·월·년 합계와 자산이 얼마나 늘었는지 그래프로 봅니다.
 // 소비 패턴과 절약 팁은 앱이 직접 계산해요 (AI 없이). Claude가 써 준 팁이 있으면 settings/bookTips 에서 함께 보여요.
-import * as db from './db.js?v=202612122340';
-import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612122340';
-import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612122340';
-import { bars, area, donut } from './charts.js?v=202612122340';
+import * as db from './db.js?v=202612122346';
+import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612122346';
+import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612122346';
+import { bars, area, donut } from './charts.js?v=202612122346';
 
 export const IN = ['월급', '부수입', '용돈', '이자·배당', '환급·지원금', '기타 수입'];
 export const OUT = ['식비', '카페·간식', '장보기', '교통·차량', '주거·관리비', '통신', '쇼핑', '의료·건강', '교육', '경조사·선물', '여가·여행', '보험', '구독', '기타 지출'];
@@ -70,7 +70,7 @@ export function render(el) {
   if (mode === 'd') {
     const l = E.filter(e => e.date === day);
     const last = [...Array(14)].map((_, i) => addDays(day, i - 13));
-    body = `<div class="card hero sm"><div class="row tight" style="justify-content:space-between"><button data-act="bkPrevD" aria-label="전날">‹</button><b>${+day.slice(5, 7)}월 ${+day.slice(8)}일 ${wd(day)}요일</b><button data-act="bkNextD" aria-label="다음날">›</button></div>
+    body = pnav('D', `${+day.slice(5, 7)}월 ${+day.slice(8)}일 ${wd(day)}요일`) + `<div class="card hero sm bkswipe">
       <span class="lab">이날 남은 돈</span><div class="fig num ${pn(sum(l))}">${signed(sum(l))}</div>
       <div class="split3 two"><div><small>수입</small><b class="num pos">${won(inc(l))}</b></div><div><small>지출</small><b class="num neg">${won(exp(l))}</b></div></div></div>
       <div class="card"><h2>최근 2주 지출</h2><div id="bkChart"></div></div>
@@ -81,7 +81,7 @@ export function render(el) {
     const cats = Object.entries(l.filter(e => kindOf(e) === 'out').reduce((o, e) => (o[e.cat] = (o[e.cat] || 0) + Math.abs(+e.amount || 0), o), {})).sort((a, b) => b[1] - a[1]);
     const { out, tips } = insights(E, cur);
     const ai = db.get('settings', 'bookTips');
-    body = `<div class="card hero sm"><div class="row tight" style="justify-content:space-between"><button data-act="bkPrevM" aria-label="이전 달">‹</button><b>${cur.slice(0, 4)}년 ${+cur.slice(5)}월</b><button data-act="bkNextM" aria-label="다음 달">›</button></div>
+    body = pnav('M', `${cur.slice(0, 4)}년 ${+cur.slice(5)}월`) + `<div class="card hero sm bkswipe">
       <span class="lab">이번 달 늘어난 자산 (수입 − 지출)</span><div class="fig num ${pn(net)}">${signed(net)}</div>
       <div class="delta">${pl.length ? `지난달보다 ${man(Math.abs(net - pnet))}원 ${net >= pnet ? '더 모았어요' : '덜 모았어요'}` : ''}</div>
       <div class="split3 two"><div><small>수입</small><b class="num pos">${won(inc(l))}</b></div><div><small>지출</small><b class="num neg">${won(exp(l))}</b></div></div></div>
@@ -97,7 +97,7 @@ export function render(el) {
     let acc = 0; const cum = ms.filter(m => m <= today().slice(0, 7) || ofYm(E, m).length).map(m => ({ ym: m, y: acc += sum(ofYm(E, m)) }));
     const hist = db.all('history').filter(h => h.id.startsWith(String(yr))).sort((a, b) => a.id.localeCompare(b.id)).map(h => ({ ym: h.id, y: h.net }));
     const best = ms.map(m => [m, sum(ofYm(E, m))]).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
-    body = `<div class="card hero sm"><div class="row tight" style="justify-content:space-between"><button data-act="bkPrevY" aria-label="이전 해">‹</button><b>${yr}년</b><button data-act="bkNextY" aria-label="다음 해">›</button></div>
+    body = pnav('Y', `${yr}년`) + `<div class="card hero sm bkswipe">
       <span class="lab">올해 가계부로 늘어난 자산</span><div class="fig num ${pn(sum(yl))}">${signed(sum(yl))}</div>
       <div class="delta">${best.length ? `가장 많이 모은 달 ${+best[0][0].slice(5)}월 ${signed(best[0][1])}` : ''}</div>
       <div class="split3 two"><div><small>수입</small><b class="num pos">${won(inc(yl))}</b></div><div><small>지출</small><b class="num neg">${won(exp(yl))}</b></div></div></div>
@@ -109,6 +109,7 @@ export function render(el) {
   el.innerHTML = head + body + `<p class="mut sm">${S().withSol ? '쏠쏠 부수입(내 기록)도 수입에 함께 넣어 계산해요.' : '쏠쏠 부수입은 따로 계산해요.'} <button class="txt" data-act="bkSol">${S().withSol ? '빼고 보기' : '합쳐 보기'}</button>${mine.length ? '' : ' · 첫 기록을 남겨 보세요.'}</p>
     <button class="fab pri" data-act="bkAdd" aria-label="가계부 기록 추가">＋ 기록</button>`;
 }
+const pnav = (k, t) => `<div class="pnav bkswipe"><button data-act="bkPrev${k}" aria-label="이전">‹</button><b>${t}</b><button data-act="bkNext${k}" aria-label="다음">›</button></div>`;
 function list(l, withDate) {
   let last = '', h = '';
   for (const e of l.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0))) {
@@ -119,12 +120,13 @@ function list(l, withDate) {
 }
 function cal(E) {
   const [y, m] = cur.split('-').map(Number), first = new Date(y, m - 1, 1).getDay(), n = new Date(y, m, 0).getDate();
-  const cells = [...Array(first)].map(() => '<div></div>');
+  const cells = [...Array(first)].map(() => '<span class="bke"></span>');
   for (let d = 1; d <= n; d++) {
-    const ds = `${cur}-${pad(d)}`, l = E.filter(e => e.date === ds), o = exp(l), i = inc(l);
-    cells.push(`<button class="bkd${ds === today() ? ' today' : ''}" data-day="${ds}"><b>${d}</b>${i ? `<small class="pos">+${man(i)}</small>` : ''}${o ? `<small class="neg">−${man(o)}</small>` : ''}</button>`);
+    const ds = `${cur}-${pad(d)}`, l = E.filter(e => e.date === ds), o = exp(l), i = inc(l), w = (first + d - 1) % 7;
+    cells.push(`<button class="bkd${ds === today() ? ' today' : ''}${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}${l.length ? '' : ' none'}" data-day="${ds}" aria-label="${m}월 ${d}일${i ? ' 수입 ' + won(i) : ''}${o ? ' 지출 ' + won(o) : ''}"><b>${d}</b><span>${i ? `<small class="pos">+${man(i)}</small>` : ''}${o ? `<small class="neg">−${man(o)}</small>` : ''}</span></button>`);
   }
-  return `<div class="bkcal">${'일월화수목금토'.split('').map(w => `<span>${w}</span>`).join('')}${cells.join('')}</div>`;
+  while (cells.length % 7) cells.push('<span class="bke"></span>');
+  return `<div class="bkcal"><div class="bkw">${'일월화수목금토'.split('').map((w, k) => `<span class="${k === 0 ? 'sun' : k === 6 ? 'sat' : ''}">${w}</span>`).join('')}</div><div class="bkg">${cells.join('')}</div></div>`;
 }
 function catTable(l) {
   const by = {}; l.forEach(e => { const k = (kindOf(e) === 'in' ? '수입 · ' : '지출 · ') + e.cat; by[k] = (by[k] || 0) + Math.abs(+e.amount || 0); });
@@ -163,9 +165,20 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act;
   if (a === 'bkAdd') sheet({ kind: 'out', date: mode === 'd' ? day : today() });
   else if (a === 'bkDel') confirmTwice(b, async () => { closeSheet(); await db.del('book', b.dataset.id); toast('삭제했어요'); });
-  else if (a === 'bkPrevM') { cur = addMonths(cur, -1); rerender(); } else if (a === 'bkNextM') { cur = addMonths(cur, 1); rerender(); }
-  else if (a === 'bkPrevY') { yr--; rerender(); } else if (a === 'bkNextY') { yr++; rerender(); }
-  else if (a === 'bkPrevD') { day = addDays(day, -1); rerender(); } else if (a === 'bkNextD') { day = addDays(day, 1); rerender(); }
+  else if (/^bk(Prev|Next)[MYD]$/.test(a)) step(a.slice(-1), a.includes('Next') ? 1 : -1);
   else if (a === 'bkSol') { await db.put('settings', { ...S(), id: 'book', withSol: !S().withSol }); }
 });
+// 맨 위(기간·요약 카드)를 옆으로 밀면 전/다음 기간으로
+let sw = null;
+document.addEventListener('touchstart', e => { const t = e.target.closest?.('section[data-v=book] .bkswipe'); sw = t && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!sw) return; const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y; sw = null;
+  if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  const k = mode === 'd' ? 'D' : mode === 'y' ? 'Y' : 'M';
+  step(k, dx < 0 ? 1 : -1);
+}, { passive: true });
+function step(k, by) {
+  if (k === 'M') cur = addMonths(cur, by); else if (k === 'Y') yr += by; else day = addDays(day, by);
+  rerender(); const b = $('section[data-v=book] .pnav b'); if (b) { b.classList.remove('flip'); void b.offsetWidth; b.classList.add('flip'); }
+}
 let qT; document.addEventListener('input', e => { if (e.target.id !== 'bkQ') return; clearTimeout(qT); qT = setTimeout(() => { q = e.target.value.trim(); rerender(); const i = $('#bkQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); });
