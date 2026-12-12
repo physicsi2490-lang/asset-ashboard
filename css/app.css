@@ -233,7 +233,7 @@ html.noai .ai{display:none!important}
 .hold{display:flex;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.04)}
 .hold .t{flex:1;min-width:0}.hold .t b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hold .t small{color:var(--mut);font-size:12px}
 .hold .a{text-align:right}.hold .a b{display:block;font-size:14px}.hold .a small{font-size:12px}
-.hold.foot{border-bottom:0}
+.hold.foot{border-bottom:0}.hold.foot small{flex:1}
 .hrow{align-items:flex-end;gap:6px}.hrow label{margin:0}.hrow .txt{min-width:36px}
 .stockbox{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:rgba(0,0,0,.15)}
 .holds .up{color:#ff5b5b}.holds .dn{color:#4d94ff}

@@ -115,11 +115,12 @@ function stacked(el, M) {
 /* ---------- 자산 ---------- */
 function renderAssets(el) {
   const n = netWorth(), y = yen.calc();
+  stk.ensurePrices(db.all('accounts').filter(stk.isStockAcct));
   const groups = ACCT_CATS.map(c => ({ c, list: db.all('accounts').filter(a => a.cat === c.id).sort((a, b) => stk.acctValue(b) - stk.acctValue(a)) })).filter(g => g.list.length);
   el.innerHTML = `<div class="chead"><h1>자산·부채</h1><button class="pri" data-act="addAcct">+ 추가</button></div>
   <p class="mut sm">은행·증권·연금·부동산·대출을 계좌 단위로 적어 두세요. 금액을 고치면 이번 달 기록이 함께 갱신돼요. 엔화는 엔화 탭의 보유분이 자동으로 들어가고, 주식 계좌에 종목을 넣으면 시세가 자동으로 반영돼요.</p>
   <div class="kpis">${kpi('총자산', man(n.assets) + '원')}${kpi('부채', man(n.debt) + '원')}${kpi('순자산', man(n.net) + '원', '', 'gold')}</div>
-  ${groups.map(({ c, list }) => `<div class="group"><h3><span>${esc(c.label)}</span><span class="num">${man(list.reduce((s, a) => s + stk.acctValue(a), 0))}원</span></h3>${list.map(a => `<button class="item" data-act="editAcct" data-id="${esc(a.id)}"><span class="dot" style="background:${c.hex}"></span><span class="t"><b>${esc(a.name)}</b><small>${stk.isStockAcct(a) ? `${a.holdings.length}종목 · 시세 자동 반영${a.memo ? ' · ' + esc(a.memo) : ''}` : esc(a.memo || '') + (a.updatedAt ? (a.memo ? ' · ' : '') + md(a.updatedAt) + ' 갱신' : '')}</small></span><span class="a num ${c.id === 'debt' ? 'neg' : ''}">${c.id === 'debt' ? '−' : ''}${won(stk.acctValue(a))}</span></button>${stk.isStockAcct(a) ? stk.holdingsHtml(a) : ''}`).join('')}</div>`).join('')}
+  ${groups.map(({ c, list }) => `<div class="group"><h3><span>${esc(c.label)}</span><span class="num">${man(list.reduce((s, a) => s + stk.acctValue(a), 0))}원</span></h3>${list.map(a => `<button class="item" data-act="${stk.isStockAcct(a) ? 'toggleHold' : 'editAcct'}" data-id="${esc(a.id)}"${stk.isStockAcct(a) ? ` aria-expanded="${stk.open.has(a.id)}"` : ''}><span class="dot" style="background:${c.hex}"></span><span class="t"><b>${esc(a.name)}</b><small>${stk.isStockAcct(a) ? `${a.holdings.length}종목 · ${stk.open.has(a.id) ? '접기 ▲' : '눌러서 자세히 ▼'}${a.memo ? ' · ' + esc(a.memo) : ''}` : esc(a.memo || '') + (a.updatedAt ? (a.memo ? ' · ' : '') + md(a.updatedAt) + ' 갱신' : '')}</small></span><span class="a num ${c.id === 'debt' ? 'neg' : ''}">${c.id === 'debt' ? '−' : ''}${won(stk.acctValue(a))}</span></button>${stk.isStockAcct(a) ? stk.holdingsHtml(a) : ''}`).join('')}</div>`).join('')}
   ${y.openYen > 0 ? `<div class="group"><h3><span>엔화 (자동)</span><span class="num">${man(y.value)}원</span></h3><a class="item" href="#yen"><span class="dot" style="background:#00a888"></span><span class="t"><b>엔화 보유분</b><small>¥${Math.round(y.openYen).toLocaleString()} × ${y.cr ? y.cr.rate : '매수가'}원/100엔</small></span><span class="a num">${won(y.value)}</span></a></div>` : ''}
   ${!groups.length ? `<div class="card empty"><h3>계좌를 추가해 보세요</h3><p class="mut">예: 주거래 통장, 증권 계좌, 연금저축, 주택담보대출</p><button class="pri" data-act="addAcct">+ 첫 계좌 추가</button></div>` : ''}`;
 }
@@ -135,8 +136,9 @@ function acctSheet(id) {
     async fd => {
       const name = String(fd.get('name')).trim(); if (!name) return toast('이름을 넣어 주세요');
       const cat = fd.get('cat'), holdings = cat === 'stock' ? stk.readHoldings(fd) : [];
+      if (holdings.bad?.length) return toast(`「${holdings.bad[0]}」 이름이 너무 길어요. 6자리 종목코드(예: 005930)로 넣어 주세요`);
       const o = { ...a, name, cat, memo: String(fd.get('memo')).trim(), updatedAt: today() };
-      if (holdings.length) { o.holdings = holdings; o.cash = num(fd.get('cash')); o.value = stk.acctValue(o); }
+      if (holdings.length) { o.holdings = [...holdings]; o.cash = num(fd.get('cash')); o.value = stk.acctValue(o); }
       else if (cat === 'stock' && !legacy) { o.holdings = []; o.cash = num(fd.get('cash')); o.value = o.cash; }
       else { delete o.holdings; delete o.cash; o.value = num(fd.get('value')); }
       closeSheet(); await db.put('accounts', o); stk.requestPrices(holdings);
@@ -194,6 +196,7 @@ document.addEventListener('click', async e => {
   else if (a === 'holdRm') { const r = b.closest('.hrow'); if ($$('#holdRows .hrow').length > 1) r.remove(); else r.querySelectorAll('input').forEach(i => i.value = ''); $('#sForm').oninput?.(); }
   else if (a === 'addAcct') acctSheet();
   else if (a === 'editAcct') acctSheet(id);
+  else if (a === 'toggleHold') { const o = !stk.open.has(id); o ? stk.open.add(id) : stk.open.delete(id); render(); }
   else if (a === 'delAcct') confirmTwice(b, async () => { closeSheet(); const old = await db.del('accounts', id); toast('삭제했어요', () => db.put('accounts', old)); });
   else if (a === 'delHist') await db.del('history', id);
   else if (a === 'exportCopy') { const t = JSON.stringify(db.exportAll()); try { await navigator.clipboard.writeText(t); toast('전체 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요'); } catch { $('#importText').value = t; toast('아래 칸의 글을 복사해 보관하세요'); } }
