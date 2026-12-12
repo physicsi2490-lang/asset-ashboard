@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function isBot() { return signedIn() && request.auth.token.email == 'autobot@example.com'; }
+    function isBot() { return signedIn() && request.auth.token.email == 'gulyeo-bot@example.com'; }
     // 자동 엔화 알림은 이 계정(앱 주인)의 데이터만 읽고 씁니다.
     function ownerUid() { return 'UWcK5RMnfTQnPYfxHeMhQjqJiNB2'; }
 
