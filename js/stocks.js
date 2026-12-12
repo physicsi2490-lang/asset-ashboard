@@ -1,0 +1,61 @@
+// 주식 계좌: 보유 종목(코드·수량·평균단가) + 예수금. 시세는 예약 작업이 shared/prices/items 에 넣어 줍니다.
+import * as db from './db.js';
+import { esc, num } from './util.js';
+
+export const isKR = c => /^\d[0-9A-Z]{5}$/.test(c);
+export const norm = c => String(c || '').trim().toUpperCase().replace(/\s+/g, '');
+const fx = () => db.get('prices', 'USDKRW')?.price || 0;
+
+/** 한 종목의 원화 평가: { price(현지), krw(평가금액), cost(원화 매입금액), name, live(시세 있음), chg(전일 대비 %) } */
+export function quote(h) {
+  const p = db.get('prices', h.code), kr = isKR(h.code), r = kr ? 1 : (fx() || 0);
+  const price = p?.price || num(h.avg) || 0, qty = num(h.qty);
+  const toKrw = v => kr ? v : r ? v * r : 0;
+  return {
+    name: p?.name || h.name || h.code, price, live: !!p?.price, kr,
+    krw: toKrw(price * qty), cost: toKrw(num(h.avg) * qty),
+    chg: p?.price && p?.prev ? (p.price / p.prev - 1) * 100 : null, at: p?.at || 0,
+  };
+}
+export const isStockAcct = a => a.cat === 'stock' && Array.isArray(a.holdings) && a.holdings.length > 0;
+/** 계좌 평가금액(원). 주식 계좌에 종목이 있으면 시세로 계산, 아니면 직접 넣은 금액 */
+export function acctValue(a) {
+  if (!isStockAcct(a)) return num(a.value);
+  return Math.round(num(a.cash) + a.holdings.reduce((s, h) => s + quote(h).krw, 0));
+}
+export function acctSummary(a) {
+  const qs = a.holdings.map(quote), cost = qs.reduce((s, q) => s + q.cost, 0), val = qs.reduce((s, q) => s + q.krw, 0);
+  const at = Math.max(0, ...qs.map(q => q.at)), waiting = qs.filter(q => !q.live).length;
+  return { pl: val - cost, pct: cost ? (val / cost - 1) * 100 : 0, at, waiting, n: qs.length };
+}
+const ago = t => { if (!t) return ''; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const w = n => Math.round(n).toLocaleString('ko-KR');
+const sg = n => (n > 0 ? '+' : n < 0 ? '−' : '') + w(Math.abs(n));
+const pc = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(2) + '%';
+const cls = n => n > 0 ? 'up' : n < 0 ? 'dn' : ''; // 국내 증권 앱처럼 오르면 빨강, 내리면 파랑
+
+/** 자산 탭: 계좌 아래 보유 종목 줄 */
+export function holdingsHtml(a) {
+  const s = acctSummary(a);
+  return `<div class="holds">${a.holdings.map(h => { const q = quote(h), pl = q.krw - q.cost; return `<div class="hold"><span class="t"><b>${esc(q.name)}</b><small>${esc(h.code)} · ${num(h.qty).toLocaleString('ko-KR')}주 · ${q.kr ? w(q.price) + '원' : '$' + q.price.toFixed(2)}${q.chg != null ? ` <span class="${cls(q.chg)}">${pc(q.chg)}</span>` : q.live ? '' : ' · 시세 대기'}</small></span><span class="a"><b class="num">${w(q.krw)}</b><small class="num ${cls(pl)}">${sg(pl)}</small></span></div>`; }).join('')}
+    <div class="hold foot"><small class="mut">${num(a.cash) ? `예수금 ${w(num(a.cash))}원 · ` : ''}평가손익 <b class="${cls(s.pl)}">${sg(s.pl)}원 (${pc(s.pct)})</b>${s.at ? ` · ${ago(s.at)} 시세` : ''}${s.waiting ? ` · ${s.waiting}종목 시세 대기` : ''}</small></div></div>`;
+}
+
+/** 입력 시트: 종목 줄 */
+export const holdRow = (h = {}) => `<div class="row hrow"><label class="grow">종목코드·티커<input name="h_code" value="${esc(h.code || '')}" placeholder="005930 또는 AAPL" autocapitalize="characters" maxlength="12"></label>
+  <label style="width:6.5em">수량<input name="h_qty" inputmode="decimal" value="${h.qty ?? ''}"></label>
+  <label style="width:8em">평균단가<input name="h_avg" inputmode="decimal" value="${h.avg ?? ''}" placeholder="원 / $"></label>
+  <button type="button" class="txt dan" data-act="holdRm" aria-label="종목 빼기">×</button></div>`;
+export function stockSection(a) {
+  return `<div class="stockbox"${a.cat === 'stock' ? '' : ' hidden'}><p class="sub">보유 종목</p><p class="mut sm">종목코드(국내 6자리) 또는 해외 티커와 수량, 평균단가를 넣으면 시세가 바뀔 때마다 평가금액이 자동으로 바뀌어요. 종목 이름은 시세를 가져올 때 채워져요.</p>
+    <div id="holdRows">${(a.holdings?.length ? a.holdings : [{}]).map(holdRow).join('')}</div>
+    <div class="row"><button type="button" data-act="holdAdd">+ 종목 추가</button></div>
+    <label>예수금(원)<input name="cash" data-money inputmode="numeric" value="${num(a.cash) ? w(num(a.cash)) : ''}" placeholder="주문 가능 현금"></label></div>`;
+}
+/** 시트에서 종목 읽기 */
+export function readHoldings(fd) {
+  const c = fd.getAll('h_code'), q = fd.getAll('h_qty'), v = fd.getAll('h_avg'), out = [];
+  c.forEach((code, i) => { code = norm(code); const qty = num(q[i]); if (code && qty > 0) out.push({ code, qty, avg: num(v[i]) || 0, market: isKR(code) ? 'KR' : 'US' }); });
+  return out;
+}
+export function requestPrices(hs) { for (const h of hs) db.wantPrice(h.code, h.market); }

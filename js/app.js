@@ -5,6 +5,7 @@ import { donut, area, showTip, hideTip } from './charts.js';
 import * as yen from './yen.js';
 import * as ipo from './ipo.js';
 import * as sol from './sol.js';
+import * as stk from './stocks.js';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' },
@@ -15,7 +16,7 @@ const ACCT_CATS = [...CATS.filter(c => c.id !== 'yen'), { id: 'debt', label: '�
 /* ---------- 순자산 ---------- */
 function netWorth() {
   const by = Object.fromEntries(CATS.map(c => [c.id, 0])); let debt = 0;
-  for (const a of db.all('accounts')) { if (a.cat === 'debt') debt += num(a.value); else by[a.cat in by ? a.cat : 'etc'] += num(a.value); }
+  for (const a of db.all('accounts')) { if (a.cat === 'debt') debt += num(a.value); else by[a.cat in by ? a.cat : 'etc'] += stk.acctValue(a); }
   const y = yen.calc(); by.yen += y.openYen > 0 ? y.value : 0;
   const assets = Object.values(by).reduce((a, b) => a + b, 0);
   return { by, assets, debt, net: assets - debt };
@@ -54,7 +55,7 @@ const sheetObs = new MutationObserver(() => { if ($('#sheet').hidden) later(); }
 let rT; const later = () => { clearTimeout(rT); rT = setTimeout(() => render(), 60); };
 let syT, cloudReady = false;
 const syncLater = () => { if (!cloudReady && db.storeMode() !== 'local') return; clearTimeout(syT); syT = setTimeout(() => sol.autoSync(ipo.summary().sold), 2500); };
-db.onChange(n => { later(); if (n === 'accounts' || n === 'yenLots' || n === 'yenRates') snapshot(); if (n === 'yenLots' || n === 'ipos') syncLater(); });
+db.onChange(n => { later(); if (n === 'accounts' || n === 'yenLots' || n === 'yenRates' || n === 'prices') snapshot(); if (n === 'yenLots' || n === 'ipos') syncLater(); });
 
 /* ---------- 홈 ---------- */
 function renderHome(el) {
@@ -114,20 +115,32 @@ function stacked(el, M) {
 /* ---------- 자산 ---------- */
 function renderAssets(el) {
   const n = netWorth(), y = yen.calc();
-  const groups = ACCT_CATS.map(c => ({ c, list: db.all('accounts').filter(a => a.cat === c.id).sort((a, b) => num(b.value) - num(a.value)) })).filter(g => g.list.length);
+  const groups = ACCT_CATS.map(c => ({ c, list: db.all('accounts').filter(a => a.cat === c.id).sort((a, b) => stk.acctValue(b) - stk.acctValue(a)) })).filter(g => g.list.length);
   el.innerHTML = `<div class="chead"><h1>자산·부채</h1><button class="pri" data-act="addAcct">+ 추가</button></div>
-  <p class="mut sm">은행·증권·연금·부동산·대출을 계좌 단위로 적어 두세요. 금액을 고치면 이번 달 기록이 함께 갱신돼요. 엔화는 엔화 탭의 보유분이 자동으로 들어갑니다.</p>
+  <p class="mut sm">은행·증권·연금·부동산·대출을 계좌 단위로 적어 두세요. 금액을 고치면 이번 달 기록이 함께 갱신돼요. 엔화는 엔화 탭의 보유분이 자동으로 들어가고, 주식 계좌에 종목을 넣으면 시세가 자동으로 반영돼요.</p>
   <div class="kpis">${kpi('총자산', man(n.assets) + '원')}${kpi('부채', man(n.debt) + '원')}${kpi('순자산', man(n.net) + '원', '', 'gold')}</div>
-  ${groups.map(({ c, list }) => `<div class="group"><h3><span>${esc(c.label)}</span><span class="num">${man(list.reduce((s, a) => s + num(a.value), 0))}원</span></h3>${list.map(a => `<button class="item" data-act="editAcct" data-id="${esc(a.id)}"><span class="dot" style="background:${c.hex}"></span><span class="t"><b>${esc(a.name)}</b><small>${esc(a.memo || '')}${a.updatedAt ? (a.memo ? ' · ' : '') + md(a.updatedAt) + ' 갱신' : ''}</small></span><span class="a num ${c.id === 'debt' ? 'neg' : ''}">${c.id === 'debt' ? '−' : ''}${won(a.value)}</span></button>`).join('')}</div>`).join('')}
+  ${groups.map(({ c, list }) => `<div class="group"><h3><span>${esc(c.label)}</span><span class="num">${man(list.reduce((s, a) => s + stk.acctValue(a), 0))}원</span></h3>${list.map(a => `<button class="item" data-act="editAcct" data-id="${esc(a.id)}"><span class="dot" style="background:${c.hex}"></span><span class="t"><b>${esc(a.name)}</b><small>${stk.isStockAcct(a) ? `${a.holdings.length}종목 · 시세 자동 반영${a.memo ? ' · ' + esc(a.memo) : ''}` : esc(a.memo || '') + (a.updatedAt ? (a.memo ? ' · ' : '') + md(a.updatedAt) + ' 갱신' : '')}</small></span><span class="a num ${c.id === 'debt' ? 'neg' : ''}">${c.id === 'debt' ? '−' : ''}${won(stk.acctValue(a))}</span></button>${stk.isStockAcct(a) ? stk.holdingsHtml(a) : ''}`).join('')}</div>`).join('')}
   ${y.openYen > 0 ? `<div class="group"><h3><span>엔화 (자동)</span><span class="num">${man(y.value)}원</span></h3><a class="item" href="#yen"><span class="dot" style="background:#00a888"></span><span class="t"><b>엔화 보유분</b><small>¥${Math.round(y.openYen).toLocaleString()} × ${y.cr ? y.cr.rate : '매수가'}원/100엔</small></span><span class="a num">${won(y.value)}</span></a></div>` : ''}
   ${!groups.length ? `<div class="card empty"><h3>계좌를 추가해 보세요</h3><p class="mut">예: 주거래 통장, 증권 계좌, 연금저축, 주택담보대출</p><button class="pri" data-act="addAcct">+ 첫 계좌 추가</button></div>` : ''}`;
 }
 function acctSheet(id) {
   const a = db.get('accounts', id) || { id: uid(), cat: 'cash' };
   openSheet(`<h2>${id ? '수정' : '자산·부채 추가'}</h2><div class="form">
-    ${field('name', '이름', a.name, 'text', 'maxlength="40" placeholder="예: 주거래 통장"')}${select('cat', '종류', a.cat, ACCT_CATS.map(c => [c.id, c.label]))}
-    ${moneyIn('value', '금액(원)', a.value, '12,000,000')}${field('memo', '메모', a.memo, 'text', 'maxlength="60" placeholder="예: 신한은행, 금리 3.1%"')}</div>${sheetActions(!!id, 'delAcct', a.id)}`,
-    async fd => { const name = String(fd.get('name')).trim(); if (!name) return toast('이름을 넣어 주세요'); closeSheet(); await db.put('accounts', { ...a, name, cat: fd.get('cat'), value: num(fd.get('value')), memo: String(fd.get('memo')).trim(), updatedAt: today() }); toast('저장했어요'); });
+    ${field('name', '이름', a.name, 'text', 'maxlength="40" placeholder="예: 주거래 통장, 키움 주식계좌"')}${select('cat', '종류', a.cat, ACCT_CATS.map(c => [c.id, c.label]))}
+    <div class="valbox"${stk.isStockAcct(a) ? ' hidden' : ''}>${moneyIn('value', '금액(원)', a.value, '12,000,000')}</div>
+    ${stk.stockSection(a)}
+    ${field('memo', '메모', a.memo, 'text', 'maxlength="60" placeholder="예: 신한은행, 금리 3.1%"')}</div>${sheetActions(!!id, 'delAcct', a.id)}`,
+    async fd => {
+      const name = String(fd.get('name')).trim(); if (!name) return toast('이름을 넣어 주세요');
+      const cat = fd.get('cat'), holdings = cat === 'stock' ? stk.readHoldings(fd) : [];
+      const o = { ...a, name, cat, memo: String(fd.get('memo')).trim(), updatedAt: today() };
+      if (holdings.length) { o.holdings = holdings; o.cash = num(fd.get('cash')); o.value = stk.acctValue(o); }
+      else { delete o.holdings; delete o.cash; o.value = num(fd.get('value')); }
+      closeSheet(); await db.put('accounts', o); stk.requestPrices(holdings);
+      toast(holdings.length ? '저장했어요. 시세는 장중 몇 시간마다 자동으로 바뀌어요' : '저장했어요');
+    });
+  const f = $('#sForm'), sync = () => { const st = f.cat.value === 'stock', hasRows = st && [...f.querySelectorAll('[name=h_code]')].some(i => i.value.trim()); f.querySelector('.stockbox').hidden = !st; f.querySelector('.valbox').hidden = hasRows; };
+  f.oninput = sync; f.cat.onchange = sync;
 }
 
 /* ---------- 데이터 옮기기 (Claude 앱 → GitHub 앱) ---------- */
@@ -173,6 +186,8 @@ document.addEventListener('click', async e => {
   else if (a === 'moveImport') await doImport($('#moveText').value);
   else if (a === 'login') { try { await db.login(); } catch (err) { toast('로그인하지 못했어요: ' + (err?.code || err?.message || '')); } }
   else if (a === 'logout') confirmTwice(b, () => db.logout());
+  else if (a === 'holdAdd') { $('#holdRows').insertAdjacentHTML('beforeend', stk.holdRow()); $('#holdRows .hrow:last-child input')?.focus(); }
+  else if (a === 'holdRm') { const r = b.closest('.hrow'); if ($$('#holdRows .hrow').length > 1) r.remove(); else r.querySelectorAll('input').forEach(i => i.value = ''); $('#sForm').oninput?.(); }
   else if (a === 'addAcct') acctSheet();
   else if (a === 'editAcct') acctSheet(id);
   else if (a === 'delAcct') confirmTwice(b, async () => { closeSheet(); const old = await db.del('accounts', id); toast('삭제했어요', () => db.put('accounts', old)); });
