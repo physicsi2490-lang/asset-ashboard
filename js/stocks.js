@@ -4,11 +4,29 @@ import { esc, num } from './util.js';
 
 export const isKR = c => /^\d[0-9A-Z]{5}$/.test(c);
 export const norm = c => String(c || '').trim().toUpperCase().replace(/\s+/g, '');
+// 자주 쓰는 국내 종목은 이름으로 넣어도 코드로 바꿔 줘요 (그 밖의 종목은 시세가 한 번 들어온 이름도 알아봐요)
+const NAMES = { 삼성전자: '005930', 삼성전자우: '005935', SK하이닉스: '000660', LG에너지솔루션: '373220', 삼성바이오로직스: '207940', 현대차: '005380', 현대자동차: '005380', 기아: '000270',
+  셀트리온: '068270', NAVER: '035420', 네이버: '035420', 카카오: '035720', 카카오뱅크: '323410', POSCO홀딩스: '005490', 포스코홀딩스: '005490', LG화학: '051910', 삼성SDI: '006400',
+  KB금융: '105560', 신한지주: '055550', 하나금융지주: '086790', 우리금융지주: '316140', 삼성물산: '028260', 현대모비스: '012330', 한국전력: '015760', SK텔레콤: '017670', KT: '030200',
+  LG전자: '066570', HMM: '011200', 삼성생명: '032830', 삼성화재: '000810', 크래프톤: '259960', 에코프로비엠: '247540', 에코프로: '086520', 한화에어로스페이스: '012450',
+  HD현대중공업: '329180', 두산에너빌리티: '034020', 포스코퓨처엠: '003670', 알테오젠: '196170', KODEX200: '069500', KODEX레버리지: '122630', 'TIGER미국S&P500': '360750' };
+const okCode = c => /^[0-9A-Z.\-]{1,12}$/.test(c);
+export const isName = c => /[가-힣]/.test(c);
+/** 입력한 코드·티커·이름을 시세용 키로. 모르는 이름은 이름 그대로(예약 작업이 코드를 찾아 그 이름으로 시세를 넣어 줘요). 12자 넘는 이름은 null */
+export function resolve(input) {
+  const c = norm(input); if (!c) return '';
+  if (NAMES[c]) return NAMES[c];
+  if (okCode(c)) return c;
+  if (db.get('prices', c)) return c;
+  const hit = db.all('prices').find(p => p.id && isKR(p.id) && norm(p.name) === c);
+  if (hit) return hit.id;
+  return c.length <= 12 ? c : null;
+}
 const fx = () => db.get('prices', 'USDKRW')?.price || 0;
 
 /** 한 종목의 원화 평가: { price(현지), krw(평가금액), cost(원화 매입금액), name, live(시세 있음), chg(전일 대비 %) } */
 export function quote(h) {
-  const p = db.get('prices', h.code), kr = isKR(h.code), r = kr ? 1 : (fx() || 0);
+  const code = resolve(h.code) || h.code, p = db.get('prices', code), kr = p?.currency ? p.currency === 'KRW' : isKR(code) || isName(code), r = kr ? 1 : (fx() || 0);
   const price = p?.price || num(h.avg) || 0, qty = num(h.qty);
   const toKrw = v => kr ? v : r ? v * r : 0;
   return {
@@ -35,20 +53,22 @@ const sg = n => (n > 0 ? '+' : n < 0 ? '−' : '') + w(Math.abs(n));
 const pc = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(2) + '%';
 const cls = n => n > 0 ? 'up' : n < 0 ? 'dn' : ''; // 국내 증권 앱처럼 오르면 빨강, 내리면 파랑
 
-/** 자산 탭: 계좌 아래 보유 종목 줄 */
+/** 펼친 계좌 (화면을 다시 그려도 유지) */
+export const open = new Set();
+/** 자산 탭: 계좌 아래 보유 종목 줄 (계좌를 누르면 펼쳐져요) */
 export function holdingsHtml(a) {
   const s = acctSummary(a);
-  return `<div class="holds">${a.holdings.map(h => { const q = quote(h), pl = q.krw - q.cost, pr = q.price ? (q.kr ? w(q.price) + '원' : '$' + q.price.toFixed(2)) : ''; return `<div class="hold"><span class="t"><b>${esc(q.name)}</b><small>${esc(h.code)} · ${num(h.qty).toLocaleString('ko-KR')}주${pr ? ' · ' + pr : ''}${q.chg != null ? ` <span class="${cls(q.chg)}">${pc(q.chg)}</span>` : q.live ? '' : ' · 시세 대기'}</small></span><span class="a"><b class="num">${q.krw || q.live ? w(q.krw) : '—'}</b>${q.hasAvg && q.live ? `<small class="num ${cls(pl)}">${sg(pl)}</small>` : ''}</span></div>`; }).join('')}
-    <div class="hold foot"><small class="mut">${num(a.cash) ? `예수금 ${w(num(a.cash))}원 · ` : ''}${s.hasPl ? `평가손익 <b class="${cls(s.pl)}">${sg(s.pl)}원 (${pc(s.pct)})</b>` : '시세 자동 반영'}${s.at ? ` · ${ago(s.at)} 시세` : ''}${s.waiting ? ` · ${s.waiting}종목 시세 대기(다음 자동 업데이트 때 채워져요)` : ''}</small></div></div>`;
+  return `<div class="holds" data-holds="${esc(a.id)}"${open.has(a.id) ? '' : ' hidden'}>${a.holdings.map(h => { const q = quote(h), pl = q.krw - q.cost, pr = q.price ? (q.kr ? w(q.price) + '원' : '$' + q.price.toFixed(2)) : ''; return `<div class="hold"><span class="t"><b>${esc(q.name)}</b><small>${esc(h.code)} · ${num(h.qty).toLocaleString('ko-KR')}주${pr ? ' · ' + pr : ''}${q.chg != null ? ` <span class="${cls(q.chg)}">${pc(q.chg)}</span>` : q.live ? '' : ' · 시세 대기'}</small></span><span class="a"><b class="num">${q.krw || q.live ? w(q.krw) : '—'}</b>${q.hasAvg && q.live ? `<small class="num ${cls(pl)}">${sg(pl)}</small>` : ''}</span></div>`; }).join('')}
+    <div class="hold foot"><small class="mut">${num(a.cash) ? `예수금 ${w(num(a.cash))}원 · ` : ''}${s.hasPl ? `평가손익 <b class="${cls(s.pl)}">${sg(s.pl)}원 (${pc(s.pct)})</b>` : '시세 자동 반영'}${s.at ? ` · ${ago(s.at)} 시세` : ''}${s.waiting ? ` · ${s.waiting}종목 시세 대기(다음 자동 업데이트 때 채워져요)` : ''}</small><button class="txt" data-act="editAcct" data-id="${esc(a.id)}">계좌 수정</button></div></div>`;
 }
 
 /** 입력 시트: 종목 줄 */
-export const holdRow = (h = {}) => `<div class="row hrow"><label class="grow">종목코드·티커<input name="h_code" value="${esc(h.code || '')}" placeholder="005930 또는 AAPL" autocapitalize="characters" maxlength="12"></label>
+export const holdRow = (h = {}) => `<div class="row hrow"><label class="grow">종목 (코드·이름·티커)<input name="h_code" value="${esc(h.code || '')}" placeholder="005930·삼성전자·AAPL" autocapitalize="characters" maxlength="12"></label>
   <label style="width:6.5em">수량<input name="h_qty" inputmode="decimal" value="${h.qty ?? ''}"></label>
   <label style="width:8em">평균단가(선택)<input name="h_avg" inputmode="decimal" value="${h.avg ?? ''}" placeholder="원 / $"></label>
   <button type="button" class="txt dan" data-act="holdRm" aria-label="종목 빼기">×</button></div>`;
 export function stockSection(a) {
-  return `<div class="stockbox"${a.cat === 'stock' ? '' : ' hidden'}><p class="sub">보유 종목</p><p class="mut sm">종목코드(국내 6자리) 또는 해외 티커와 수량만 넣으면 총 금액은 시세로 자동 계산돼요. 평균단가를 넣으면 수익률도 보여 드려요. 종목 이름은 시세를 가져올 때 채워져요.</p>
+  return `<div class="stockbox"${a.cat === 'stock' ? '' : ' hidden'}><p class="sub">보유 종목</p><p class="mut sm">종목 이름(예: 삼성전자)이나 종목코드(005930), 해외 티커(AAPL)와 수량만 넣으면 총 금액은 시세로 자동 계산돼요. 평균단가를 넣으면 수익률도 보여 드려요. 종목 이름은 시세를 가져올 때 채워져요.</p>
     <div id="holdRows">${(a.holdings?.length ? a.holdings : [{}]).map(holdRow).join('')}</div>
     <div class="row"><button type="button" data-act="holdAdd">+ 종목 추가</button></div>
     <label>예수금(원, 선택)<input name="cash" data-money inputmode="numeric" value="${num(a.cash) ? w(num(a.cash)) : ''}" placeholder="주문 가능 현금"></label></div>`;
@@ -56,7 +76,15 @@ export function stockSection(a) {
 /** 시트에서 종목 읽기 */
 export function readHoldings(fd) {
   const c = fd.getAll('h_code'), q = fd.getAll('h_qty'), v = fd.getAll('h_avg'), out = [];
-  c.forEach((code, i) => { code = norm(code); const qty = num(q[i]); if (code && qty > 0) out.push({ code, qty, avg: num(v[i]) || 0, market: isKR(code) ? 'KR' : 'US' }); });
+  out.bad = [];
+  c.forEach((raw, i) => { const qty = num(q[i]); if (!String(raw).trim() || !(qty > 0)) return; const code = resolve(raw);
+    if (!code) { out.bad.push(String(raw).trim()); return; }
+    out.push({ code, qty, avg: num(v[i]) || 0, market: isKR(code) || isName(code) ? 'KR' : 'US' }); });
   return out;
 }
-export function requestPrices(hs) { for (const h of hs) db.wantPrice(h.code, h.market); }
+export function requestPrices(hs) { for (const h of hs) { const c = resolve(h.code); if (c) db.wantPrice(c, isKR(c) || isName(c) ? 'KR' : 'US'); } }
+/** 이미 저장된 종목 중 아직 시세가 없는 것은 화면을 열 때 한 번 더 요청 (이름으로 넣은 종목 자동 연결용) */
+const asked = new Set();
+export function ensurePrices(accts) {
+  for (const a of accts) for (const h of a.holdings || []) { const c = resolve(h.code); if (c && !db.get('prices', c)?.price && !asked.has(c)) { asked.add(c); requestPrices([h]); } }
+}

@@ -77,7 +77,7 @@ function fbPath(n) {
 const READONLY = n => cloudName === 'Firebase' && (n === 'ipoFeed' || n === 'prices');
 /** 보유 종목 코드를 시세 갱신 목록에 올림 (누가 가졌는지는 남기지 않음) */
 export async function wantPrice(code, market) {
-  if (cloudName !== 'Firebase' || !/^[0-9A-Z.\-]{1,12}$/.test(code)) return;
+  if (cloudName !== 'Firebase' || !/^[0-9A-Z가-힣.&\-]{1,12}$/.test(code)) return;
   try { await F.setDoc(F.doc(FS, 'shared', 'prices', 'want', code), { code, market, at: Date.now() }); } catch (e) { console.error(e); }
 }
 async function connectFirebase(onStatus) {
