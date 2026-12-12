@@ -125,9 +125,11 @@ function renderAssets(el) {
 }
 function acctSheet(id) {
   const a = db.get('accounts', id) || { id: uid(), cat: 'cash' };
+  // 예전에 금액만 적어 둔 주식 계좌는 종목을 넣기 전까지 그 금액 칸을 그대로 보여 줘요
+  const legacy = a.cat === 'stock' && !a.holdings && num(a.value) > 0;
   openSheet(`<h2>${id ? '수정' : '자산·부채 추가'}</h2><div class="form">
     ${field('name', '이름', a.name, 'text', 'maxlength="40" placeholder="예: 주거래 통장, 키움 주식계좌"')}${select('cat', '종류', a.cat, ACCT_CATS.map(c => [c.id, c.label]))}
-    <div class="valbox"${stk.isStockAcct(a) ? ' hidden' : ''}>${moneyIn('value', '금액(원)', a.value, '12,000,000')}</div>
+    <div class="valbox"${a.cat === 'stock' && !legacy ? ' hidden' : ''}>${moneyIn('value', '금액(원)', a.value, '12,000,000')}</div>
     ${stk.stockSection(a)}
     ${field('memo', '메모', a.memo, 'text', 'maxlength="60" placeholder="예: 신한은행, 금리 3.1%"')}</div>${sheetActions(!!id, 'delAcct', a.id)}`,
     async fd => {
@@ -135,11 +137,13 @@ function acctSheet(id) {
       const cat = fd.get('cat'), holdings = cat === 'stock' ? stk.readHoldings(fd) : [];
       const o = { ...a, name, cat, memo: String(fd.get('memo')).trim(), updatedAt: today() };
       if (holdings.length) { o.holdings = holdings; o.cash = num(fd.get('cash')); o.value = stk.acctValue(o); }
+      else if (cat === 'stock' && !legacy) { o.holdings = []; o.cash = num(fd.get('cash')); o.value = o.cash; }
       else { delete o.holdings; delete o.cash; o.value = num(fd.get('value')); }
       closeSheet(); await db.put('accounts', o); stk.requestPrices(holdings);
-      toast(holdings.length ? '저장했어요. 시세는 장중 몇 시간마다 자동으로 바뀌어요' : '저장했어요');
+      const wait = holdings.filter(h => !db.get('prices', h.code)?.price).length;
+      toast(!holdings.length ? '저장했어요' : wait ? '저장했어요. 새 종목 시세는 다음 자동 업데이트(6·10·13·16시) 때 채워져요' : '저장했어요. 시세는 하루 몇 번 자동으로 바뀌어요');
     });
-  const f = $('#sForm'), sync = () => { const st = f.cat.value === 'stock', hasRows = st && [...f.querySelectorAll('[name=h_code]')].some(i => i.value.trim()); f.querySelector('.stockbox').hidden = !st; f.querySelector('.valbox').hidden = hasRows; };
+  const f = $('#sForm'), sync = () => { const st = f.cat.value === 'stock', hasRows = st && [...f.querySelectorAll('[name=h_code]')].some(i => i.value.trim()); f.querySelector('.stockbox').hidden = !st; f.querySelector('.valbox').hidden = st && (hasRows || !legacy); };
   f.oninput = sync; f.cat.onchange = sync;
 }
 
