@@ -2,3 +2,4 @@
 *백업*.json
 *.backup.json
 .DS_Store
+__pycache__/
