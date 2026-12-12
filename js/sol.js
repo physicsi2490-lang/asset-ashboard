@@ -1,0 +1,183 @@
+// 쏠쏠: 가족 N잡 부수입 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
+import * as db from './db.js';
+import { esc, num, uid, today } from './util.js';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js';
+import { bars } from './charts.js';
+
+export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
+export const CATS_OUT = ['기프티콘·상품 구매', '리셀 상품 구매', '공모주·투자 비용', '환전·송금 수수료', '통신비·가입비', '카드 실적용 결제', '배송·교통비', '생활 소비', '기타 지출'];
+const PAL = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef'];
+const won = n => Math.round(Math.abs(n || 0)).toLocaleString('ko-KR') + '원';
+const sgn = n => (n < 0 ? '−' : '') + won(n);
+const kindOf = e => e.kind === 'out' ? 'out' : 'in';
+const sv = e => kindOf(e) === 'out' ? -Math.abs(+e.amount || 0) : (+e.amount || 0);
+const fixCat = (k, c) => (k === 'out' ? CATS_OUT : CATS_IN).includes(c) ? c : (k === 'out' ? '기타 지출' : '기타');
+const pad = n => String(n).padStart(2, '0');
+const ymOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1);
+const md = d => { const [, m, x] = (d || '').split('-'); return +m + '월 ' + (+x) + '일'; };
+const wd = d => '일월화수목금토'[new Date(d + 'T00:00').getDay()] || '';
+
+let cur = new Date(); cur.setDate(1); let view = 'all', fq = '', cands = [], imgs = [], memoText = '';
+const S = () => ({ me: 'me', ...(db.get('settings', 'sol') || {}) });
+export const members = () => { const m = db.all('solMembers'); const me = S().me; if (!m.some(x => x.id === me)) m.unshift({ id: me, label: '나' }); return m.sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : (a.order ?? 99) - (b.order ?? 99))); };
+const label = id => members().find(m => m.id === id)?.label || '가족';
+const colorOf = id => PAL[Math.max(0, members().findIndex(m => m.id === id)) % PAL.length];
+const entries = () => db.all('solEntries');
+
+export function summary() {
+  const E = entries(), ym = ymOf(new Date()), y = String(new Date().getFullYear());
+  const sum = l => l.reduce((a, e) => a + sv(e), 0);
+  const month = E.filter(e => (e.date || '').startsWith(ym)), ye = E.filter(e => (e.date || '').startsWith(y));
+  return { monthNet: sum(month), yearNet: sum(ye), monthly: [...Array(12)].map((_, m) => sum(ye.filter(e => +e.date.slice(5, 7) === m + 1))) };
+}
+
+/* ---------- 자동 연동: 엔화 매도, 공모주 매도 → 쏠쏠 수입 ---------- */
+export async function autoSync(ipoSold) {
+  if (db.storeMode() === 'local' && !db.all('solEntries').length && !db.all('yenLots').length) return;
+  const me = S().me, have = new Set(entries().map(e => e.id));
+  for (const l of db.all('yenLots').filter(l => l.sellDate)) {
+    const id = 'yen-' + l.id; if (have.has(id)) continue;
+    const krw = num(l.krw) || l.yen * l.buyRate / 100, sk = num(l.sellKrw) || l.yen * l.sellRate / 100;
+    await db.put('solEntries', { id, who: me, date: l.sellDate, kind: 'in', cat: '환테크(엔화 등)', source: `토스 엔화 매도 · 100엔당 ${(+l.sellRate).toFixed(2)}원`, amount: Math.round(sk - krw), memo: `${Math.round(l.yen).toLocaleString('ko-KR')}엔 · 매수 ${l.buyRate} → 매도 ${l.sellRate} · 자동 연동`, created: Date.now(), auto: 'yen' });
+  }
+  for (const { i, r } of ipoSold || []) {
+    const id = 'ipo-' + i.id; if (have.has(id) || i.virtual || !r.sh) continue;
+    await db.put('solEntries', { id, who: me, date: r.date || today(), kind: 'in', cat: '공모주', source: `${i.name} 공모주 매도`, amount: Math.round(r.net), memo: `배정 ${r.sh}주 · 이자 ${Math.round(r.interest).toLocaleString('ko-KR')}원·수수료 ${Math.round(r.fees).toLocaleString('ko-KR')}원 차감 · 자동 연동`, created: Date.now(), auto: 'ipo' });
+  }
+}
+
+/* ---------- 렌더 ---------- */
+export function render(el) {
+  const ms = members(), scope = view === 'all' ? entries() : entries().filter(e => e.who === view);
+  const key = ymOf(cur), pm = new Date(cur); pm.setMonth(pm.getMonth() - 1);
+  const rows = scope.filter(e => (e.date || '').startsWith(key)).sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0));
+  const sum = rows.reduce((s, e) => s + sv(e), 0), inc = rows.filter(e => kindOf(e) === 'in').reduce((s, e) => s + sv(e), 0), exp = -rows.filter(e => kindOf(e) === 'out').reduce((s, e) => s + sv(e), 0);
+  const psum = scope.filter(e => (e.date || '').startsWith(ymOf(pm))).reduce((s, e) => s + sv(e), 0);
+  const y = cur.getFullYear(), yr = scope.filter(e => (e.date || '').startsWith(y + '-')), ysum = yr.reduce((s, e) => s + sv(e), 0);
+  const catOf = k => { const by = {}; rows.filter(e => kindOf(e) === k).forEach(e => by[e.cat] = (by[e.cat] || 0) + Math.abs(sv(e))); return Object.entries(by).sort((a, b) => b[1] - a[1]); };
+  const barl = (list, c) => { const mx = Math.max(1, ...list.map(x => x[1])); return list.map(([k, v]) => `<div class="catbar"><span>${esc(k)}</span><i><em style="width:${Math.max(3, v / mx * 100)}%;background:${c}"></em></i><b class="num">${won(v)}</b></div>`).join(''); };
+  const ci = catOf('in'), co = catOf('out');
+  const people = ms.map(m => [m, yr.filter(e => e.who === m.id).reduce((s, e) => s + sv(e), 0)]).filter(([, v]) => v);
+  let list = '', last = '';
+  for (const e of rows) { if (e.date !== last) { last = e.date; list += `<div class="day">${md(e.date)} ${wd(e.date)}요일</div>`; } list += row(e); }
+  const found = fq ? entries().filter(e => [e.source, e.memo, e.cat, label(e.who)].join(' ').toLowerCase().includes(fq.toLowerCase())).sort((a, b) => b.date.localeCompare(a.date)) : [];
+  el.innerHTML = `<div class="chead"><h1>쏠쏠 부수입</h1><div class="row tight"><button data-act="solPrev" aria-label="이전 달">‹</button><b class="num">${y}년 ${cur.getMonth() + 1}월</b><button data-act="solNext" aria-label="다음 달">›</button></div></div>
+  <div class="chips">${[['all', '가족 전체'], ...ms.map(m => [m.id, m.label + (m.id === S().me ? ' (나)' : '')])].map(([v, t]) => `<button data-solv="${esc(v)}" aria-pressed="${v === view}">${esc(t)}</button>`).join('')}<button data-act="solMembers" class="ghost">✎ 가족 편집</button></div>
+  <div class="grid2 wide-left">
+    <div class="card hero sm"><span class="lab">${view === 'all' ? '가족 전체 · ' : esc(label(view)) + ' · '}${cur.getMonth() + 1}월 순수익</span><div class="fig num">${sgn(sum)}</div>
+      <div class="delta">${psum ? `지난달보다 ${won(sum - psum)} ${sum >= psum ? '더 벌었어요' : '적어요'} · ` : ''}${y}년 누적 ${sgn(ysum)}</div>
+      <div class="split3 two"><div><small>수입</small><b class="num pos">${won(inc)}</b></div><div><small>지출</small><b class="num neg">${won(exp)}</b></div></div></div>
+    <div class="card"><div class="chead"><h2>기록하기</h2><div class="row tight"><label class="btn file">캡처 첨부<input type="file" id="solFile" accept="image/*" multiple hidden></label><button data-act="solAdd">직접 추가</button></div></div>
+      <textarea id="solMemo" placeholder="캡처를 올리거나 적어 주세요.&#10;예) 기프티콘 3,800원에 사서 4,300원에 팔았음">${esc(memoText)}</textarea>
+      <div class="thumbs">${imgs.map((f, i) => `<span><img src="${f.url}" alt="첨부 ${i + 1}"><button type="button" data-act="solImgRm" data-i="${i}" aria-label="빼기">×</button></span>`).join('')}</div>
+      <div class="row"><button class="pri grow" data-act="solAi">AI로 정리하기</button></div><p class="mut sm" id="solStatus"></p>
+      ${cands.length ? `<div class="cands">${cands.map((c, i) => `<div class="cand"><b>${i + 1}. ${kindOf(c) === 'out' ? '지출' : '수입'} ${won(c.amount)} · ${esc(c.cat)}</b><small>${esc(c.date)} · ${esc(label(c.who))} · ${esc(c.source)}${c.memo ? ' · ' + esc(c.memo) : ''}${c._dup ? ' · <span class="neg">같은 기록이 이미 있어요</span>' : ''}</small><div class="row tight"><button type="button" class="txt" data-act="candEdit" data-i="${i}">고치기</button><button type="button" class="txt dan" data-act="candRm" data-i="${i}">빼기</button></div></div>`).join('')}</div><div class="row"><button class="pri" data-act="candSave">모두 저장</button><button data-act="candClear">취소</button></div>` : ''}
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>분류별</h2>${people.length > 1 && view === 'all' ? `<p class="sub">사람별 ${y}년 순수익</p>${people.map(([m, v]) => `<div class="catbar"><span><i class="dot" style="background:${colorOf(m.id)}"></i>${esc(m.label)}</span><i><em style="width:${Math.max(3, Math.abs(v) / Math.max(...people.map(p => Math.abs(p[1]))) * 100)}%;background:${colorOf(m.id)}"></em></i><b class="num ${pn(v)}">${sgn(v)}</b></div>`).join('')}` : ''}
+      ${ci.length ? `<p class="sub">어디서 벌었나</p>${barl(ci, 'var(--s3)')}` : ''}${co.length ? `<p class="sub">어디에 썼나</p>${barl(co, 'var(--neg)')}` : ''}${!ci.length && !co.length ? '<div class="none">이 달의 기록이 아직 없어요.</div>' : ''}</div>
+    <div class="card"><h2>${y}년 월별 순수익</h2><div id="solBars" class="chart"></div></div>
+  </div>
+  <div class="card"><div class="chead"><h2>내역</h2><div class="row tight"><input id="solQ" type="search" placeholder="기록 찾기 (예: 공모주, 니콘내콘)" value="${esc(fq)}"><button class="txt" data-act="solCsv">CSV 복사</button></div></div>
+    ${fq ? `<p class="sub">찾은 기록 ${found.length}건 · 합계 ${sgn(found.reduce((s, e) => s + sv(e), 0))}</p>${found.slice(0, 60).map(e => row(e, true)).join('') || '<div class="none">찾는 기록이 없어요.</div>'}` : (list || '<div class="none">이 달의 기록이 없어요. 캡처를 올리거나 직접 추가해 보세요.</div>')}</div>`;
+  bars($('#solBars'), [...Array(12)].map((_, m) => ({ label: m + 1 + '', y: yr.filter(e => +e.date.slice(5, 7) === m + 1).reduce((s, e) => s + sv(e), 0), title: `${y}년 ${m + 1}월` })), { pos: '#9887ef' });
+}
+function row(e, withDate) {
+  const v = sv(e), l = label(e.who);
+  return `<button class="item" data-act="solEdit" data-id="${esc(e.id)}"><span class="av" style="background:${colorOf(e.who)}">${esc([...l][0] || '?')}</span><span class="t"><b>${esc(e.source || e.cat)}</b><small>${withDate ? esc(e.date) + ' · ' : ''}${esc(l)} · ${kindOf(e) === 'out' ? '지출 · ' : ''}${esc(e.cat)}${e.memo ? ' · ' + esc(e.memo) : ''}</small></span><span class="a num ${v < 0 ? 'neg' : 'pos'}">${v < 0 ? '−' : '+'}${won(v)}</span></button>`;
+}
+
+/* ---------- 입력 ---------- */
+function entrySheet(e, onSave) {
+  const k0 = kindOf(e), ms = members();
+  openSheet(`<h2>${onSave ? '항목 고치기' : e.created ? '기록 수정' : '기록 추가'}</h2>
+    <div class="seg" role="group"><button type="button" data-kind="in" aria-pressed="${k0 === 'in'}">수입</button><button type="button" data-kind="out" aria-pressed="${k0 === 'out'}">지출</button></div><input type="hidden" name="kind" value="${k0}">
+    <div class="form" style="margin-top:12px">${select('who', '누구', e.who || S().me, ms.map(m => [m.id, m.label]))}${field('date', '날짜', e.date || today(), 'date')}${moneyIn('amount', '금액(원)', Math.abs(e.amount || 0))}
+      <label>분류<select name="cat" id="solCat">${(k0 === 'out' ? CATS_OUT : CATS_IN).map(c => `<option${c === e.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      ${field('source', '내용', e.source, 'text', 'maxlength="120" placeholder="예) 니콘내콘 · 스타벅스 아메리카노 판매"')}${field('memo', '메모', e.memo, 'text', 'maxlength="200"')}</div>
+    <div class="sact">${!onSave && db.get('solEntries', e.id) ? `<button type="button" class="dan" data-act="solDel" data-id="${esc(e.id)}">삭제</button>` : ''}<button type="button" data-act="close">취소</button><button class="pri">저장</button></div>`,
+    async fd => {
+      const k = fd.get('kind'), amt = num(fd.get('amount')); if (!amt) return toast('금액을 넣어 주세요');
+      const n = { ...e, id: e.id || uid(), who: fd.get('who'), date: fd.get('date') || today(), kind: k, cat: fixCat(k, fd.get('cat')), source: String(fd.get('source')).trim(), amount: Math.abs(amt), memo: String(fd.get('memo')).trim(), created: e.created || Date.now() };
+      closeSheet(); if (onSave) { onSave(n); return; } await db.put('solEntries', n); toast('저장했어요');
+      const d = new Date(n.date + 'T00:00'); if (ymOf(d) !== ymOf(cur)) cur = new Date(d.getFullYear(), d.getMonth(), 1);
+    });
+  $$('#sForm [data-kind]').forEach(b => b.onclick = () => { const k = b.dataset.kind; $('#sForm').kind.value = k; $$('#sForm [data-kind]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#solCat').innerHTML = (k === 'out' ? CATS_OUT : CATS_IN).map(c => `<option>${esc(c)}</option>`).join(''); });
+}
+function membersSheet() {
+  const ms = members(), me = S().me;
+  openSheet(`<h2>가족 편집</h2><p class="mut sm">기록을 대신 적어 줄 가족을 추가하거나 이름을 바꿀 수 있어요. 순서는 숫자가 작을수록 앞이에요.</p>
+    ${ms.map((m, i) => `<div class="row"><label class="grow">이름<input name="l_${esc(m.id)}" value="${esc(m.label)}" maxlength="12"></label><label style="width:5em">순서<input name="o_${esc(m.id)}" inputmode="numeric" value="${m.id === me ? 0 : m.order ?? i}"></label>${m.id === me ? '' : `<button type="button" class="txt dan" data-act="memberDel" data-id="${esc(m.id)}">삭제</button>`}</div>`).join('')}
+    <div class="row"><label class="grow">새 가족<input name="newLabel" maxlength="12" placeholder="예) 엄마"></label></div>
+    <div class="sact"><button type="button" data-act="close">닫기</button><button class="pri">저장</button></div>`,
+    async fd => {
+      for (const m of ms) { const l = String(fd.get('l_' + m.id) || '').trim(); if (l) await db.put('solMembers', { ...m, label: l, order: num(fd.get('o_' + m.id)) }); }
+      const nl = String(fd.get('newLabel') || '').trim(); if (nl) await db.put('solMembers', { id: 'm-' + uid(), label: nl, managed: true, order: ms.length });
+      closeSheet(); toast('저장했어요');
+    });
+}
+
+/* ---------- AI 정리 ---------- */
+async function aiRead() {
+  const text = $('#solMemo').value.trim(), st = $('#solStatus');
+  if (!text && !imgs.length) { st.textContent = '캡처를 첨부하거나 내용을 적어 주세요.'; return; }
+  const sample = await db.sampleApi(); if (!sample) { st.textContent = 'AI 정리는 Claude 안에서 열었을 때만 돼요. “직접 추가”를 써 주세요.'; return; }
+  st.textContent = '정리하는 중…';
+  const prompt = `너는 한국인 사용자의 '부수입 가계부' 정리 도우미다. 오늘은 ${today()}이다.
+아래 메모와 첨부 캡처(앱 알림, 거래내역, 판매완료 화면, 문자 등)에서 사용자의 수입과 지출을 항목별로 모두 뽑아라. kind는 수입 "in", 지출 "out".
+수입 분류(cat): ${CATS_IN.join(', ')}. 지출 분류(cat): ${CATS_OUT.join(', ')}.
+규칙: amount는 원화 양수 정수(수입 손실만 음수). 공모주·환테크는 매도금액이 아니라 차익만. 외화는 환율이 있으면 원화로, 없으면 memo에 '환산 필요'. 포인트 1점=1원. 날짜는 YYYY-MM-DD, 모르면 오늘. 배당금은 '배당', 기프티콘·상품권 판매는 '기프티콘 판매', 증권사 이벤트 지원금은 '증권사 이벤트'. 내 계좌끼리 이체, 광고, 잔액은 제외. source는 어디서 무엇으로 번 돈/쓴 돈인지 짧게.
+JSON 배열만 출력: [{"kind":"in","date":"YYYY-MM-DD","cat":"분류","source":"...","amount":0,"memo":"..."}]. 없으면 [].
+사용자 메모:
+"""${text || '(없음, 첨부 캡처만 분석)'}"""`;
+  try {
+    const opts = {}; if (imgs.length) opts.images = await Promise.all(imgs.slice(0, 6).map(f => shrink(f.blob, 1600)));
+    let out = await sample.json(prompt, opts); if (out && !Array.isArray(out)) out = out.items || out.entries || [];
+    const who = view === 'all' ? S().me : view;
+    const got = (out || []).map(o => { const k = o.kind === 'out' ? 'out' : 'in'; return { id: uid(), who, date: /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : today(), kind: k, cat: fixCat(k, o.cat), source: String(o.source || ''), amount: Math.abs(Math.round(+o.amount || 0)), memo: String(o.memo || '') }; }).filter(g => g.amount);
+    for (const g of got) g._dup = entries().some(e => e.date === g.date && kindOf(e) === g.kind && Math.abs(+e.amount) === g.amount);
+    cands = cands.concat(got); st.textContent = got.length ? `${got.length}건을 찾았어요. 확인 후 저장하세요.` : '수입·지출 항목을 찾지 못했어요.';
+    rerender();
+  } catch (e) { st.textContent = e?.code === 'not_granted' ? 'AI 사용이 허용되지 않았어요.' : e?.code === 'rate_limited' ? '잠시 후 다시 시도해 주세요.' : '정리하지 못했어요.'; }
+}
+
+/* ---------- 이벤트 ---------- */
+const rerender = () => render($('section[data-v=sol]'));
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act],[data-solv]'); if (!b) return;
+  if (b.dataset.solv) { view = b.dataset.solv; rerender(); return; }
+  const a = b.dataset.act, id = b.dataset.id, i = +b.dataset.i;
+  if (a === 'solPrev') { cur.setMonth(cur.getMonth() - 1); rerender(); }
+  else if (a === 'solNext') { cur.setMonth(cur.getMonth() + 1); rerender(); }
+  else if (a === 'solAdd') entrySheet({ who: view === 'all' ? S().me : view, kind: 'in', cat: '기타' });
+  else if (a === 'solEdit') { const it = db.get('solEntries', id); if (it) entrySheet(it); }
+  else if (a === 'solDel') confirmTwice(b, async () => { closeSheet(); const old = await db.del('solEntries', id); toast('삭제했어요', () => db.put('solEntries', old)); });
+  else if (a === 'solMembers') membersSheet();
+  else if (a === 'memberDel') confirmTwice(b, async () => { const n = entries().filter(x => x.who === id).length; if (n) { toast(`기록이 ${n}건 있어 삭제하지 않았어요. 기록을 먼저 옮기거나 지워 주세요.`); return; } closeSheet(); await db.del('solMembers', id); toast('삭제했어요'); });
+  else if (a === 'solAi') aiRead();
+  else if (a === 'solImgRm') { const it = imgs.splice(i, 1)[0]; if (it) URL.revokeObjectURL(it.url); rerender(); }
+  else if (a === 'candRm') { cands.splice(i, 1); rerender(); }
+  else if (a === 'candEdit') entrySheet(cands[i], n => { cands[i] = n; rerender(); });
+  else if (a === 'candClear') { cands = []; rerender(); }
+  else if (a === 'candSave') { const ok = cands.filter(c => c.amount); for (const c of ok) { const { _dup, ...r } = c; await db.put('solEntries', { ...r, created: Date.now() }); } cands = []; imgs = []; memoText = ''; toast(`${ok.length}건 저장했어요`); rerender(); }
+  else if (a === 'solCsv') {
+    const src = view === 'all' ? entries() : entries().filter(e => e.who === view);
+    const rows = [['날짜', '누구', '구분', '분류', '내용', '금액', '메모'], ...src.sort((a, b) => a.date.localeCompare(b.date)).map(e => [e.date, label(e.who), kindOf(e) === 'out' ? '지출' : '수입', e.cat, e.source, sv(e), e.memo])];
+    const t = rows.map(r => r.map(v => { v = String(v ?? ''); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n');
+    try { await navigator.clipboard.writeText(t); toast('CSV를 복사했어요. 엑셀·구글시트에 붙여넣기 하세요'); } catch { toast('복사가 막혔어요'); }
+  }
+});
+document.addEventListener('change', e => { if (e.target.id === 'solFile') { for (const f of e.target.files) imgs.push({ blob: f, url: URL.createObjectURL(f) }); e.target.value = ''; rerender(); } });
+let qT; document.addEventListener('input', e => { if (e.target.id === 'solMemo') memoText = e.target.value; if (e.target.id === 'solQ') { clearTimeout(qT); qT = setTimeout(() => { fq = e.target.value.trim(); rerender(); const n = $('#solQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); } });
+
+/** 홈 화면용: 올해 월별 [공모주, 엔화, 그 밖] 순수익 (가족 전체) */
+export function byCatMonthly() {
+  const y = String(new Date().getFullYear()), M = [...Array(12)].map(() => [0, 0, 0]);
+  for (const e of entries()) {
+    if (!(e.date || '').startsWith(y)) continue;
+    const k = ['공모주', '공모주·투자 비용'].includes(e.cat) ? 0 : ['환테크(엔화 등)', '환전·송금 수수료'].includes(e.cat) ? 1 : 2;
+    M[+e.date.slice(5, 7) - 1][k] += sv(e);
+  }
+  return M;
+}

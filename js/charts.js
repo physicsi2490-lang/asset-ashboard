@@ -101,7 +101,7 @@ export function area(el, pts, { color = '#d9b46c', empty = '데이터가 쌓이�
 }
 
 /** 막대(+/−): pts = [{label, y, title}] */
-export function bars(el, pts, { pos = '#338ced', neg = '#ff6b6b' } = {}) {
+export function bars(el, pts, { pos = '#338ced', neg = '#ff6b6b', overAt = Infinity } = {}) {
   const W = Math.max(300, Math.round(el.clientWidth || 560)), H = W < 420 ? 190 : 210, L = 44, Rt = 8, T = 12, B = 26;
   const mx = niceMax(Math.max(1, ...pts.map(p => Math.abs(p.y))));
   const hasNeg = pts.some(p => p.y < 0);
@@ -116,7 +116,7 @@ export function bars(el, pts, { pos = '#338ced', neg = '#ff6b6b' } = {}) {
     const d = p.y > 0
       ? `M${xL} ${y0}V${top + r}Q${xL} ${top} ${xL + r} ${top}H${xL + w - r}Q${xL + w} ${top} ${xL + w} ${top + r}V${y0}Z`
       : `M${xL} ${y0}V${y1 - r}Q${xL} ${y1} ${xL + r} ${y1}H${xL + w - r}Q${xL + w} ${y1} ${xL + w} ${y1 - r}V${y0}Z`;
-    return `<path d="${d}" fill="${p.y >= 0 ? pos : neg}"/>`;
+    return `<path d="${d}" fill="${p.y >= 0 && p.y <= overAt ? pos : neg}"/>`;
   };
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="월별 막대 차트">
     ${ticks.map(t => `<line x1="${L}" x2="${W - Rt}" y1="${y(t)}" y2="${y(t)}" stroke="rgba(255,255,255,${t === 0 ? .2 : .06})"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" fill="#8d96a5" font-size="11">${man(t)}</text>`).join('')}
