@@ -44,5 +44,29 @@ service cloud.firestore {
           && ownerUid() in get(/databases/$(database)/documents/books/$(book)).data.members;
       }
     }
+
+    // 가계부 함께 보기: 초대 링크를 받은 사람이 참여 '요청'(pending)만 할 수 있고, 기존 참여자가 승인해야 참여(members).
+    // 공유되는 것은 각자 올린 달·분류별 합계(sums/<uid>)뿐이에요.
+    match /homes/{home} {
+      function hm() { return get(/databases/$(database)/documents/homes/$(home)).data; }
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid
+                    && request.resource.data.members == [request.auth.uid]
+                    && request.resource.data.keys().hasOnly(['owner', 'members', 'pending', 'names', 'created']);
+      allow update: if signedIn() && (
+        (request.auth.uid in resource.data.members
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'pending', 'names']))
+        || (!(request.auth.uid in resource.data.members)
+          && request.resource.data.members == resource.data.members
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pending', 'names'])
+          && request.resource.data.names.diff(resource.data.get('names', {})).affectedKeys().hasOnly([request.auth.uid])
+          && (request.resource.data.pending.toSet().difference(resource.data.get('pending', []).toSet()) == [request.auth.uid].toSet()
+              || resource.data.get('pending', []).toSet().difference(request.resource.data.pending.toSet()) == [request.auth.uid].toSet())));
+      match /sums/{uid} {
+        allow read: if signedIn() && request.auth.uid in hm().members;
+        allow write: if signedIn() && request.auth.uid == uid && request.auth.uid in hm().members;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+    }
   }
 }

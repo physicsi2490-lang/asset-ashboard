@@ -276,3 +276,18 @@ html:not(.noai) .noai-only{display:none!important}
 .bkd small{font-size:10px;line-height:1.15;font-weight:700;letter-spacing:-.03em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:clip}
 .bkd.none{background:transparent}.bkd.none b{opacity:.55}
 .bkd.today{box-shadow:inset 0 0 0 1.5px var(--gold2);background:rgba(217,180,108,.1)}
+
+/* ---- 가계부 AI 정리 (Claude) ---- */
+.aientry{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:linear-gradient(135deg,rgba(217,180,108,.14),rgba(152,135,239,.10));border-color:rgba(217,180,108,.3)}
+.aientry .t{display:grid}.aientry small{color:var(--mut);font-size:13px}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+/* 함께 쓰는 가계부 */
+.card.home{border-color:rgba(217,180,108,.28)}
+.htable{display:grid;gap:2px;margin-top:6px}
+.hr{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:6px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.hr b{text-align:right;font-size:14px}.hr.hh{font-size:12px;color:var(--mut);padding:2px 4px}.hr.hh span:not(:first-child){text-align:right}
+.hr.ht{border-bottom:0;background:rgba(217,180,108,.08);border-radius:10px}.hr.ht span{font-weight:800;color:var(--gold2)}
+.card.home .ev .pri,.card.home .ev button{min-height:38px;padding:0 12px}
+.chips .addc{border-style:dashed;color:var(--gold2)}
+.newcat{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}.newcat .mut{grid-column:1/-1}.newcat .txt{min-height:30px;font-size:13px}
+.jbox{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.jbox div{background:rgba(0,0,0,.22);border-radius:12px;padding:10px 12px;display:grid}.jbox small{color:var(--mut);font-size:12.5px}.jbox b{font-size:17px}

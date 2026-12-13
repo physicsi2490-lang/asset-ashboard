@@ -3,7 +3,7 @@
 // - 그 밖(GitHub Pages 등)에서 firebase-config.js가 채워져 있으면: Firebase Firestore (users/<uid>/<이름>/<문서 id>), 구글 로그인
 // - 공모주 일정은 shared/ipo/feed (모두 함께 봄), 쏠쏠은 공유 중이면 books/<코드>/
 // - 둘 다 아니면: 이 브라우저(localStorage)
-import { firebaseConfig } from './firebase-config.js?v=202612122346';
+import { firebaseConfig } from './firebase-config.js?v=202612130007';
 export const LISTS = ['accounts', 'history', 'settings', 'yenLots', 'yenRates', 'ipos', 'ipoFeed', 'loans', 'brokers', 'solEntries', 'solMembers', 'solInbox', 'book', 'prices'];
 
 const LS = 'asset-dashboard-v2';
@@ -90,7 +90,7 @@ export async function wantPrice(code, market) {
 }
 async function connectFirebase(onStatus) {
   try {
-    F = await import('./fb.js?v=202612122346');
+    F = await import('./fb.js?v=202612130007');
     const app = F.initializeApp(firebaseConfig);
     fbAuth = F.getAuth(app);
     FS = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
@@ -102,7 +102,7 @@ async function connectFirebase(onStatus) {
       user = { email: u.email, uid: u.uid, name: u.displayName || (u.email || '').split('@')[0] || '친구' };
       const api = { set: (n, id, v) => F.setDoc(F.doc(FS, ...fbPath(n), id), v), del: (n, id) => F.deleteDoc(F.doc(FS, ...fbPath(n), id)) };
       subscribe(n => F.collection(FS, ...fbPath(n)), (q, ok, bad) => F.onSnapshot(q, ok, bad), api, onStatus, 'Firebase');
-      onChange(n => { if (n === 'settings') useBook(get('settings', 'sol')?.book || null); });
+      onChange(n => { if (n === 'settings') { useBook(get('settings', 'sol')?.book || null); useHome(get('settings', 'home')?.home || null); } });
     });
   } catch (e) { console.error(e); onStatus('error'); }
 }
@@ -162,6 +162,53 @@ export async function leaveBook() {
   try { await F.updateDoc(F.doc(FS, 'books', b), { members: F.arrayRemove(user.uid) }); } catch (e) { console.error(e); }
   const { book: _, personalMe, ...rest } = s;
   await put('settings', { ...rest, me: personalMe || (s.me?.startsWith('u-') ? 'me' : s.me) || 'me' });
+}
+
+/* ---------- 가계부 함께 보기 (homes/<id>) ----------
+   서로 승인한 사람끼리(초대 링크 → 참여 요청 → 기존 참여자가 승인) 달·분류별 합계만 나눠 봐요.
+   각자의 자세한 내역(메모 등)은 공유되지 않아요. 내 합계는 homes/<id>/sums/<내 uid> 에 올립니다. */
+let home = null, homeInfo = null, homeUnsub = null, sumsUnsub = null, sums = {};
+export const homeState = () => ({ home, info: homeInfo, me: user?.uid, sums, can: cloudName === 'Firebase' && !!user });
+function useHome(h) {
+  if (h === home) return;
+  home = h; homeInfo = null; sums = {}; homeUnsub?.(); homeUnsub = null; sumsUnsub?.(); sumsUnsub = null;
+  if (h) homeUnsub = F.onSnapshot(F.doc(FS, 'homes', h), d => {
+    homeInfo = d.exists() ? d.data() : null;
+    const member = !!homeInfo?.members?.includes(user.uid);
+    if (member && !sumsUnsub) sumsUnsub = F.onSnapshot(F.collection(FS, 'homes', h, 'sums'), s => { sums = Object.fromEntries(s.docs.map(x => [x.id, x.data()])); emit('home'); }, e => { console.error('sums', e); });
+    if (!member && sumsUnsub) { sumsUnsub(); sumsUnsub = null; sums = {}; }
+    emit('home');
+  }, () => { homeInfo = null; emit('home'); });
+  emit('home');
+}
+const homeId = c => { c = String(c || '').trim().replace(/^.*homejoin=/, ''); if (!/^[A-Za-z0-9]{15,40}$/.test(c)) throw new Error('code'); return c; };
+export async function homeCreate() {
+  const ref = F.doc(F.collection(FS, 'homes'));
+  await F.setDoc(ref, { owner: user.uid, members: [user.uid], pending: [], names: { [user.uid]: user.name }, created: Date.now() });
+  await put('settings', { id: 'home', home: ref.id }); return ref.id;
+}
+export async function homePeek(code) { const d = await F.getDoc(F.doc(FS, 'homes', homeId(code))); return d.exists() ? d.data() : null; }
+export async function homeRequest(code) {
+  const id = homeId(code), ref = F.doc(FS, 'homes', id), d = await F.getDoc(ref);
+  if (!d.exists()) throw new Error('code');
+  const v = d.data();
+  if (!v.members.includes(user.uid) && !(v.pending || []).includes(user.uid)) await F.updateDoc(ref, { pending: F.arrayUnion(user.uid), ['names.' + user.uid]: user.name });
+  await put('settings', { id: 'home', home: id });
+}
+export async function homeApprove(uid, ok) {
+  const ref = F.doc(FS, 'homes', home);
+  await F.updateDoc(ref, ok ? { pending: F.arrayRemove(uid), members: F.arrayUnion(uid) } : { pending: F.arrayRemove(uid) });
+}
+export async function homeLeave() {
+  const h = home;
+  try { const ref = F.doc(FS, 'homes', h); if (homeInfo?.members?.includes(user.uid)) { try { await F.deleteDoc(F.doc(FS, 'homes', h, 'sums', user.uid)); } catch { } await F.updateDoc(ref, { members: F.arrayRemove(user.uid) }); } else if (homeInfo?.pending?.includes(user.uid)) await F.updateDoc(ref, { pending: F.arrayRemove(user.uid) }); } catch (e) { console.error(e); }
+  await del('settings', 'home');
+}
+let lastSums = '';
+export async function homePublish(v) {
+  if (!home || !homeInfo?.members?.includes(user.uid)) return;
+  const j = JSON.stringify(v); if (j === lastSums) return; lastSums = j;
+  try { await F.setDoc(F.doc(FS, 'homes', home, 'sums', user.uid), { ...clean(v), name: user.name, at: Date.now() }); } catch (e) { console.error(e); lastSums = ''; }
 }
 
 function subscribe(coll, listen, api, onStatus, name) {

@@ -1,13 +1,13 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612122346';
-import * as db from './db.js?v=202612122346';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612122346';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612122346';
-import * as yen from './yen.js?v=202612122346';
-import * as ipo from './ipo.js?v=202612122346';
-import * as sol from './sol.js?v=202612122346';
-import * as book from './book.js?v=202612122346';
-import * as stk from './stocks.js?v=202612122346';
-import * as reorder from './reorder.js?v=202612122346';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612130007';
+import * as db from './db.js?v=202612130007';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612130007';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612130007';
+import * as yen from './yen.js?v=202612130007';
+import * as ipo from './ipo.js?v=202612130007';
+import * as sol from './sol.js?v=202612130007';
+import * as book from './book.js?v=202612130007';
+import * as stk from './stocks.js?v=202612130007';
+import * as reorder from './reorder.js?v=202612130007';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' },
@@ -37,6 +37,7 @@ function snapshot() {
 const VIEWS = ['home', 'assets', 'yen', 'ipo', 'sol', 'book', 'settings'];
 let view = 'home';
 function route() {
+  if (location.hash.startsWith('#homejoin=')) { sessionStorage.setItem('homeJoin', location.hash.slice(10)); history.replaceState(null, '', '#book'); }
   if (location.hash.startsWith('#join=')) { sessionStorage.setItem('joinCode', location.hash.slice(6)); history.replaceState(null, '', '#sol'); }
   view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   $$('section[data-v]').forEach(s => s.classList.toggle('on', s.dataset.v === view));
