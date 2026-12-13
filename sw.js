@@ -2,3 +2,15 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => { if (e.request.method === 'GET' && e.request.mode === 'navigate') e.respondWith(fetch(e.request).catch(() => new Response('<meta charset="utf-8"><body style="background:#0b0e14;color:#ddd;font-family:sans-serif;padding:40px">인터넷에 연결되면 다시 열어 주세요.</body>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))); });
+// 갤러리 「공유 → 굴려굴려」: 받은 사진을 잠깐 보관했다가 가계부 화면에서 읽어요 (설치한 앱에서만)
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'POST' || !u.pathname.endsWith('/share-target')) return;
+  e.respondWith((async () => {
+    try {
+      const fd = await e.request.formData(), c = await caches.open('gul-share'); let k = 0;
+      for (const f of fd.getAll('img')) if (f && f.size) await c.put(new Request('./shared/' + Date.now() + '-' + (k++)), new Response(f, { headers: { 'Content-Type': f.type || 'image/jpeg' } }));
+    } catch (err) { }
+    return Response.redirect(new URL('./?shared=1#book', self.registration.scope).href, 303);
+  })());
+});
