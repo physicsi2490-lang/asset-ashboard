@@ -69,3 +69,4 @@ js/app.js             홈·자산·설정, 화면 전환, 월별 순자산 기�
 - 소비 패턴·팁은 앱이 규칙으로 계산. `settings/bookTips` {text, date}가 있으면 "Claude의 조언"으로 함께 보여 줌.
 - ✨ AI 정리 (Claude, 무료): 가계부 탭 「✨ AI 정리」 → Claude 아티팩트 「가계부 AI」에서 캡처·메모·말하기로 정리 → 「복사」 → 앱 「붙여넣기」 (`BOOK1:` + base64 JSON, 저장 id `ai-<id>`로 중복 방지). 묻기 전에는 앱 「📋 가계부 복사」(`BOOKLEDGER1:`) → 아티팩트 「가계부 붙여넣기」.
 - 👫 함께 쓰는 가계부: `homes/<id>` {owner, members, pending, names}. 초대 링크 `#homejoin=<id>` → 참여 요청(pending) → 기존 참여자가 승인. 각자 `homes/<id>/sums/<uid>`에 달·분류별 합계만 올리고, 맨 아래에서 합쳐 봄 (내역·메모는 공유 안 됨).
+- 📌 매달 고정: 기록할 때 「📌 매달 고정」을 켜면 `settings/bookFixed.items` [{id, kind, cat, scope, amount, memo, day(1~28, 31=말일), start, skip[]}]에 저장. 앱을 열 때 그 달 날짜가 지났으면 `book/fx-<id>-<YYYY-MM>`으로 자동 입력(여러 기기에서도 한 번만). 그 달 기록을 지우면 skip에 넣어 다시 안 넣음.
