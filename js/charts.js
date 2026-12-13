@@ -1,5 +1,5 @@
 // 가벼운 SVG 차트 (외부 라이브러리 없음): 도넛, 영역 추이, 막대(+/−)
-import { man, won, esc } from './util.js?v=202612122355';
+import { man, won, esc } from './util.js?v=202612130007';
 
 const NS = 'http://www.w3.org/2000/svg';
 const tip = () => document.getElementById('tip');
