@@ -1,6 +1,6 @@
 // 가계부 빠른 입력: 캡처 사진 글자 읽기(기기 안에서, 무료) + 적거나 말한 글·카드 문자 정리 → 확인 한 번으로 저장.
 // AI 서비스나 복사·붙여넣기 없이 앱 안에서 끝나요. 사진 글자 읽기는 Tesseract.js(오픈소스)를 vendor/ocr 에 넣어 씁니다.
-import { today, addDays, uid, esc, won } from './util.js?v=202612130543';
+import { today, addDays, uid, esc, won } from './util.js?v=202612140028';
 
 /* ---------- 분류 추측 (가게 이름·낱말) ---------- */
 const OUTK = [
@@ -126,6 +126,15 @@ export async function readImages(files, onStatus) {
     all = all.concat(parseText(r.data.text, { fromImage: true }).map(o => ({ ...o, pic: k + 1 })));
   }
   return all;
+}
+
+/** 사진 글자만 읽어서 돌려줘요 (엔화 토스 캡처처럼 다른 규칙으로 정리할 때) */
+export async function readTexts(files, onStatus) {
+  const out = [], list = [...files];
+  onStatus?.('글자 읽기 준비 중… (처음 한 번은 조금 걸려요)');
+  const w = await worker();
+  for (let k = 0; k < list.length; k++) { onStatus?.(`사진 ${k + 1} / ${list.length}장 읽는 중…`); out.push((await w.recognize(await prep(list[k]))).data.text); }
+  return out;
 }
 
 /* ---------- 공유받은 사진 (갤러리 → 공유 → 굴려굴려) ---------- */

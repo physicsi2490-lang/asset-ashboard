@@ -1,10 +1,10 @@
 // 가계부(자산 증식): 매일 수입·지출을 적고, 일·월·년 합계와 자산이 얼마나 늘었는지 그래프로 봅니다.
 // 소비 패턴과 절약 팁은 앱이 직접 계산해요 (AI 없이). Claude가 써 준 팁이 있으면 settings/bookTips 에서 함께 보여요.
-import * as db from './db.js?v=202612130543';
-import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612130543';
-import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612130543';
-import { bars, area, donut } from './charts.js?v=202612130543';
-import * as qk from './quick.js?v=202612130543';
+import * as db from './db.js?v=202612140028';
+import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612140028';
+import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612140028';
+import { bars, area, donut } from './charts.js?v=202612140028';
+import * as qk from './quick.js?v=202612140028';
 
 export const IN = ['월급', '부수입', '용돈', '이자·배당', '환급·지원금', '기타 수입'];
 export const OUT = ['식비', '카페·간식', '장보기', '교통·차량', '주거·관리비', '통신', '쇼핑', '의료·건강', '교육', '경조사·선물', '여가·여행', '보험', '구독', '기타 지출'];
@@ -92,12 +92,20 @@ export function render(el) {
       <div class="delta">${pl.length ? `지난달보다 ${man(Math.abs(net - pnet))}원 ${net >= pnet ? '더 모았어요' : '덜 모았어요'}` : ''}</div>
       <div class="split3 two"><div><small>수입</small><b class="num pos">${won(inc(l))}</b></div><div><small>지출</small><b class="num neg">${won(exp(l))}</b></div></div></div>
       <div class="card"><h2>달력</h2>${cal(E)}</div>${fixedCard()}
-      <div class="grid2"><div class="card"><h2>어디에 썼나</h2><div id="bkDonut"></div>${cats.length ? '' : '<div class="none">지출 기록이 아직 없어요.</div>'}</div>
+      <div class="grid2"><div class="card"><h2>어디에 썼나</h2><div class="donutWrap"><div id="bkDonut" class="donut"></div><div id="bkLegend" class="legend"></div></div>${cats.length ? '' : '<div class="none">지출 기록이 아직 없어요.</div>'}</div>
       <div class="card"><h2>소비 패턴</h2>${out.length ? `<ul class="ins">${out.map(t => `<li>${t}</li>`).join('')}</ul>` : '<div class="none">기록이 쌓이면 패턴을 알려 드려요.</div>'}
         ${tips.length ? `<h3 class="sub">이렇게 해 보세요</h3><ul class="ins tips">${tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
         ${ai?.text ? `<h3 class="sub">✨ Claude의 조언 <small class="mut">${esc(String(ai.date || ''))}</small></h3><p class="sm" style="white-space:pre-wrap">${esc(ai.text)}</p>` : ''}</div></div>
       <div class="card"><div class="chead"><h2>내역</h2><input id="bkQ" type="search" placeholder="찾기 (예: 커피)" value="${esc(q)}" style="max-width:180px"></div>${list(q ? E.filter(e => [e.cat, e.memo].join(' ').includes(q)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80) : l, true) || '<div class="none">이 달의 기록이 없어요.</div>'}</div>`;
-    setTimeout(() => { const d = $('#bkDonut'); if (d && cats.length) donut(d, cats.map(([c, v], i) => ({ label: c, value: v, color: PAL[i % PAL.length] })), { center: man(exp(l)), sub: '지출' }); });
+    setTimeout(() => {
+      const d = $('#bkDonut'), lg = $('#bkLegend'); if (!d || !cats.length) return;
+      // 분류가 많으면 작은 것들은 「그 밖」으로 묶어 색이 겹치지 않게
+      const top = cats.length > PAL.length ? [...cats.slice(0, PAL.length - 1), ['그 밖', cats.slice(PAL.length - 1).reduce((t, x) => t + x[1], 0)]] : cats;
+      const items = top.map(([c, v], i) => ({ label: c, value: v, color: PAL[i % PAL.length] })), tot = items.reduce((t, x) => t + x.value, 0);
+      const ch = donut(d, items, { center: man(tot), sub: '지출', pct: true, onHover: k => lg.querySelectorAll('.li').forEach((li, i) => li.classList.toggle('hl', i === k)) });
+      lg.innerHTML = items.map((it, k) => `<div class="li" data-k="${k}"><i style="background:${it.color}"></i><span>${ICON[it.label] || ''} ${esc(it.label)}</span><span class="v num">${won(it.value)}</span><span class="p num">${(it.value / tot * 100).toFixed(1)}%</span></div>`).join('');
+      lg.querySelectorAll('.li').forEach(li => { li.onpointerenter = () => ch.highlight(+li.dataset.k); li.onpointerleave = () => ch.highlight(null); });
+    });
   } else {
     const ms = [...Array(12)].map((_, i) => `${yr}-${pad(i + 1)}`), yl = E.filter(e => e.date?.startsWith(String(yr)));
     let acc = 0; const cum = ms.filter(m => m <= today().slice(0, 7) || ofYm(E, m).length).map(m => ({ ym: m, y: acc += sum(ofYm(E, m)) }));
@@ -349,7 +357,7 @@ function fixedSheet(id) {
 /* ---------- 입력 ---------- */
 const chips = (k, sel) => catsOf(k).map(c => `<button type="button" data-cat="${esc(c)}" aria-pressed="${c === sel}">${ICON[c] || '🏷'} ${esc(c)}</button>`).join('') + '<button type="button" class="addc" data-newcat>＋ 새 분류</button>';
 function sheet(e) {
-  const k0 = kindOf(e), cats = catsOf, sc0 = isJoint(e) ? 'joint' : 'me';
+  const k0 = kindOf(e), cats = catsOf, sc0 = isJoint(e) ? 'joint' : 'me', fx0 = e.fixed ? FX().find(x => x.id === e.fixed) : null;
   openSheet(`<h2>${e.created ? '가계부 수정' : '가계부 기록'}</h2>
     <div class="seg" role="group"><button type="button" data-kind="out" aria-pressed="${k0 === 'out'}">지출</button><button type="button" data-kind="in" aria-pressed="${k0 === 'in'}">수입</button></div><input type="hidden" name="kind" value="${k0}"><input type="hidden" name="cat" value="${esc(e.cat || cats(k0)[0])}"><input type="hidden" name="scope" value="${sc0}">
     <div class="seg" role="group" style="margin-top:8px" aria-label="개인 또는 공동"><button type="button" data-scope="me" aria-pressed="${sc0 === 'me'}">👤 개인</button><button type="button" data-scope="joint" aria-pressed="${sc0 === 'joint'}">👫 공동</button></div>
@@ -357,14 +365,23 @@ function sheet(e) {
       <div class="full"><small class="mut">분류</small><div class="chips" id="bkCats">${chips(k0, e.cat || cats(k0)[0])}</div>
         <div class="newcat" id="bkNew" hidden><input id="bkNewIn" maxlength="10" placeholder="새 분류 이름 (예: 반려동물)"><button type="button" id="bkNewAdd">추가</button><div class="mut sm" id="bkMine"></div></div></div>
       ${field('date', '날짜', e.date || day || today(), 'date')}${field('memo', '내용', e.memo, 'text', 'maxlength="80" placeholder="예) 점심 김밥, 관리비"')}
-      ${e.created ? (e.fixed ? '<p class="full mut sm">📌 매달 고정으로 들어간 기록이에요. 여기서 고치면 이 달 것만 바뀌어요.</p>' : '') : `<div class="full fxrow"><label class="fxchk"><input type="checkbox" name="fixed"><span><b>📌 매달 고정</b><small>관리비·통신비·보험처럼 매달 나가는 돈</small></span></label><label class="fxday">매달<select name="fday">${dayOpts(1)}</select></label></div>`}</div>
+      <div class="full fxrow"><label class="fxchk"><input type="checkbox" name="fixed"${fx0 ? ' checked' : ''}><span><b>📌 매달 고정</b><small>${fx0 ? '끄면 다음 달부터 자동으로 안 들어가요' : '관리비·통신비·보험처럼 매달 나가는 돈'}</small></span></label><label class="fxday">매달<select name="fday">${dayOpts(fx0 ? fx0.day || 1 : e.date ? Math.min(+e.date.slice(8), 28) : 1)}</select></label></div>
+      ${fx0 ? '<p class="full mut sm">여기서 고친 금액·내용은 이 달 것만 바뀌어요. 다음 달부터 바꾸려면 아래 「📌 매달 고정」 카드를 눌러요.</p>' : ''}</div>
     <div class="sact">${e.created ? `<button type="button" class="dan" data-act="bkDel" data-id="${esc(e.id)}">삭제</button>` : ''}<button type="button" data-act="close">취소</button><button class="pri">저장</button></div>`,
     async fd => {
       const amt = Math.abs(num(fd.get('amount'))); if (!amt) return toast('금액을 넣어 주세요');
       const k = fd.get('kind'), c = cats(k).includes(fd.get('cat')) ? fd.get('cat') : cats(k)[0];
       const n = { ...e, id: e.id || uid(), date: fd.get('date') || today(), kind: k, cat: c, scope: fd.get('scope') === 'joint' ? 'joint' : 'me', amount: amt, memo: String(fd.get('memo') || '').trim(), created: e.created || Date.now() };
-      if (fd.get('fixed')) { const fx = { id: uid(), kind: k, cat: c, scope: n.scope, amount: amt, memo: n.memo, day: +fd.get('fday') || 1, start: n.date.slice(0, 7), skip: [] }; n.id = `fx-${fx.id}-${fx.start}`; n.fixed = fx.id; await saveFx([...FX(), fx]); }
-      closeSheet(); await db.put('book', n); toast(n.fixed ? `저장했어요. 다음 달부터 매달 ${dayName(+fd.get('fday') || 1)}에 자동으로 들어가요` : '저장했어요'); cur = n.date.slice(0, 7); day = n.date;
+      const on = !!fd.get('fixed'), dd = +fd.get('fday') || 1; let msg = '저장했어요';
+      if (on && !fx0) {
+        // 새로 고정: 이 기록이 이 달 몫. 고친 기록이면 id를 그대로 두고 이 달은 건너뛰게 해서 두 번 들어가지 않게
+        const fx = { id: uid(), kind: k, cat: c, scope: n.scope, amount: amt, memo: n.memo, day: dd, start: n.date.slice(0, 7), skip: [] };
+        if (e.created) fx.skip = [fx.start]; else n.id = `fx-${fx.id}-${fx.start}`;
+        n.fixed = fx.id; await saveFx([...FX(), fx]); msg = `저장했어요. 다음 달부터 매달 ${dayName(dd)}에 자동으로 들어가요`;
+      } else if (on && fx0 && (fx0.day || 1) !== dd) { await saveFx(FX().map(x => x.id === fx0.id ? { ...x, day: dd } : x)); msg = `저장했어요. 다음 달부터 매달 ${dayName(dd)}에 들어가요`; }
+      else if (!on && fx0) { await saveFx(FX().filter(x => x.id !== fx0.id)); delete n.fixed; msg = '저장했어요. 다음 달부터는 자동으로 안 들어가요'; }
+      else if (!on && e.fixed) delete n.fixed;
+      closeSheet(); await db.put('book', n); toast(msg); cur = n.date.slice(0, 7); day = n.date;
     });
   const f = $('#sForm');
   const paint = (k, sel) => { sel = cats(k).includes(sel) ? sel : cats(k)[0]; $('#bkCats').innerHTML = chips(k, sel); f.cat.value = sel; mine(); };

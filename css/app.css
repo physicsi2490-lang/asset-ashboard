@@ -306,3 +306,9 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .qr .warn{color:var(--neg);font-size:12.5px}
 .qbar{height:6px;border-radius:99px;background:var(--card2);overflow:hidden}.qbar i{display:block;height:100%;width:40%;background:var(--gold);animation:qb 1.2s ease-in-out infinite}
 @keyframes qb{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+/* 엔화 캡처 확인: 칸을 눌러 고치기 */
+.yrv{align-items:flex-start}
+.yrf{display:flex;flex-wrap:wrap;gap:4px 5px;align-items:center;font-size:13px}
+.yrf input,.yrf select{padding:6px 8px;font-size:14px;min-height:0;width:auto}
+.yrv select[data-pf=lot]{max-width:100%;margin-top:4px;padding:5px 6px;font-size:13px}
+.yrf input[data-pf=yen]{width:5.6em}.yrf input[data-pf=rate]{width:4.6em}.yrf input[data-pf=date]{width:9.5em}
