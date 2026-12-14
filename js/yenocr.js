@@ -1,0 +1,68 @@
+// 토스 엔화 캡처에서 읽은 글 → 환전 거래(매수/매도)와 현재 환율. 기기 안에서 규칙으로만 정리해요 (무료, AI 없음).
+// 환율은 모두 100엔당 원. 1엔당(9.05원)으로 적힌 것은 100을 곱해요.
+import { dateOf } from './quick.js?v=202612140028';
+
+const N = s => +String(s).replace(/[^\d.]/g, '') || 0;
+const BUY = /(엔화|JPY|외화|일본\s*엔)\s*(로|으로)?\s*환전|엔화\s*(사기|구매|매수|샀)|외화\s*(사기|구매)|살\s*때|매수|원화\s*출금/i;
+const SELL = /원화\s*(로|으로)\s*(환전|바꾸|바꿈)|엔화\s*(팔기|판매|매도|팔았)|외화\s*(팔기|판매)|팔\s*때|매도|원화\s*입금/i;
+const typeOf = s => (SELL.test(s) ? 'sell' : BUY.test(s) ? 'buy' : '');
+
+/** 환율 (100엔당 원) 찾기 */
+export function rateOf(s) {
+  s = String(s).replace(/\s+/g, ' ');
+  let m = s.match(/100\s*(엔|JPY|¥)\s*[=:당]?\s*(\d{3,4}(?:[.,]\d{1,2})?)/i); if (m) return N(m[2].replace(',', '.'));
+  m = s.match(/1\s*(엔|JPY|¥)\s*[=:당]?\s*(\d{1,2}[.,]\d{1,4})/i); if (m) return Math.round(N(m[2].replace(',', '.')) * 1e4) / 100;
+  for (const x of s.matchAll(/(?<![\d,.])(\d{3,4})[.,](\d{1,2})(?!\d)/g)) { const v = +(x[1] + '.' + x[2]); if (v >= 600 && v <= 1500) return v; }
+  for (const x of s.matchAll(/(?<![\d,.])(\d{1,2})[.,](\d{2,4})\s*원/g)) { const v = +(x[1] + '.' + x[2]); if (v >= 6 && v <= 15) return Math.round(v * 1e4) / 100; }
+  return 0;
+}
+/** 엔화 수량 */
+export function yenOf(s) {
+  s = String(s);
+  let m = s.match(/[¥￥Y]\s?(\d{1,3}(?:[,.]\d{3})+|\d{3,})/); if (m) return N(m[1].replace(/\./g, ''));
+  m = s.match(/(\d{1,3}(?:,\d{3})+|\d{3,})\s*(엔|JPY)(?!\s*당)/i); if (m && N(m[1]) !== 100) return N(m[1]);
+  return 0;
+}
+/** 원화 금액 (환율처럼 소수점 있는 수는 빼요) */
+export function krwOf(s) {
+  for (const x of String(s).matchAll(/(?<![\d.¥￥Y])(\d{1,3}(?:,\d{3})+|\d{4,})\s*원/g)) { const v = N(x[1]); if (v >= 1000) return v; }
+  return 0;
+}
+const timeOf = s => { const m = String(s).match(/(?<!\d)([01]?\d|2[0-3])\s*:\s*([0-5]\d)(?!\d)/); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : ''; };
+const lineVal = (lines, re) => { const i = lines.findIndex(l => re.test(l)); if (i < 0) return ''; const rest = lines[i].replace(re, ''); return /\d/.test(rest) ? rest : (lines[i + 1] || ''); };
+
+function finish(t) {
+  if (!t.rate && t.yen && t.krw) t.rate = Math.round(t.krw / t.yen * 1e4) / 100;
+  if (!t.yen && t.krw && t.rate) t.yen = Math.round(t.krw * 100 / t.rate);
+  if (t.rate && t.yen && t.krw && Math.abs(t.krw / (t.yen * t.rate / 100) - 1) > .2) t.krw = 0; // 서로 안 맞으면 원화는 버리고 자동 계산
+  return t.rate > 0 && t.yen > 0 ? t : null;
+}
+
+const isHead = l => !!dateOf(l) && !yenOf(l) && !krwOf(l) && !rateOf(l);
+
+/** 한 장의 글 → { rate: 현재 환율|0, list: [{type,date,time,rate,yen,krw}] } */
+export function parseToss(text) {
+  const lines = String(text).split(/\n+/).map(l => l.replace(/[|]/g, ' ').replace(/\s+/g, ' ').replace(/([가-힣])\s+(?=[가-힣])/g, '$1').trim()).filter(Boolean), all = lines.join('\n');
+  // 1) 상세 화면: 「적용 환율」·「거래 외화 금액」·「원화 입금/출금 금액」·「일시」
+  if (/적용\s*환율|거래\s*외화|외화\s*금액/.test(all)) {
+    const type = /원화\s*입금/.test(all) ? 'sell' : /원화\s*출금/.test(all) ? 'buy' : typeOf(all) || 'buy';
+    const when = lineVal(lines, /일시|거래\s*일|날짜/) || all;
+    const t = finish({ type, date: dateOf(when) || dateOf(all), time: timeOf(when) || timeOf(all), rate: rateOf(lineVal(lines, /적용\s*환율/)) || rateOf(all),
+      yen: yenOf(lineVal(lines, /거래\s*외화\s*금액|외화\s*금액/)) || N(lineVal(lines, /거래\s*외화\s*금액|외화\s*금액/).match(/\d{1,3}(?:,\d{3})+|\d{3,}/)?.[0]) || yenOf(all),
+      krw: krwOf(lineVal(lines, /원화\s*(입금|출금)\s*금액|원화\s*금액/)) || krwOf(all) });
+    return { rate: 0, list: t ? [t] : [] };
+  }
+  // 2) 내역 목록: 거래 종류가 적힌 줄마다 그 아래 몇 줄에서 수량·환율·날짜를 찾아요
+  const list = []; let d = '';
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i], dl = dateOf(l); if (dl && !typeOf(l)) d = dl;
+    const type = typeOf(l); if (!type) continue;
+    let j = i + 1; while (j < lines.length && j <= i + 3 && !typeOf(lines[j]) && !isHead(lines[j])) j++;
+    const blk = lines.slice(i, j).join(' ');
+    const yen = yenOf(blk), big = [...blk.replace(/[¥￥Y]\s?[\d,]+/g, ' ').matchAll(/\d{1,3}(?:,\d{3}){1,}/g)].map(x => N(x[0])).find(v => v >= 10000 && v !== yen); // 「원」이 깨져 읽혀도 큰 금액은 원화로
+    const t = finish({ type, date: dateOf(blk) || d, time: timeOf(blk), rate: rateOf(blk), yen, krw: krwOf(blk) || big || 0 });
+    if (t) list.push(t); i = j - 1;
+  }
+  // 3) 거래가 없으면 환율 화면으로 보고 현재 환율만
+  return { rate: list.length ? 0 : rateOf(all), list };
+}

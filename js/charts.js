@@ -1,5 +1,5 @@
 // 가벼운 SVG 차트 (외부 라이브러리 없음): 도넛, 영역 추이, 막대(+/−)
-import { man, won, esc } from './util.js?v=202612130543';
+import { man, won, esc } from './util.js?v=202612140028';
 
 const NS = 'http://www.w3.org/2000/svg';
 const tip = () => document.getElementById('tip');
@@ -18,7 +18,7 @@ export function hideTip() { tip().classList.remove('on'); }
 document.addEventListener('pointerdown', e => { if (!e.target.closest('[data-tip]')) hideTip(); });
 
 /** 도넛: items = [{label, value, color}] */
-export function donut(el, items, { center = '', sub = '', onHover } = {}) {
+export function donut(el, items, { center = '', sub = '', onHover, pct = false } = {}) {
   const total = items.reduce((s, x) => s + x.value, 0);
   const S = 200, R = 88, w = 26, C = S / 2;
   let a0 = -Math.PI / 2;
@@ -39,6 +39,7 @@ export function donut(el, items, { center = '', sub = '', onHover } = {}) {
   el.innerHTML = `<svg viewBox="0 0 ${S} ${S}" role="img" aria-label="자산 비중 도넛 차트">
     <circle cx="${C}" cy="${C}" r="${R - w / 2}" fill="none" stroke="rgba(255,255,255,.05)" stroke-width="${w}"/>
     ${segs.map(s => `<path data-tip data-k="${s.k}" d="${arc(s)}" fill="${s.it.color}" style="transition:opacity .15s;cursor:pointer"/>`).join('')}
+    ${pct ? segs.filter(s => s.frac >= 0.06).map(s => { const a = (s.a0 + s.a1) / 2, r = R - w / 2; return `<text x="${(C + r * Math.cos(a)).toFixed(1)}" y="${(C + r * Math.sin(a) + 4).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="11" font-weight="800" pointer-events="none" style="paint-order:stroke;stroke:rgba(0,0,0,.45);stroke-width:2.5px">${Math.round(s.frac * 100)}%</text>`; }).join('') : ''}
     <text x="${C}" y="${C - 4}" text-anchor="middle" fill="#eef1f6" font-size="22" font-weight="800">${esc(center)}</text>
     <text x="${C}" y="${C + 18}" text-anchor="middle" fill="#8d96a5" font-size="11.5">${esc(sub)}</text>
   </svg>`;
