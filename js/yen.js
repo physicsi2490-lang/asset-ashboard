@@ -1,10 +1,10 @@
 // 엔화 환테크: 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 100엔당 원.
-import * as db from './db.js?v=202612140028';
-import { esc, today, uid, num } from './util.js?v=202612140028';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612140028';
-import { showTip, hideTip } from './charts.js?v=202612140028';
-import { readTexts } from './quick.js?v=202612140028';
-import { parseToss } from './yenocr.js?v=202612140028';
+import * as db from './db.js?v=202612140036';
+import { esc, today, uid, num } from './util.js?v=202612140036';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612140036';
+import { showTip, hideTip } from './charts.js?v=202612140036';
+import { readTexts } from './quick.js?v=202612140036';
+import { parseToss } from './yenocr.js?v=202612140036';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
@@ -58,7 +58,7 @@ export function render(el) {
   const ml = Object.entries(s.done.reduce((m, l) => { const k = l.sellDate.slice(0, 7); (m[k] ??= { p: 0, n: 0 }).p += proceeds(l) - cost(l); m[k].n++; return m; }, {})).sort((a, b) => b[0].localeCompare(a[0]));
   const mx = Math.max(1, ...ml.map(x => Math.abs(x[1].p)));
   el.innerHTML = `
-  <div class="chead"><h1>엔화 환테크</h1><div class="row tight"><label class="btn pri file ai">토스 캡처 올리기<input type="file" id="yenFile" accept="image/*" multiple hidden></label><button data-act="yenTrade">+ 직접 입력</button></div></div>
+  <div class="chead"><h1>엔화 환테크</h1><div class="row tight"><label class="btn pri file">📷 토스 캡처 올리기<input type="file" id="yenFile" accept="image/*" multiple hidden></label><button data-act="yenTrade">+ 직접 입력</button></div></div>
   <p class="mut sm" id="yenOcr">${esc(ocrMsg || '싸게 사서, 목표가에 같은 수량을 팝니다. 환율은 모두 100엔당 원 기준이에요. 토스 환전 내역·상세 화면·환율 화면 캡처를 올리면 휴대폰 안에서 읽어 넣어 드려요.')}</p>
   <div id="yenReview"></div>
   <div class="kpis">
