@@ -1,16 +1,20 @@
 // 엔화 환테크: 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 100엔당 원.
-import * as db from './db.js?v=202612151530';
-import { esc, today, uid, num } from './util.js?v=202612151530';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612151530';
-import { showTip, hideTip } from './charts.js?v=202612151530';
-import { readTexts } from './quick.js?v=202612151530';
-import { parseToss } from './yenocr.js?v=202612151530';
+import * as db from './db.js?v=202612151545';
+import { esc, today, uid, num } from './util.js?v=202612151545';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612151545';
+import { showTip, hideTip } from './charts.js?v=202612151545';
+import { readTexts } from './quick.js?v=202612151545';
+import { parseToss } from './yenocr.js?v=202612151545';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
 const yenF = n => '¥' + Math.round(n).toLocaleString('ko-KR');
 const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
-const cost = l => num(l.krw) || l.yen * l.buyRate / 100;
+// 내 방식: 살 때는 늘 딱 떨어지는 원화(50만·100만·200만…)로 사요. 그래서 원금은 1만원 단위로 맞추고,
+// 수익 = 팔아서 받은 원화 − 그 딱 떨어지는 원금 (예: 201,000원 받음 − 200,000원 = 1,000원)
+export const roundKrw = v => v >= 1e4 ? Math.round(v / 1e4) * 1e4 : v;
+const cost = l => roundKrw(num(l.krw) || l.yen * l.buyRate / 100);
+export const yenGain = l => Math.round((num(l.sellKrw) || l.yen * l.sellRate / 100) - cost(l));
 const proceeds = l => num(l.sellKrw) || l.yen * l.sellRate / 100;
 // 내 방식: 산 가격보다 2원(100엔당) 오르면 그대로 팔고, 2원 내리면 딱 떨어지는 원화(100만원 등)만큼 더 산다.
 // 예전 기본값(3)을 쓰던 설정은 ruleV 2로 저장되기 전까지 2로 읽어요.
@@ -284,14 +288,14 @@ function renderReview() {
   const el = $('#yenReview'); if (!el) return;
   if (!pending.length) { el.innerHTML = ''; return; }
   const open = db.all('yenLots').filter(l => !l.sellDate);
-  el.innerHTML = `<div class="card"><h2>읽은 거래 확인</h2><p class="mut sm">체크한 것만 저장돼요. 숫자가 틀리면 칸을 눌러 고쳐요.</p>${pending.map((p, i) => `<div class="item chk yrv"><input type="checkbox" data-pi="${i}" ${p.on ? 'checked' : ''} aria-label="저장"><span class="t"><span class="yrf"><select data-pf="type" data-i="${i}"><option value="buy"${p.type === 'buy' ? ' selected' : ''}>매수</option><option value="sell"${p.type === 'sell' ? ' selected' : ''}>매도</option></select><input data-pf="yen" data-i="${i}" inputmode="numeric" value="${Math.round(p.yen)}" aria-label="엔화 수량"><span>엔</span><input data-pf="rate" data-i="${i}" inputmode="decimal" value="${p.rate}" aria-label="환율"><span>원</span><input data-pf="date" data-i="${i}" type="date" value="${esc(p.date)}" aria-label="날짜"></span><small>${esc(p.time)}${p.dup ? ' · 이미 있음' : ''}${p.type === 'sell' ? `<br>판 매수 건 <select data-pf="lot" data-i="${i}">${[...open.map(l => [l.id, `${l.buyDate || '날짜 모름'} ${r2(l.buyRate)}원 ${yenF(l.yen)}`]), ...pending.map((q, qi) => q.type === 'buy' && q.on ? ['new:' + qi, `이번 캡처 ${q.date.slice(5)} ${r2(q.rate)}원 ${yenF(q.yen)}`] : null).filter(Boolean), ['infer', '매수 기록 없음 (산 금액을 10만원 단위로 추정)']].map(([v, t]) => `<option value="${esc(v)}"${v === p.lot ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}</small></span><span class="a num">${won(p.krw || p.yen * p.rate / 100)}${p.type === 'sell' ? (v => v == null ? '' : `<small class="${pn(v)}">차익 ${signedWon(v)}</small>`)(gainOf(p)) : ''}</span></div>`).join('')}
+  el.innerHTML = `<div class="card"><h2>읽은 거래 확인</h2><p class="mut sm">체크한 것만 저장돼요. 숫자가 틀리면 칸을 눌러 고쳐요.</p>${pending.map((p, i) => `<div class="item chk yrv"><input type="checkbox" data-pi="${i}" ${p.on ? 'checked' : ''} aria-label="저장"><span class="t"><span class="yrf"><select data-pf="type" data-i="${i}"><option value="buy"${p.type === 'buy' ? ' selected' : ''}>매수</option><option value="sell"${p.type === 'sell' ? ' selected' : ''}>매도</option></select><input data-pf="yen" data-i="${i}" inputmode="numeric" value="${Math.round(p.yen)}" aria-label="엔화 수량"><span>엔</span><input data-pf="rate" data-i="${i}" inputmode="decimal" value="${p.rate}" aria-label="환율"><span>원</span><input data-pf="date" data-i="${i}" type="date" value="${esc(p.date)}" aria-label="날짜"></span><small>${esc(p.time)}${p.dup ? ' · 이미 있음' : ''}${p.type === 'sell' ? `<br>판 매수 건 <select data-pf="lot" data-i="${i}">${[...open.map(l => [l.id, `${l.buyDate || '날짜 모름'} ${r2(l.buyRate)}원 ${yenF(l.yen)}`]), ...pending.map((q, qi) => q.type === 'buy' && q.on ? ['new:' + qi, `이번 캡처 ${q.date.slice(5)} ${r2(q.rate)}원 ${yenF(q.yen)}`] : null).filter(Boolean), ['infer', '매수 기록 없음 (산 금액을 10만원 단위로 추정)']].map(([v, t]) => `<option value="${esc(v)}"${v === p.lot ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}</small></span><span class="a num"><label class="sm mut">${p.type === 'sell' ? '받은 원화' : '낸 원화'}<input data-pf="krw" data-i="${i}" inputmode="numeric" value="${Math.round(p.krw || p.yen * p.rate / 100).toLocaleString('ko-KR')}" style="width:7.2em;text-align:right"></label>${p.type === 'sell' ? (v => v == null ? '' : `<small class="${pn(v)}">차익 ${signedWon(v)}</small>`)(gainOf(p)) : ''}</span></div>`).join('')}
     <div class="row"><button class="pri" data-act="yenRevSave">선택한 거래 저장</button><button data-act="yenRevCancel">취소</button></div></div>`;
 }
 // 매도 건의 차익(수입) = 판 원화 − 그 엔화를 살 때 낸 원화
 function gainOf(p) {
   const k = p.krw || Math.round(p.yen * p.rate / 100);
   if (p.lot === 'infer') return k - Math.max(1, Math.floor(k / 1e5)) * 1e5;
-  if (p.lot?.startsWith('new:')) { const q = pending[+p.lot.slice(4)]; return q ? k - (q.krw || Math.round(q.yen * q.rate / 100)) : null; }
+  if (p.lot?.startsWith('new:')) { const q = pending[+p.lot.slice(4)]; return q ? k - roundKrw(q.krw || Math.round(q.yen * q.rate / 100)) : null; }
   const l = db.get('yenLots', p.lot); return l ? k - cost(l) : null;
 }
 async function saveReview() {
@@ -328,7 +332,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'yenFile') { const f = [...e.target.files]; e.target.value = ''; readCaptures(f); }
   if (e.target.dataset.pi != null) pending[+e.target.dataset.pi].on = e.target.checked;
   if (e.target.dataset.pf) { const p = pending[+e.target.dataset.i], f = e.target.dataset.pf, v = e.target.value; if (!p) return;
-    if (f === 'lot') { p.lot = v; p.manual = true; return; } if (f === 'type') p.type = v; else if (f === 'date') p.date = v || p.date; else { const x = num(v); if (x > 0) { p[f] = x; p.krw = 0; } }
+    if (f === 'lot') { p.lot = v; p.manual = true; renderReview(); return; } if (f === 'type') p.type = v; else if (f === 'date') p.date = v || p.date; else if (f === 'krw') { const x = num(v); if (x > 0) p.krw = x; } else { const x = num(v); if (x > 0) { p[f] = x; p.krw = 0; } }
     matchLots(); renderReview(); }
 });
 document.addEventListener('submit', async e => {
