@@ -1,11 +1,11 @@
 // 공모주: 일정(청약·환불·상장), 주관사별 청약, 대출 조달과 이자, 손익분기, 수익
-import * as db from './db.js?v=202612151600b';
-import { esc, num, uid, today, addDays } from './util.js?v=202612151600b';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612151600b';
-import { bars } from './charts.js?v=202612151600b';
-import { readTexts } from './quick.js?v=202612151600b';
-import { parseIpo, mergeIpo, stockOf } from './ipoocr.js?v=202612151600b';
-import { cropImages } from './cropper.js?v=202612151600b';
+import * as db from './db.js?v=202612151630b';
+import { esc, num, uid, today, addDays } from './util.js?v=202612151630b';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612151630b';
+import { bars } from './charts.js?v=202612151630b';
+import { readTexts } from './quick.js?v=202612151630b';
+import { parseIpo, mergeIpo, stockOf } from './ipoocr.js?v=202612151630b';
+import { cropImages } from './cropper.js?v=202612151630b';
 
 const won = n => Math.round(n || 0).toLocaleString('ko-KR');
 const man = n => { n = Math.round(n || 0); const a = Math.abs(n); if (a >= 1e8) { const e = n / 1e8; return (Math.abs(e) >= 10 ? e.toFixed(1) : e.toFixed(2)).replace(/\.?0+$/, '') + '억'; } if (a >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만'; return n.toLocaleString('ko-KR'); };
@@ -92,8 +92,10 @@ export function plan(i) {
   const fees = subs.reduce((a, s) => a + ((s.shares || 0) > 0 || num(s.dep) > 0 ? (s.fee != null && s.fee !== '' ? num(s.fee) : (bk(s.broker)?.fee || 0)) : 0), 0);
   const exp = subs.reduce((a, s) => a + (num(s.eq) || 0) + (num(s.prop) || 0), 0);
   const cost = interest + fees, t = (S.tax + S.sellFee) / 100;
-  const be = exp && p ? (p + cost / exp) / (1 - t) : 0;
-  const r = { p, need, from, to, days, alloc, interest, fees, exp, cost, be, beRate: be && p ? (be / p - 1) * 100 : 0, short: Math.max(0, left), reserved };
+  // 손익분기는 실제 배정 주수가 나온 뒤에만 계산 (배정 전에는 알 수 없어요)
+  const got = subs.reduce((a, s) => a + (num(s.alloc) || 0), 0);
+  const be = got && p ? (p + cost / got) / (1 - t) : 0;
+  const r = { p, need, from, to, days, alloc, interest, fees, exp, got, cost, be, beRate: be && p ? (be / p - 1) * 100 : 0, short: Math.max(0, left), reserved };
   if (i !== draft) PM.set(i.id, r); return r;
 }
 export function result(i) {
@@ -196,10 +198,10 @@ function todayCard() {
     return `<div class="tdi"><div class="chead"><div><b class="nm">${esc(i.name)}</b> ${tag}<br><small class="mut">${esc(i.market || '')} · 공모가 ${price}${i.instComp ? ' · 기관 ' + (+i.instComp).toLocaleString('ko-KR', { maximumFractionDigits: 0 }) + ':1' : ''}${i.lockup ? ' · 확약 ' + i.lockup + '%' : ''}</small></div><span class="pill" style="background:${STAT[i.status]};color:#fff">${esc(i.virtual ? '관심' : i.status)}</span></div>
       ${kind === 'sub' ? `<div class="brk">${brokerLine(i)}</div>
       <div class="facts" style="margin-top:8px"><div><span>${mine ? '내 증거금' : '최고로 넣으면 증거금'}</span><b>${p.need ? man(p.need) + '원' : '—'}</b></div><div><span>환불일</span><b>${dd(i.refund)}</b></div><div><span>상장일</span><b>${dd(i.listing)}</b></div>
-      <div><span>예상 이자</span><b>${p.need ? won(p.interest) + '원' : '—'}</b><span>${p.days ? p.days + '일 빌림' : ''}</span></div><div><span>수수료</span><b>${won(p.fees)}원</b></div><div><span>손익분기</span><b>${p.be ? won(p.be) + '원' : '—'}</b><span>${p.be ? '+' + p.beRate.toFixed(1) + '% 넘게 올라야 이익' : ''}</span></div></div>
+      <div><span>예상 이자</span><b>${p.need ? won(p.interest) + '원' : '—'}</b><span>${p.days ? p.days + '일 빌림' : ''}</span></div><div><span>수수료</span><b>${won(p.fees)}원</b></div><div><span>손익분기</span><b>${p.be ? won(p.be) + '원' : '—'}</b><span>${p.be ? '+' + p.beRate.toFixed(1) + '% 넘게 올라야 이익' : '배정 주수가 나오면 계산돼요'}</span></div></div>
       ${p.short > 0 ? `<p class="neg sm">쓸 수 있는 자금보다 ${man(p.short)}원 모자라요.</p>` : ''}`
-      : `<div class="facts" style="margin-top:8px"><div><span>내 배정</span><b>${r.alloc ? won(r.alloc) + '주' : '—'}</b></div><div><span>손익분기</span><b>${p.be ? won(p.be) + '원' : '—'}</b><span>${p.be ? '공모가 +' + p.beRate.toFixed(1) + '%' : ''}</span></div><div><span>공모가 기준 원금</span><b>${r.alloc ? man(r.alloc * priceOf(i)) + '원' : '—'}</b></div></div>`}
-      <div class="row"><button class="txt" data-act="ipoEdit" data-id="${esc(i.id)}">자세히·입력</button>${kind === 'sub' && !mine ? `<button data-act="ipoSt" data-id="${esc(i.id)}" data-s="청약완료">청약했어요</button>` : ''}<button data-act="ipoCap" data-id="${esc(i.id)}">📷 캡처 올리기</button></div></div>`;
+      : `<div class="facts" style="margin-top:8px"><div><span>내 배정</span><b>${r.alloc ? won(r.alloc) + '주' : '—'}</b></div><div><span>손익분기</span><b>${p.be ? won(p.be) + '원' : '—'}</b><span>${p.be ? '공모가 +' + p.beRate.toFixed(1) + '%' : '배정 주수를 넣으면 계산돼요'}</span></div><div><span>공모가 기준 원금</span><b>${r.alloc ? man(r.alloc * priceOf(i)) + '원' : '—'}</b></div></div>`}
+      <div class="row"><button class="txt" data-act="ipoEdit" data-id="${esc(i.id)}">자세히·입력</button>${kind === 'sub' && !mine ? `<button data-act="ipoSt" data-id="${esc(i.id)}" data-s="청약완료">청약했어요</button>` : ''}${kind === 'sub' ? `<button data-act="ipoSt" data-id="${esc(i.id)}" data-s="포기">청약 안 할래요</button>` : ''}<button data-act="ipoCap" data-id="${esc(i.id)}">📷 캡처 올리기</button></div></div>`;
   };
   let next = '';
   if (!subs.length && !lists.length) {
@@ -357,10 +359,10 @@ function readForm(changed) {
 function preview() {
   const el = $('#ipoPrev'); if (!el) return; const p = plan(draft), r = result(draft);
   el.innerHTML = `<div class="facts"><div><span>필요 증거금</span><b>${won(p.need)}원</b></div><div><span>대출 기간</span><b>${p.days}일</b><span>${dd(p.from)} → ${dd(p.to)}</span></div><div><span>예상 이자</span><b>${won(p.interest)}원</b></div>
-    <div><span>청약 수수료</span><b>${won(p.fees)}원</b></div><div><span>예상 배정</span><b>${won(p.exp)}주</b></div><div><span>손익분기 매도가</span><b>${p.be ? won(p.be) + '원' : '—'}</b><span>${p.be ? '공모가 대비 +' + p.beRate.toFixed(1) + '%' : '예상 배정을 넣으세요'}</span></div>
+    <div><span>청약 수수료</span><b>${won(p.fees)}원</b></div><div><span>배정</span><b>${p.got ? won(p.got) + '주' : '아직'}</b><span>${p.got ? '' : '예상 ' + won(p.exp) + '주'}</span></div><div><span>손익분기 매도가</span><b>${p.be ? won(p.be) + '원' : '—'}</b><span>${p.be ? '공모가 대비 +' + p.beRate.toFixed(1) + '%' : '배정 주수를 넣으면 계산돼요'}</span></div>
     ${r.sh ? `<div><span>배정</span><b>${won(r.sh)}주</b></div><div><span>세후 차익</span><b>${won(r.gross)}원</b></div><div><span>순수익</span><b class="${pn(r.net)}">${won(r.net)}원</b></div>` : ''}</div>
     ${p.alloc.length ? `<h3 class="sub">증거금 계획 · 어디서 빌리고 이자는 얼마</h3><div class="tblw"><table class="tbl"><thead><tr><th>자금원</th><th>빌릴 돈</th><th>연 이자</th><th>기간</th><th>이자</th></tr></thead><tbody>${p.alloc.map(a => `<tr><td>${esc(a.l.name)}</td><td>${man(a.amt)}</td><td>${mrate(a.l) ? mrate(a.l) + '%' : '없음'}</td><td>${p.days}일</td><td>${won(a.int)}원</td></tr>`).join('')}</tbody><tfoot><tr><td>합계</td><td>${man(p.need - p.short)}</td><td></td><td>${dd(p.from)}→${dd(p.to)}</td><td>${won(p.interest)}원</td></tr></tfoot></table></div>` : p.need ? '<p class="mut sm">자금·대출 탭에 대출이나 현금을 등록하면 어디서 얼마 빌릴지, 이자가 얼마인지 계산해 드려요.</p>' : ''}
-    ${p.be ? `<p class="sm">공모가 ${won(p.p)}원에 이자·수수료·세금을 더하면 <b>${won(p.be)}원 이상</b>에 팔아야 이익이에요 (<b>+${p.beRate.toFixed(1)}%</b> 이상 상승).</p>` : ''}
+    ${p.be ? `<p class="sm">배정 ${won(p.got)}주 기준, 공모가 ${won(p.p)}원에 이자·수수료·세금을 더하면 <b>${won(p.be)}원 이상</b>에 팔아야 이익이에요 (<b>+${p.beRate.toFixed(1)}%</b> 이상 상승).</p>` : ''}
     ${r.held ? `<p class="sm">아직 팔지 않은 주식 <b>${won(r.held)}주</b>는 '보유 중'으로 보여요.</p>` : ''}${p.short > 0 ? `<p class="neg sm">가용 자금보다 ${won(p.short)}원 많아요.</p>` : ''}`;
 }
 function loanSheet(id) {
@@ -425,7 +427,8 @@ function applyCap(g) {
   if (g.shares || g.dep || g.fee || g.amount) {
     let sh = g.shares; if (!sh && g.amount && priceOf(d)) sh = Math.round(g.amount / priceOf(d));
     if (sh) { set('shares', sh); msg.push(`청약 ${won(sh)}주`); }
-    if (g.dep) { set('dep', g.dep); msg.push(`증거금 ${won(g.dep)}원`); } else if (g.amount) msg.push(`청약금액 ${won(g.amount)}원`);
+    let dep = g.dep; if (!dep && (g.amount || (sh && priceOf(d)))) { dep = Math.round((g.amount || sh * priceOf(d)) * (d.margin || SET().margin) / 100); }
+    if (dep) { set('dep', dep); msg.push(`증거금 ${won(dep)}원${g.dep ? '' : ' (자동 계산)'}`); } else if (g.amount) msg.push(`청약금액 ${won(g.amount)}원`);
     if (g.fee) { set('fee', g.fee); msg.push(`수수료 ${won(g.fee)}원`); }
     if (d.virtual) d.subs.forEach((x, j) => { if (j !== k && !num(x.dep)) x.shares = ''; }); // 다른 증권사는 청약 안 한 것으로
     if (['관심', '청약예정'].includes(d.status)) setK('status', '청약완료');
@@ -472,7 +475,7 @@ document.addEventListener('click', async e => {
   else if (a === 'subAdd') { readForm(); draft.subs.push({ eq: 1 }); drawSubs(); preview(); }
   else if (a === 'subRm') { readForm(); draft.subs.splice(+b.dataset.k, 1); drawSubs(); preview(); }
   else if (a === 'ipoDel') confirmTwice(b, async () => { const id = draft.id; draft = null; closeSheet(); const old = await db.del('ipos', id); toast('삭제했어요', () => db.put('ipos', old)); });
-  else if (a === 'ipoSt') { const o = IP().find(i => i.id === id); if (!o) return; const prev = o.status; const n = { ...o, status: b.dataset.s, updatedAt: Date.now() }; if (n.virtual) n.id = uid(); for (const k of ['feed', 'virtual', 'withdrawn', 'myStatus', 'refundAuto']) delete n[k]; await db.put('ipos', n); toast(`${o.name}: ${b.dataset.s}`, () => db.put('ipos', { ...n, status: prev })); }
+  else if (a === 'ipoSt') { const o = IP().find(i => i.id === id); if (!o) return; const prev = o.status; const n = { ...o, status: b.dataset.s, updatedAt: Date.now() }; if (n.virtual) n.id = uid(); for (const k of ['feed', 'virtual', 'withdrawn', 'myStatus', 'refundAuto']) delete n[k]; await db.put('ipos', n); toast(b.dataset.s === '포기' ? `${o.name}: 청약 안 하기로 했어요` : `${o.name}: ${b.dataset.s}`, () => db.put('ipos', { ...n, status: prev })); }
   else if (a === 'calPrev') { calM = new Date(calM.getFullYear(), calM.getMonth() - 1, 1); rerender(); }
   else if (a === 'calNext') { calM = new Date(calM.getFullYear(), calM.getMonth() + 1, 1); rerender(); }
   else if (a === 'calToday') { calM = null; rerender(); }
