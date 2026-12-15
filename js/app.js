@@ -1,13 +1,13 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612140036';
-import * as db from './db.js?v=202612140036';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612140036';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612140036';
-import * as yen from './yen.js?v=202612140036';
-import * as ipo from './ipo.js?v=202612150500';
-import * as sol from './sol.js?v=202612140036';
-import * as book from './book.js?v=202612140036';
-import * as stk from './stocks.js?v=202612140036';
-import * as reorder from './reorder.js?v=202612140036';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612150530';
+import * as db from './db.js?v=202612150530';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612150530';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612150530';
+import * as yen from './yen.js?v=202612150530';
+import * as ipo from './ipo.js?v=202612150530';
+import * as sol from './sol.js?v=202612150530';
+import * as book from './book.js?v=202612150530';
+import * as stk from './stocks.js?v=202612150530';
+import * as reorder from './reorder.js?v=202612150530';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' },
@@ -43,6 +43,7 @@ function route() {
   $$('section[data-v]').forEach(s => s.classList.toggle('on', s.dataset.v === view));
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === view));
   render(true); scrollTo({ top: 0 });
+  if (view === 'yen') yen.refreshLive(); // 엔화 환율은 엔화 탭에 들어올 때만 새로 받아요
 }
 addEventListener('hashchange', route);
 

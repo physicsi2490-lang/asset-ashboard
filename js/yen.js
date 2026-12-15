@@ -1,10 +1,10 @@
 // 엔화 환테크: 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 100엔당 원.
-import * as db from './db.js?v=202612140036';
-import { esc, today, uid, num } from './util.js?v=202612140036';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612140036';
-import { showTip, hideTip } from './charts.js?v=202612140036';
-import { readTexts } from './quick.js?v=202612140036';
-import { parseToss } from './yenocr.js?v=202612140036';
+import * as db from './db.js?v=202612150530';
+import { esc, today, uid, num } from './util.js?v=202612150530';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612150530';
+import { showTip, hideTip } from './charts.js?v=202612150530';
+import { readTexts } from './quick.js?v=202612150530';
+import { parseToss } from './yenocr.js?v=202612150530';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
@@ -12,10 +12,76 @@ const yenF = n => '¥' + Math.round(n).toLocaleString('ko-KR');
 const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
 const cost = l => num(l.krw) || l.yen * l.buyRate / 100;
 const proceeds = l => num(l.sellKrw) || l.yen * l.sellRate / 100;
-const settings = () => ({ margin: 3, buyGap: 3, unit: 3000000, ...(db.get('settings', 'yen') || {}) });
+// 내 방식: 산 가격보다 2원(100엔당) 오르면 그대로 팔고, 2원 내리면 딱 떨어지는 원화(100만원 등)만큼 더 산다.
+// 예전 기본값(3)을 쓰던 설정은 ruleV 2로 저장되기 전까지 2로 읽어요.
+const settings = () => { const s = { margin: 2, buyGap: 2, unit: 1000000, tossOffset: 0, ...(db.get('settings', 'yen') || {}) }; if (s.ruleV !== 2) { s.margin = 2; s.buyGap = 2; } return s; };
 let range = 90;
 
+/* ---------- 실시간 환율: 엔화 탭에 들어올 때·앱을 다시 열 때만 받아요 (주기적으로 받지 않아요) ---------- */
+// 시장 환율(100엔당 원)을 받아 토스 보정값(settings/yen.tossOffset)을 더해 「토스 환산」으로 보여 줘요.
+// 토스 환율을 직접 넣거나 캡처로 읽으면 그때 차이를 보정값으로 저장해요.
+const SOURCES = [
+  ['하나은행 매매기준율', 'https://quotation-api-cdn.dunamu.com/v1/forex/recent?codes=FRX.KRWJPY', j => { const x = Array.isArray(j) ? j[0] : j; const r = +x?.basePrice, u = +x?.currencyUnit || 100; return r > 0 ? { rate: r * 100 / u, at: +x.timestamp || Date.now() } : null; }],
+  ['국제 시세(하루 1번 갱신)', 'https://open.er-api.com/v6/latest/JPY', j => j?.rates?.KRW > 0 ? { rate: j.rates.KRW * 100, at: (j.time_last_update_unix || 0) * 1000 || Date.now(), daily: true } : null],
+  ['국제 시세(하루 1번 갱신)', 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/jpy.json', j => j?.jpy?.krw > 0 ? { rate: j.jpy.krw * 100, at: j.date ? pd(j.date) : Date.now(), daily: true } : null],
+];
+let live = null, liveBusy = false, liveErr = '', liveAt = 0;
+export async function refreshLive(force) {
+  if (liveBusy || (!force && Date.now() - liveAt < 60e3)) return;
+  liveBusy = true; liveErr = ''; liveAt = Date.now(); paintLive();
+  for (const [name, url, pick] of SOURCES) {
+    try {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 6000);
+      const r = await fetch(url, { cache: 'no-store', signal: ctl.signal }); clearTimeout(to);
+      if (!r.ok) continue; const v = pick(await r.json());
+      if (v && v.rate > 300 && v.rate < 3000) { live = { ...v, rate: Math.round(v.rate * 100) / 100, src: name, got: Date.now() }; break; }
+    } catch { }
+  }
+  liveBusy = false; if (!live) liveErr = '환율을 받아오지 못했어요. 인터넷 연결을 확인하고 🔄을 눌러 주세요.';
+  const el = $('section[data-v=yen]'); if (el?.classList.contains('on')) render(el); else paintLive();
+  if (live) { saveLive(); notifySignals(); }
+}
+const tossOf = m => Math.round((m + num(settings().tossOffset)) * 100) / 100;
+// 오늘 기록이 토스·캡처로 직접 넣은 값(3시간 이내)이면 그대로 두고, 아니면 받은 환율을 오늘 기록으로 저장 (그래프·홈 평가용)
+function saveLive() {
+  if (!live || db.storeMode() !== 'cloud') return; // 클라우드에 연결된 뒤에만 (덮어쓰기 방지)
+  const d = today(), old = db.get('yenRates', d), t = tossOf(live.rate);
+  if (old && (old.src === 'toss' || old.src === 'ocr') && Date.now() - (old.at || 0) < 3 * 36e5) return;
+  if (old && Math.abs(old.rate - t) < .005 && old.src === 'live') return;
+  db.put('yenRates', { id: d, date: d, rate: t, src: 'live', at: Date.now() });
+}
+// 토스 환율을 직접 알게 되면(입력·캡처) 시장 환율과의 차이를 보정값으로 저장
+async function calibrate(tossRate) {
+  if (!live || Date.now() - live.got > 30 * 6e4 || live.daily) return;
+  const off = Math.round((tossRate - live.rate) * 100) / 100;
+  if (Math.abs(off) <= 5) await db.put('settings', { ...(db.get('settings', 'yen') || {}), id: 'yen', tossOffset: off });
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && location.hash === '#yen') refreshLive(); });
+
+/** 지금 신호: 매도(산 가격 + 기준 이상) · 추가 매수(가장 싸게 산 가격 − 기준 이하, 보유가 없으면 마지막 매도가 − 기준) */
+function signals(s, st, cr) {
+  if (cr == null) return [];
+  const out = [];
+  for (const l of s.open.filter(l => cr >= l.buyRate + st.margin)) out.push({ k: 'sell', id: l.id, t: `팔 때예요 · ${r2(l.buyRate)}원에 산 ${yenF(l.yen)}`, d: `산 가격보다 ${r2(cr - l.buyRate)}원 올랐어요 · 지금 팔면 약 ${signedWon(l.yen * cr / 100 - cost(l))}` });
+  const lowest = s.open.length ? s.open[0].buyRate : null, lastSell = s.done[0]?.sellRate;
+  const ref = lowest ?? lastSell, why = lowest != null ? '가장 싸게 산 가격' : '마지막으로 판 가격';
+  if (ref != null && cr <= ref - st.buyGap) out.push({ k: 'buy', id: 'buy', t: `더 살 때예요 · ${won(st.unit)}어치 ≈ ${yenF(st.unit * 100 / cr)}`, d: `${why} ${r2(ref)}원보다 ${r2(ref - cr)}원 내렸어요` });
+  return out;
+}
+function notifySignals() {
+  const s = calc(), st = settings(), sig = signals(s, st, s.cr?.rate);
+  const key = sig.map(x => x.k + ':' + x.id).sort().join(','), LSK = 'gul-yen-alert';
+  if (!key) { localStorage.removeItem(LSK); return; }
+  if (localStorage.getItem(LSK) === key) return; localStorage.setItem(LSK, key);
+  navigator.vibrate?.([120, 80, 120]);
+  if (window.Notification?.permission === 'granted') {
+    const body = sig.map(x => x.t).join('\n');
+    navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification('굴려굴려 · 엔화 ' + r2(s.cr.rate) + '원', { body, icon: 'icon-192.png', tag: 'yen' }) : new Notification('굴려굴려 · 엔화', { body })).catch(() => { });
+  }
+}
+
 export function curRate() {
+  if (live) return { date: today(), rate: tossOf(live.rate), src: 'live', at: live.got };
   const rs = db.all('yenRates').sort((a, b) => (a.date + (a.at || 0)).localeCompare(b.date + (b.at || 0)));
   let best = rs.length ? { ...rs[rs.length - 1] } : null;
   for (const l of db.all('yenLots')) {
@@ -43,23 +109,22 @@ export function calc() {
 }
 
 export function render(el) {
-  const s = calc(), st = settings(), cr = s.cr?.rate;
+  const s = calc(), st = settings(), cr = s.cr?.rate, sig = signals(s, st, cr);
   const todo = [];
   if (!s.cr) todo.push(['w', '환율부터 기록하세요', '토스 환율 화면 캡처를 올리거나 아래에서 직접 넣으면 됩니다.']);
   else {
-    for (const l of s.open.filter(l => cr >= l.buyRate + st.margin)) todo.push(['s', `${yenF(l.yen)} 팔 때예요`, `${r2(l.buyRate)}원에 산 건 · 목표 ${r2(l.buyRate + st.margin)}원 도달 · 지금 팔면 ${signedWon(l.yen * cr / 100 - cost(l))}`]);
+    for (const x of sig) todo.push([x.k === 'sell' ? 's' : 'b', x.t, x.d]);
     const lowest = s.open.length ? s.open[0].buyRate : null, buyAt = lowest != null ? lowest - st.buyGap : null;
-    if (lowest == null) todo.push(['b', '보유 엔화가 없어요', `1회 ${won(st.unit)} → 약 ${yenF(st.unit * 100 / cr)}`]);
-    else if (cr <= buyAt) todo.push(['b', '추가 매수 구간이에요', `지금 ${r2(cr)}원 ≤ 추천가 ${r2(buyAt)}원 (보유 최저 ${r2(lowest)} − ${st.buyGap}) · 1회 ${won(st.unit)}`]);
+    if (lowest == null && !sig.some(x => x.k === 'buy')) todo.push(['w', '보유 엔화가 없어요', `1회 ${won(st.unit)} → 약 ${yenF(st.unit * 100 / cr)}`]);
     const next = s.open.filter(l => cr < l.buyRate + st.margin)[0];
     if (next) todo.push(['w', `다음 매도 목표 ${r2(next.buyRate + st.margin)}원`, `지금보다 ${r2(next.buyRate + st.margin - cr)}원 더 올라야 해요 · ${yenF(next.yen)}`]);
     if (lowest != null && cr > buyAt) todo.push(['w', `추가 매수 추천가 ${r2(buyAt)}원`, `지금보다 ${r2(cr - buyAt)}원 더 내려오면 ${won(st.unit)}어치 매수 고려`]);
   }
   const ml = Object.entries(s.done.reduce((m, l) => { const k = l.sellDate.slice(0, 7); (m[k] ??= { p: 0, n: 0 }).p += proceeds(l) - cost(l); m[k].n++; return m; }, {})).sort((a, b) => b[0].localeCompare(a[0]));
   const mx = Math.max(1, ...ml.map(x => Math.abs(x[1].p)));
-  el.innerHTML = `
+  el.innerHTML = `<div id="yenLive">${liveCard(s, st, sig)}</div>
   <div class="chead"><h1>엔화 환테크</h1><div class="row tight"><label class="btn pri file">📷 토스 캡처 올리기<input type="file" id="yenFile" accept="image/*" multiple hidden></label><button data-act="yenTrade">+ 직접 입력</button></div></div>
-  <p class="mut sm" id="yenOcr">${esc(ocrMsg || '싸게 사서, 목표가에 같은 수량을 팝니다. 환율은 모두 100엔당 원 기준이에요. 토스 환전 내역·상세 화면·환율 화면 캡처를 올리면 휴대폰 안에서 읽어 넣어 드려요.')}</p>
+  <p class="mut sm" id="yenOcr">${esc(ocrMsg || '딱 떨어지는 원화로 싸게 사서, 2원쯤 오르면 산 엔화 그대로 팔아요. 환율은 모두 100엔당 원이에요. 토스에서 산 화면이든 판 화면이든 캡처를 올리면 휴대폰 안에서 읽어 매수·매도를 골라 넣어 드려요.')}</p>
   <div id="yenReview"></div>
   <div class="kpis">
     ${kpi('실현 수익', `<span class="${pn(s.realized)}">${signedWon(s.realized)}</span>`, `이번 달 ${signedWon(s.monthReal)} · 매도 ${s.done.length}건`, 'gold')}
@@ -84,12 +149,15 @@ export function render(el) {
     <div class="card"><h2>매도 완료</h2>${s.done.slice(0, 30).map(l => { const p = proceeds(l) - cost(l); return `<button type="button" class="item" data-act="yenEdit" data-id="${esc(l.id)}"><span class="dot" style="background:var(--s2)"></span><span class="t"><b>${r2(l.buyRate)} → ${r2(l.sellRate)} · ${yenF(l.yen)}</b><small>${esc(l.sellDate)}${l.inferred ? ' · 매수가 추정' : ''}</small></span><span class="a num ${pn(p)}">${signedWon(p)}</span></button>`; }).join('') || '<div class="none">아직 매도한 기록이 없어요.</div>'}</div>
   </div>
   <div class="card"><h2>설정</h2><form class="form" id="yenSet">
-    <label>목표 차익 (100엔당 원)<input name="margin" inputmode="decimal" value="${st.margin}"></label>
-    <label>추가 매수 간격 (원)<input name="buyGap" inputmode="decimal" value="${st.buyGap}"></label>
-    ${moneyIn('unit', '1회 매수 금액 (원)', st.unit)}<div class="row"><button>설정 저장</button></div></form>
-    <p class="mut sm">목표 매도가 = 매수 환율 + 목표 차익. 추가 매수 추천가 = 보유 중 가장 싼 매수가 − 매수 간격.</p></div>`;
+    <label>팔 때 알림: 산 가격보다 몇 원 오르면 (100엔당)<input name="margin" inputmode="decimal" value="${st.margin}"></label>
+    <label>더 살 때 알림: 가장 싸게 산 가격보다 몇 원 내리면<input name="buyGap" inputmode="decimal" value="${st.buyGap}"></label>
+    ${moneyIn('unit', '1회 매수 금액 (원)', st.unit)}
+    <label>토스 보정 (시장 환율과 토스 환율 차이, 원)<input name="tossOffset" inputmode="decimal" value="${num(st.tossOffset)}"></label>
+    <div class="row"><button>설정 저장</button>${window.Notification && Notification.permission !== 'granted' ? '<button type="button" data-act="yenNotif">🔔 폰 알림도 받기</button>' : ''}</div></form>
+    <p class="mut sm">엔화가 2원 오르면 “팔 때예요”, 2원 내리면 “더 살 때예요”를 맨 위에 띄워요. 환율은 이 탭을 열 때만 새로 받아요. 토스 보정은 토스 환율을 직접 넣거나 캡처를 올리면 자동으로 맞춰져요.</p></div>`;
   drawChart($('#yenChart'), s, st);
   renderReview();
+  saveLive();
 }
 
 function drawChart(el, s, st) {
@@ -133,9 +201,10 @@ function tradeSheet(id, mode) {
     <input type="hidden" name="part" value="${part}">
     <div class="form" style="margin-top:12px">
       ${field('date', '날짜', (isSell ? l?.sellDate : l?.buyDate) || today(), 'date')}
-      ${field('rate', '적용 환율 (100엔당 원)', isSell ? (l?.sellRate || '') : (l?.buyRate || ''), 'text', 'inputmode="decimal" placeholder="905.30"')}
+      ${field('rate', '적용 환율 (100엔당 원)', isSell ? (l?.sellRate || '') : (l?.buyRate || ''), 'text', `inputmode="decimal" placeholder="${curRate() ? r2(curRate().rate).replace(/,/g, '') : '905.30'}"`)}
       ${moneyIn('yen', '엔화 수량 (¥)', l?.yen)}
-      ${moneyIn('krw', '원화 금액 (비우면 자동)', isSell ? l?.sellKrw : l?.krw)}
+      ${moneyIn('krw', '원화 금액 (살 때는 이것만 넣어도 돼요)', isSell ? l?.sellKrw : l?.krw)}
+      <div class="row tight full" id="krwChips" ${isSell ? 'hidden' : ''}>${[500000, 1000000, 2000000, 3000000].map(v => `<button type="button" class="chip" data-act="yenKrw" data-v="${v}">${v / 1e4}만원</button>`).join('')}</div>
       <div id="lotBox" class="full" ${!l && !isSell ? 'hidden' : l ? 'hidden' : ''}>${select('lot', '어느 매수 건을 팔았나요', '', open.map(x => [x.id, `${x.buyDate || '날짜 모름'} · ${r2(x.buyRate)}원 · ${yenF(x.yen)}`]))}</div>
     </div>
     ${l?.sellDate && mode !== 'sell' ? '<p class="mut sm">매도 기록을 고치는 중이에요. 매수 쪽을 고치려면 “매도 취소”로 되돌린 뒤 수정하세요.</p>' : ''}
@@ -145,12 +214,12 @@ function tradeSheet(id, mode) {
       if (!(rate > 0)) return toast('환율을 넣어 주세요');
       if (l && p === 'buy') await db.put('yenLots', { ...l, buyDate: date, buyRate: rate, yen: y || l.yen, krw: krw || Math.round((y || l.yen) * rate / 100) });
       else if (l && p === 'sell') await db.put('yenLots', { ...l, sellDate: date, sellRate: rate, sellKrw: krw || Math.round(l.yen * rate / 100) });
-      else if (p === 'buy') { if (!y) return toast('엔화 수량을 넣어 주세요'); await db.put('yenLots', { id: uid(), kind: 'lot', buyDate: date, buyRate: rate, yen: y, krw: krw || Math.round(y * rate / 100), created: Date.now() }); }
+      else if (p === 'buy') { const yy = y || (krw ? Math.floor(krw * 100 / rate) : 0); if (!yy) return toast('원화 금액이나 엔화 수량을 넣어 주세요'); await db.put('yenLots', { id: uid(), kind: 'lot', buyDate: date, buyRate: rate, yen: yy, krw: krw || Math.round(yy * rate / 100), created: Date.now() }); }
       else { const b = db.get('yenLots', fd.get('lot')); if (!b) return toast('팔 매수 건을 골라 주세요'); await db.put('yenLots', { ...b, sellDate: date, sellRate: rate, sellKrw: krw || Math.round(b.yen * rate / 100) }); }
       closeSheet(); toast('저장했어요');
     });
   const f = $('#sForm');
-  f.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { f.part.value = b.dataset.seg; f.querySelectorAll('[data-seg]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#lotBox').hidden = b.dataset.seg !== 'sell'; });
+  f.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { f.part.value = b.dataset.seg; f.querySelectorAll('[data-seg]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#lotBox').hidden = b.dataset.seg !== 'sell'; $('#krwChips').hidden = b.dataset.seg === 'sell'; });
 }
 
 /* ---------- 토스 캡처 읽기 ---------- */
@@ -192,7 +261,7 @@ async function readLocal(files) {
 }
 async function finishRead(all, cur, fail, local) {
   const st = $('#yenOcr');
-  if (cur) await db.put('yenRates', { id: cur.date, date: cur.date, rate: cur.rate, src: 'ocr', at: Date.now() });
+  if (cur) { if (cur.date === today()) await calibrate(cur.rate); await db.put('yenRates', { id: cur.date, date: cur.date, rate: cur.rate, src: 'ocr', at: Date.now() }); }
   pending = all.map(t => ({ type: t.type === 'sell' ? 'sell' : 'buy', date: /^\d{4}-\d\d-\d\d$/.test(t.date) ? t.date : today(), time: /^\d\d:\d\d$/.test(t.time || '') ? t.time : '', rate: +t.rate, yen: +t.yen, krw: +t.krw || 0, on: true, lot: '' }))
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const lots = db.all('yenLots');
@@ -241,6 +310,9 @@ document.addEventListener('click', async e => {
   else if (a === 'yenDel') confirmTwice(b, async () => { const old = await db.del('yenLots', id); closeSheet(); toast('삭제했어요', () => db.put('yenLots', old)); });
   else if (a === 'yenUnsell') { const l = db.get('yenLots', id); const { sellDate, sellRate, sellKrw, sellTime, ...rest } = l; await db.put('yenLots', rest); closeSheet(); toast('매도를 취소하고 보유 중으로 되돌렸어요'); }
   else if (a === 'yenRevSave') saveReview();
+  else if (a === 'yenLiveRe') refreshLive(true);
+  else if (a === 'yenNotif') { try { const p = await Notification.requestPermission(); toast(p === 'granted' ? '알림을 켰어요. 앱을 열었을 때 신호가 새로 생기면 폰 알림으로도 알려 드려요' : '알림이 허용되지 않았어요'); localStorage.removeItem('gul-yen-alert'); render($('section[data-v=yen]')); } catch { } }
+  else if (a === 'yenKrw') { const i = $('#sForm [name=krw]'); if (i) { i.value = (+b.dataset.v).toLocaleString('ko-KR'); i.dispatchEvent(new Event('input', { bubbles: true })); } }
   else if (a === 'yenRevCancel') { pending = []; ocrMsg = ''; renderReview(); }
 });
 document.addEventListener('change', e => {
@@ -251,6 +323,23 @@ document.addEventListener('change', e => {
     matchLots(); renderReview(); }
 });
 document.addEventListener('submit', async e => {
-  if (e.target.id === 'rateForm') { e.preventDefault(); const v = num($('#nowRate').value); if (!(v > 0)) return; await db.put('yenRates', { id: today(), date: today(), rate: v, src: 'toss', at: Date.now() }); toast(`오늘 환율 ${r2(v)}원 기록`); }
-  if (e.target.id === 'yenSet') { e.preventDefault(); const f = new FormData(e.target); await db.put('settings', { ...settings(), id: 'yen', margin: num(f.get('margin')) || 3, buyGap: num(f.get('buyGap')) || 3, unit: num(f.get('unit')) || 3000000 }); toast('설정을 저장했어요'); }
+  if (e.target.id === 'rateForm') { e.preventDefault(); const v = num($('#nowRate').value); if (!(v > 0)) return; await calibrate(v); await db.put('yenRates', { id: today(), date: today(), rate: v, src: 'toss', at: Date.now() }); toast(`토스 환율 ${r2(v)}원 기록 · 앞으로 이 차이로 맞춰 보여 드려요`); }
+  if (e.target.id === 'yenSet') { e.preventDefault(); const f = new FormData(e.target); const o = String(f.get('tossOffset') || '0').replace(/[^\d.\-]/g, ''); await db.put('settings', { ...settings(), id: 'yen', ruleV: 2, margin: num(f.get('margin')) || 2, buyGap: num(f.get('buyGap')) || 2, unit: num(f.get('unit')) || 1000000, tossOffset: Math.max(-5, Math.min(5, +o || 0)) }); toast('설정을 저장했어요'); }
 });
+
+/* ---------- 맨 위 실시간 환율 카드 ---------- */
+function liveCard(s, st, sig) {
+  const cr = s.cr?.rate, hm = t => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  const off = num(st.tossOffset);
+  const sub = live ? `${esc(live.src)} ${r2(live.rate)}원${off ? ` ${off > 0 ? '+' : '−'} 토스 보정 ${r2(Math.abs(off))}` : ''} · ${live.daily ? esc(new Date(live.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })) + ' 기준' : hm(live.at) + ' 기준'}`
+    : liveBusy ? '지금 환율을 받아오는 중…' : liveErr || (s.cr ? `마지막 기록 ${esc(s.cr.date)}` : '');
+  const near = cr == null ? null : s.open.filter(l => cr < l.buyRate + st.margin)[0];
+  const lowest = s.open.length ? s.open[0].buyRate : s.done[0]?.sellRate;
+  return `<div class="card hero sm ylive"><div class="chead"><span class="lab">지금 엔화 · 토스 환산 (100엔당)</span><button type="button" class="txt" data-act="yenLiveRe" aria-label="환율 새로 받기" ${liveBusy ? 'disabled' : ''}>${liveBusy ? '…' : '🔄'}</button></div>
+    <div class="fig num">${cr != null ? r2(cr) + '<small>원</small>' : '—'}</div>
+    <small class="mut">${sub}</small>
+    ${sig.length ? sig.map(x => `<div class="yalert ${x.k}"><b>${x.k === 'sell' ? '🔔 매도' : '🔔 매수'} · ${x.t}</b><small>${x.d}</small></div>`).join('')
+      : cr != null ? `<div class="split3 flat"><div><small>다음 매도가</small><b class="num">${near ? r2(near.buyRate + st.margin) : '—'}</b><small class="mut">${near ? `${r2(near.buyRate + st.margin - cr)}원 남음` : ''}</small></div><div><small>더 살 가격</small><b class="num">${lowest != null ? r2(lowest - st.buyGap) : '—'}</b><small class="mut">${lowest != null ? `${r2(cr - (lowest - st.buyGap))}원 남음` : ''}</small></div><div><small>알림 기준</small><b class="num">±${r2(st.margin)}/${r2(st.buyGap)}</b><small class="mut">오르면/내리면</small></div></div>` : ''}
+  </div>`;
+}
+function paintLive() { const el = $('#yenLive'); if (el) { const s = calc(); el.innerHTML = liveCard(s, settings(), signals(s, settings(), s.cr?.rate)); } }
