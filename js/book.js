@@ -1,10 +1,11 @@
 // 가계부(자산 증식): 매일 수입·지출을 적고, 일·월·년 합계와 자산이 얼마나 늘었는지 그래프로 봅니다.
 // 소비 패턴과 절약 팁은 앱이 직접 계산해요 (AI 없이). Claude가 써 준 팁이 있으면 settings/bookTips 에서 함께 보여요.
-import * as db from './db.js?v=202612150510';
-import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612150510';
-import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612150510';
-import { bars, area, donut } from './charts.js?v=202612150510';
-import * as qk from './quick.js?v=202612150510';
+import * as db from './db.js?v=202612151420';
+import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612151420';
+import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612151420';
+import { bars, area, donut } from './charts.js?v=202612151420';
+import * as qk from './quick.js?v=202612151420';
+import * as cap from './capture.js?v=202612151420';
 
 export const IN = ['월급', '부수입', '용돈', '이자·배당', '환급·지원금', '기타 수입'];
 export const OUT = ['식비', '카페·간식', '장보기', '교통·차량', '주거·관리비', '통신', '쇼핑', '의료·건강', '교육', '경조사·선물', '여가·여행', '보험', '구독', '기타 지출'];
@@ -120,16 +121,16 @@ export function render(el) {
       <div class="card"><h2>분류별 1년 합계</h2>${catTable(yl)}</div>`;
     setTimeout(() => { const b = $('#bkBars'), a = $('#bkArea'), h = $('#bkHist'); if (b) bars(b, ms.map(m => ({ label: +m.slice(5) + '', title: `${+m.slice(5)}월`, y: sum(ofYm(E, m)) })), { pos: '#2fcf85' }); if (a) area(a, cum, { color: '#2fcf85' }); if (h) area(h, hist); });
   }
-  el.innerHTML = head + joinCard() + body + homeCard() + `<p class="mut sm">${S().withSol ? '쏠쏠 부수입(내 기록)도 수입에 함께 넣어 계산해요.' : '쏠쏠 부수입은 따로 계산해요.'} <button class="txt" data-act="bkSol">${S().withSol ? '빼고 보기' : '합쳐 보기'}</button>${mine.length ? '' : ' · 첫 기록을 남겨 보세요.'}</p>
+  el.innerHTML = head + joinCard() + body + homeCard() + `<p class="mut sm">${S().withSol ? '쏠쏠 부수입(내 기록)도 수입에 함께 넣어 계산해요.' : '쏠쏠 부수입은 따로 계산해요.'} <button class="txt" data-act="bkSol">${S().withSol ? '빼고 보기' : '합쳐 보기'}</button>${mine.length ? '' : ' · 첫 기록을 남겨 보세요.'} · <a href="${BOOK_AI_URL}" target="_blank" rel="noopener">Claude에게 묻기(웹) ›</a></p>
     <button class="fab pri" data-act="bkAdd" aria-label="가계부 기록 추가">＋ 기록</button>`;
   el.querySelector('.hero')?.insertAdjacentHTML('afterend', aiCard());
   homeCharts();
 }
 export const BOOK_AI_URL = 'https://claude.ai/artifact/WVMJwzsK4rrbxeGMyUbKc1';
-const aiCard = () => `<div class="card quick"><div class="chead"><h2>⚡ 빠른 입력</h2><a class="sm" href="${BOOK_AI_URL}" target="_blank" rel="noopener">✨ Claude에게 묻기 ›</a></div>
+const aiCard = () => `<div class="card quick"><h2>⚡ 빠른 입력</h2>
     <div class="qbtns"><label class="btn pri file">📷 캡처 사진<input type="file" id="bkPics" accept="image/*" multiple hidden></label><button data-act="bkQMic">🎤 말하기</button><button data-act="bkQPaste">📋 붙여넣기</button></div>
     <form class="qrow" id="bkQForm"><input id="bkQIn" autocomplete="off" enterkeyhint="done" placeholder="예) 점심 김밥 4500, 어제 관리비 23만 공동"><button class="pri">넣기</button></form>
-    <p class="mut sm">카드 결제 화면·은행 내역 캡처, 카드 문자, 말이나 글 모두 앱이 바로 읽어 정리해요. 확인하고 「넣기」 한 번이면 끝!</p></div>`;
+    <p class="mut sm">사진을 올리면 필요한 부분만 잘라 앱 안에서 바로 읽어요. 정리된 내용을 확인하고 「넣기」 한 번이면 끝! 아래 「＋ 기록」도 같은 창이 열려요.</p></div>`;
 const pnav = (k, t) => `<div class="pnav bkswipe"><button data-act="bkPrev${k}" aria-label="이전">‹</button><b>${t}</b><button data-act="bkNext${k}" aria-label="다음">›</button></div>`;
 function list(l, withDate) {
   let last = '', h = '';
@@ -259,58 +260,30 @@ async function copyLedger() {
   catch { openSheet(`<h2>가계부 복사</h2><p class="sm">아래 글을 길게 눌러 모두 선택 → 복사해서 가계부 AI의 「가계부 붙여넣기」에 넣어 주세요.</p><textarea readonly>${esc(code)}</textarea><div class="sact"><button type="button" data-act="close">닫기</button></div>`); }
 }
 
-/* ---------- ⚡ 빠른 입력: 사진·문자·말·글 → 확인 한 번 → 저장 ---------- */
-function review(found, src) {
-  if (!found.length) { toast(src === 'pic' ? '사진에서 금액을 찾지 못했어요. 글로 적어 주세요' : '금액을 찾지 못했어요. 예) 김밥 4500'); return; }
-  const have = db.all('book'), rows = found.map(o => {
-    const cat = qk.guessCat(o.memo + ' ' + (o.raw || ''), o.kind, catsOf(o.kind));
-    return { ...o, cat, dup: have.some(e => e.date === o.date && Math.abs(+e.amount) === o.amount && kindOf(e) === o.kind) };
-  });
-  const opts = sel => `<optgroup label="지출">${catsOf('out').map(c => `<option value="out:${esc(c)}"${sel === 'out:' + c ? ' selected' : ''}>${ICON[c] || '🏷'} ${esc(c)}</option>`).join('')}</optgroup><optgroup label="수입">${catsOf('in').map(c => `<option value="in:${esc(c)}"${sel === 'in:' + c ? ' selected' : ''}>${ICON[c] || '🏷'} ${esc(c)}</option>`).join('')}</optgroup>`;
-  openSheet(`<h2>${rows.length}건을 찾았어요</h2><p class="mut sm">틀린 곳만 고치고 아래 「넣기」를 누르세요. 체크를 끄면 빠져요.</p>
-    <div class="qlist">${rows.map((r, i) => `<div class="qr${r.dup ? ' dup' : ''}"><input type="checkbox" name="on${i}" aria-label="${i + 1}번 넣기" ${r.dup ? '' : 'checked'}>
-      <div class="qf"><input name="memo${i}" value="${esc(r.memo)}" placeholder="내용" aria-label="내용">
-        <div class="qm"><input type="date" name="date${i}" value="${r.date}" aria-label="날짜"><input name="amt${i}" data-money inputmode="numeric" value="${r.amount.toLocaleString('ko-KR')}" aria-label="금액"><select name="cat${i}" aria-label="분류">${opts(r.kind + ':' + r.cat)}</select><select name="sc${i}" aria-label="개인 또는 공동"><option value="me">👤 개인</option><option value="joint"${r.joint ? ' selected' : ''}>👫 공동</option></select></div>
-        ${r.dup ? '<small class="warn">⚠ 같은 날 같은 금액 기록이 이미 있어요 (그래도 넣으려면 체크)</small>' : ''}</div></div>`).join('')}</div>
-    <div class="sact"><button type="button" data-act="close">취소</button><button class="pri" id="qGo">✓ 넣기</button></div>`,
-    async fd => {
-      const ids = [];
-      for (let i = 0; i < rows.length; i++) {
-        if (!fd.get('on' + i)) continue; const amt = Math.abs(num(fd.get('amt' + i))); if (!amt) continue;
-        const [k, ...c] = String(fd.get('cat' + i)).split(':'), id = uid();
-        await db.put('book', { id, date: fd.get('date' + i) || today(), kind: k === 'in' ? 'in' : 'out', cat: c.join(':'), scope: fd.get('sc' + i) === 'joint' ? 'joint' : 'me', amount: amt, memo: String(fd.get('memo' + i) || '').trim(), created: Date.now(), by: 'quick' });
-        ids.push(id);
-      }
-      closeSheet(); const i0 = $('#bkQIn'); if (i0) i0.value = '';
-      if (ids.length) { const d = db.get('book', ids[0])?.date; if (d) { cur = d.slice(0, 7); day = d; } toast(`${ids.length}건 넣었어요`, async () => { for (const id of ids) await db.del('book', id); toast('되돌렸어요'); }); }
-    });
-  setTimeout(() => document.activeElement?.blur?.(), 90); // 바로 키보드가 뜨지 않게
-  const f = $('#sForm'), cnt = () => { const n2 = rows.filter((_, i) => f['on' + i]?.checked).length; $('#qGo').textContent = `✓ ${n2}건 넣기`; };
-  f.addEventListener('change', cnt); cnt();
-}
-async function quickPics(files) {
-  if (!files.length) return;
-  openSheet(`<h2>📷 사진 읽는 중</h2><p class="sm" id="qSt">준비 중…</p><div class="qbar"><i></i></div><p class="mut sm">사진은 이 폰 안에서만 읽고 어디에도 보내지 않아요.</p><div class="sact"><button type="button" data-act="close">취소</button></div>`);
-  try { const found = await qk.readImages(files, t => { const e = $('#qSt'); if (e) e.textContent = t; }); if ($('#sheet').hidden) return; review(found, 'pic'); }
-  catch (e) { console.error(e); closeSheet(); toast('사진을 읽지 못했어요. 인터넷 연결을 확인해 주세요'); }
-}
+/* ---------- ⚡ 기록 창: 사진(자르기)·말·글 → 확인 한 번 → 저장 (js/capture.js) ---------- */
+const CAP = {
+  title: '가계부 기록', hint: '예) 점심 김밥 4500, 어제 관리비 23만 공동',
+  cats: catsOf, icon: c => ICON[c] || '🏷', guess: (t, k) => qk.guessCat(t, k, catsOf(k)),
+  extra: (r, i) => `<select name="sc${i}" aria-label="개인 또는 공동"><option value="me">👤 개인</option><option value="joint"${r.joint ? ' selected' : ''}>👫 공동</option></select>`,
+  dup: r => db.all('book').some(e => e.date === r.date && Math.abs(+e.amount) === r.amount && kindOf(e) === r.kind),
+  save: async list => {
+    const ids = [];
+    for (const r of list) { const id = uid(); await db.put('book', { id, date: r.date, kind: r.kind, cat: r.cat, scope: r.get('sc') === 'joint' ? 'joint' : 'me', amount: r.amount, memo: r.memo, created: Date.now(), by: 'quick' }); ids.push(id); }
+    const i0 = $('#bkQIn'); if (i0) i0.value = '';
+    cur = list[0].date.slice(0, 7); day = list[0].date; rerender();
+    return async () => { for (const id of ids) await db.del('book', id); toast('되돌렸어요'); };
+  },
+  manual: () => sheet({ kind: 'out', date: mode === 'd' ? day : today() }),
+};
+const review = (found, src) => cap.review(found, src, CAP);
+const quickPics = files => cap.pics(CAP, files);
 async function quickPaste() {
   let t = ''; try { t = await navigator.clipboard.readText(); } catch { }
   if (decodeBook(t)) { const r = await takeBook(decodeBook(t)); return toast(r.n ? `${r.n}건을 넣었어요` : '이미 다 들어 있는 기록이에요'); }
   if (!t.trim()) { const i = $('#bkQIn'); i?.focus(); return toast('복사한 글이 없어요. 아래 칸을 길게 눌러 붙여넣기 해 주세요'); }
   review(qk.parseText(t), 'text');
 }
-let rec = null;
-function quickMic(btn) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { $('#bkQIn')?.focus(); return toast('키보드의 🎤 버튼을 눌러 말해 주세요'); }
-  if (rec) { rec.stop(); return; }
-  const r = new SR(); rec = r; let said = ''; r.lang = 'ko-KR'; r.interimResults = true;
-  r.onresult = e => { said = [...e.results].map(x => x[0].transcript).join(' '); const i = $('#bkQIn'); if (i) i.value = said; };
-  r.onerror = e => toast(e.error === 'not-allowed' ? '마이크 권한을 허용해 주세요' : e.error === 'no-speech' ? '말소리가 들리지 않았어요' : '말하기가 멈췄어요');
-  r.onend = () => { rec = null; const b2 = $('[data-act=bkQMic]'); if (b2) { b2.textContent = '🎤 말하기'; b2.classList.remove('on'); } if (said.trim()) review(qk.parseText(said), 'text'); };
-  try { r.start(); btn.textContent = '■ 그만'; btn.classList.add('on'); toast('말해 주세요. 예) 점심 김밥 4500원'); } catch { rec = null; }
-}
+const quickMic = () => cap.mic(CAP);
 document.addEventListener('submit', e => { if (e.target.id !== 'bkQForm') return; e.preventDefault(); const t = $('#bkQIn').value; if (!t.trim()) return $('#bkQIn').focus(); review(qk.parseText(t), 'text'); });
 document.addEventListener('change', e => { if (e.target.id !== 'bkPics') return; const f = [...e.target.files]; e.target.value = ''; quickPics(f); });
 // 갤러리에서 「공유 → 굴려굴려」로 보낸 사진
@@ -402,14 +375,14 @@ document.addEventListener('click', async e => {
   if (b.dataset.day) { day = b.dataset.day; mode = 'd'; return rerender(); }
   if (b.dataset.bk) { if (b.dataset.solrow) return toast('쏠쏠에서 온 기록은 쏠쏠 탭에서 고쳐요'); const it = db.get('book', b.dataset.bk); if (it) sheet(it); return; }
   const a = b.dataset.act;
-  if (a === 'bkAdd') sheet({ kind: 'out', date: mode === 'd' ? day : today() });
+  if (a === 'bkAdd') cap.open(CAP);
   else if (a === 'bkDel') confirmTwice(b, async () => { closeSheet(); const id = b.dataset.id, it = db.get('book', id); await db.del('book', id); if (it?.fixed) await fxSkip(it.fixed, id.slice(-7)); toast(it?.fixed ? '이 달 것만 지웠어요 (다음 달부터는 그대로 들어가요)' : '삭제했어요'); });
   else if (a === 'bkFx') fixedSheet(b.dataset.id);
   else if (a === 'bkFxStop') confirmTwice(b, async () => { closeSheet(); await saveFx(FX().filter(x => x.id !== b.dataset.id)); toast('고정 지출을 그만뒀어요 (이미 들어간 기록은 남아요)'); });
   else if (/^bk(Prev|Next)[MYD]$/.test(a)) step(a.slice(-1), a.includes('Next') ? 1 : -1);
   else if (a === 'bkPaste') pasteSheet();
   else if (a === 'bkQPaste') quickPaste();
-  else if (a === 'bkQMic') quickMic(b);
+  else if (a === 'bkQMic') quickMic();
   else if (a === 'bkCopy') copyLedger();
   else if (a === 'bkHomeNew') { try { await db.homeCreate(); toast('함께 쓰기를 만들었어요. 초대 링크를 보내 주세요'); setTimeout(invite, 400); } catch (err) { console.error(err); toast('만들지 못했어요. 잠시 후 다시 해 주세요'); } }
   else if (a === 'bkHomeInvite') invite();

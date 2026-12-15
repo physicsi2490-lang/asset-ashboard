@@ -1,6 +1,6 @@
 // 가계부 빠른 입력: 캡처 사진 글자 읽기(기기 안에서, 무료) + 적거나 말한 글·카드 문자 정리 → 확인 한 번으로 저장.
 // AI 서비스나 복사·붙여넣기 없이 앱 안에서 끝나요. 사진 글자 읽기는 Tesseract.js(오픈소스)를 vendor/ocr 에 넣어 씁니다.
-import { today, addDays, uid, esc, won } from './util.js?v=202612150510';
+import { today, addDays, uid, esc, won } from './util.js?v=202612151420';
 
 /* ---------- 분류 추측 (가게 이름·낱말) ---------- */
 const OUTK = [
@@ -55,7 +55,7 @@ const PERSON = /^[가-힣]\*[가-힣]$|^[가-힣]{1,2}\*+$/;
 function clean(s) {
   return String(s).replace(/\[?web발신\]?/ig, ' ').replace(/[가-힣A-Za-z]*카드\s*\(\d{3,4}\)\s*(승인|취소)?/g, ' ').replace(/\(\d{3,4}\)/g, ' ')
     .replace(/(\d{1,3}(?:,\d{3})+|\d+)\s*원/g, ' ').replace(/\d+(?:\.\d+)?\s*만\s*(\d+\s*천)?\s*원?|\d+\s*천\s*원?/g, ' ')
-    .replace(/(20\d{2}[.\-/년]\s*)?\d{1,2}[./월]\s*\d{1,2}일?/g, ' ').replace(/\(\s*[월화수목금토일]\s*\)|[월화수목금토일]요일/g, ' ').replace(/\d{1,2}:\d{2}/g, ' ')
+    .replace(/(20\d{2}\s*[.\-/년]\s*)?\d{1,2}\s*[./월]\s*\d{1,2}\s*일?/g, ' ').replace(/\(\s*[월화수목금토일]\s*\)|[월화수목금토일]요일/g, ' ').replace(/\d{1,2}:\d{2}/g, ' ')
     .replace(/일시불|\d+개월|할부|승인|누적[\d,]*원?|오늘|어제|그제|그저께|공동|같이|우리|개인/g, ' ').replace(/(^|\s)[\d,]{3,}(?=\s|$)/g, ' ').replace(/[·|:]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 const isDateLine = l => !!dateOf(l) && !clean(l) && !amountOf(l.replace(/\d{1,2}[./]\d{1,2}|\d{1,2}:\d{2}/g, ''));

@@ -312,6 +312,21 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .yrf input,.yrf select{padding:6px 8px;font-size:14px;min-height:0;width:auto}
 .yrv select[data-pf=lot]{max-width:100%;margin-top:4px;padding:5px 6px;font-size:13px}
 .yrf input[data-pf=yen]{width:5.6em}.yrf input[data-pf=rate]{width:4.6em}.yrf input[data-pf=date]{width:9.5em}
+/* 기록 창 (사진·말·글) */
+.capgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.captile{display:grid;justify-items:center;align-content:center;gap:3px;min-height:104px;padding:12px 8px;border-radius:16px;background:var(--card2);border:1px solid var(--line);color:var(--ink);text-align:center;cursor:pointer;font:inherit}
+.captile.big{grid-column:1/-1;min-height:120px;background:linear-gradient(135deg,rgba(217,180,108,.22),rgba(51,140,237,.12));border-color:rgba(217,180,108,.45)}
+.captile .ci{font-size:30px;line-height:1}.captile b{font-size:16px}.captile small{color:var(--mut);font-size:12.5px}
+.crop{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;justify-content:center;background:#000;border-radius:12px;overflow:hidden}
+.crop img{display:block;max-width:100%;max-height:56dvh;pointer-events:none}
+.cpbox{position:absolute;border:2px solid var(--gold);box-shadow:0 0 0 9999px rgba(0,0,0,.55);border-radius:4px;pointer-events:none}
+.capthumbs{display:flex;gap:6px;overflow-x:auto;margin:-4px 0 8px}.capthumbs img{height:64px;border-radius:8px;border:1px solid var(--line)}
+.micbig{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-height:110px;margin:6px 0 10px;border-radius:18px;font-size:38px;background:var(--card2)}
+.micbig span{font-size:14px;color:var(--mut)}.micbig.on{background:rgba(255,107,107,.18);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{background:rgba(255,107,107,.32)}}
+.seg.sm{padding:3px}.seg.sm button{min-height:34px;font-size:14px}
+.qm select[name^=sc],.qm select[name^=who]{grid-column:span 1}
+.sub2{display:block;margin-top:4px}
 /* 엔화 맨 위 실시간 환율 */
 .ylive .chead{margin-bottom:0}.ylive .fig small{font-size:.42em;margin-left:4px;-webkit-text-fill-color:var(--sub)}
 .ylive .split3{margin-top:14px}.ylive [data-act=yenLiveRe]{font-size:20px;padding:4px 8px}
