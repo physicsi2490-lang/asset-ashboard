@@ -365,3 +365,5 @@ input.filled{border-color:var(--gold2)!important;box-shadow:0 0 0 2px rgba(243,2
 .act3 button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;padding:6px 4px;font-size:18px;line-height:1.1;border-radius:14px}
 .act3 button span{font-size:13px;font-weight:600;white-space:nowrap}
 .act3 button.no{color:var(--mut)}
+.tdh{flex-wrap:nowrap;align-items:center;gap:8px}.tdh h2{white-space:nowrap}
+.tdh button{flex:none;min-height:40px;padding:6px 12px;font-size:14px;white-space:nowrap}
