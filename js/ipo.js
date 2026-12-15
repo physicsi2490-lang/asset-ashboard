@@ -192,7 +192,7 @@ function todayCard() {
   const subs = L.filter(i => i.subStart && i.subStart <= td && td <= (i.subEnd || i.subStart));
   const lists = L.filter(i => i.listing === td);
   const row = (i, kind) => {
-    const p = plan(i), r = result(i), mine = (i.subs || []).some(x => num(x.shares) > 0 && !i.virtual);
+    const p = plan(i), r = result(i), mine = (i.subs || []).some(x => num(x.shares) > 0 && !i.virtual); const done = !i.virtual && ['청약완료', '매도완료'].includes(i.status);
     const tag = kind === 'sub' ? (i.subEnd === td ? '<span class="pill neg">오늘 마감</span>' : i.subStart === td ? '<span class="pill">오늘 시작</span>' : '<span class="pill">진행 중</span>') : '<span class="pill" style="background:var(--s2);color:#fff">오늘 상장</span>';
     const price = i.price ? won(i.price) + '원' : i.bandHi ? won(i.bandLo) + '~' + won(i.bandHi) + '원' : '미정';
     return `<div class="tdi"><div class="chead"><div><b class="nm">${esc(i.name)}</b> ${tag}<br><small class="mut">${esc(i.market || '')} · 공모가 ${price}${i.instComp ? ' · 기관 ' + (+i.instComp).toLocaleString('ko-KR', { maximumFractionDigits: 0 }) + ':1' : ''}${i.lockup ? ' · 확약 ' + i.lockup + '%' : ''}</small></div><span class="pill" style="background:${STAT[i.status]};color:#fff">${esc(i.virtual ? '관심' : i.status)}</span></div>
@@ -201,7 +201,9 @@ function todayCard() {
       <div><span>예상 이자</span><b>${p.need ? won(p.interest) + '원' : '—'}</b><span>${p.days ? p.days + '일 빌림' : ''}</span></div><div><span>수수료</span><b>${won(p.fees)}원</b></div><div><span>손익분기</span><b>${p.be ? won(p.be) + '원' : '—'}</b><span>${p.be ? '+' + p.beRate.toFixed(1) + '% 넘게 올라야 이익' : '배정 주수가 나오면 계산돼요'}</span></div></div>
       ${p.short > 0 ? `<p class="neg sm">쓸 수 있는 자금보다 ${man(p.short)}원 모자라요.</p>` : ''}`
       : `<div class="facts" style="margin-top:8px"><div><span>내 배정</span><b>${r.alloc ? won(r.alloc) + '주' : '—'}</b></div><div><span>손익분기</span><b>${p.be ? won(p.be) + '원' : '—'}</b><span>${p.be ? '공모가 +' + p.beRate.toFixed(1) + '%' : '배정 주수를 넣으면 계산돼요'}</span></div><div><span>공모가 기준 원금</span><b>${r.alloc ? man(r.alloc * priceOf(i)) + '원' : '—'}</b></div></div>`}
-      <div class="row"><button class="txt" data-act="ipoEdit" data-id="${esc(i.id)}">자세히·입력</button>${kind === 'sub' && !mine ? `<button data-act="ipoSt" data-id="${esc(i.id)}" data-s="청약완료">청약했어요</button>` : ''}${kind === 'sub' ? `<button data-act="ipoSt" data-id="${esc(i.id)}" data-s="포기">청약 안 할래요</button>` : ''}<button data-act="ipoCap" data-id="${esc(i.id)}">📷 캡처 올리기</button></div></div>`;
+      ${kind === 'sub' && done ? `<div class="act3 two"><button data-act="ipoEdit" data-id="${esc(i.id)}">✏️<span>청약 내용 보기·고치기</span></button><button data-act="ipoCap" data-id="${esc(i.id)}">📷<span>캡처 올리기</span></button></div>`
+        : kind === 'sub' ? `<div class="act3"><button data-act="ipoSubIn" data-id="${esc(i.id)}">✏️<span>직접 청약입력</span></button><button data-act="ipoCap" data-id="${esc(i.id)}">📷<span>캡처 올리기</span></button><button class="no" data-act="ipoSt" data-id="${esc(i.id)}" data-s="포기">✕<span>청약 안 할래요</span></button></div>`
+        : `<div class="act3 two"><button data-act="ipoEdit" data-id="${esc(i.id)}">✏️<span>배정·매도 입력</span></button><button data-act="ipoCap" data-id="${esc(i.id)}">📷<span>캡처 올리기</span></button></div>`}</div>`;
   };
   let next = '';
   if (!subs.length && !lists.length) {
@@ -469,6 +471,7 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act, id = b.dataset.id;
   if (a === 'ipoNew') editIpo();
   else if (a === 'ipoEdit') editIpo(id);
+  else if (a === 'ipoSubIn') { editIpo(id); if (draft && ['관심', '청약예정'].includes(draft.status)) { draft.status = '청약완료'; const el = $('#sForm [data-k="status"]'); if (el) el.value = '청약완료'; } setTimeout(() => $('#sForm [data-s="0:shares"]')?.focus(), 80); }
   else if (a === 'ipoCap') pickFiles(id || null);
   else if (a === 'ipoCapIn') pickFiles('sheet');
   else if (a === 'capPick') { const g = capGot; capGot = null; closeSheet(); editIpo(id || undefined); if (g) applyCap(g); }
