@@ -1,10 +1,10 @@
 // 엔화 환테크: 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 100엔당 원.
-import * as db from './db.js?v=202612151720';
-import { esc, today, uid, num } from './util.js?v=202612151720';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612151720';
-import { showTip, hideTip } from './charts.js?v=202612151720';
-import { readTexts } from './quick.js?v=202612151720';
-import { parseToss } from './yenocr.js?v=202612151720';
+import * as db from './db.js?v=202612151730';
+import { esc, today, uid, num } from './util.js?v=202612151730';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612151730';
+import { showTip, hideTip } from './charts.js?v=202612151730';
+import { readTexts } from './quick.js?v=202612151730';
+import { parseToss } from './yenocr.js?v=202612151730';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
@@ -26,7 +26,18 @@ let range = 90;
 // 토스 환율을 직접 넣거나 캡처로 읽으면 그때 차이를 보정값으로 저장해요.
 // 실시간: 하나은행(dunamu) → Wise 실시간(브라우저가 직접 못 읽어서 무료 공개 중계 서버를 거쳐요, 환율 주소만 보내요) → 하루 1번 갱신 시세
 const WISE = 'https://wise.com/rates/live?source=JPY&target=KRW', wisePick = j => j?.value > 0 ? { rate: j.value * 100, at: +j.time || Date.now() } : null;
+// 구글 시트(GOOGLEFINANCE)를 JSONP로 읽어요: 브라우저 제한(CORS)을 받지 않는 방법. 시트는 '링크가 있는 사람 보기'여야 해요.
+const SHEET = '1MSX4-n95m1ccjHI2XYKpHCHKspYcQDF5ulf07uR3MLQ';
+function sheetRate() {
+  return new Promise((ok, bad) => {
+    const cb = 'gulYen' + Date.now(), sc = document.createElement('script'), done = v => { clearTimeout(t); delete window[cb]; sc.remove(); v ? ok(v) : bad(); };
+    const t = setTimeout(() => done(null), 6000);
+    window[cb] = j => { const v = +j?.table?.rows?.[0]?.c?.[0]?.v; done(v > 0 ? { rate: v, at: Date.now() } : null); };
+    sc.onerror = () => done(null); sc.src = `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=responseHandler:${cb}&headers=1&range=A1:B2&t=${Date.now()}`; document.head.appendChild(sc);
+  });
+}
 const SOURCES = [
+  ['구글 실시간', null, null],
   ['하나은행 매매기준율', 'https://quotation-api-cdn.dunamu.com/v1/forex/recent?codes=FRX.KRWJPY', j => { const x = Array.isArray(j) ? j[0] : j; const r = +x?.basePrice, u = +x?.currencyUnit || 100; return r > 0 ? { rate: r * 100 / u, at: +x.timestamp || Date.now() } : null; }],
   ['Wise 실시간', 'https://api.allorigins.win/raw?url=' + encodeURIComponent(WISE), wisePick],
   ['Wise 실시간', 'https://corsproxy.io/?url=' + encodeURIComponent(WISE), wisePick],
@@ -34,17 +45,20 @@ const SOURCES = [
   ['국제 시세(하루 1번 갱신)', 'https://open.er-api.com/v6/latest/JPY', j => j?.rates?.KRW > 0 ? { rate: j.rates.KRW * 100, at: (j.time_last_update_unix || 0) * 1000 || Date.now(), daily: true } : null],
   ['국제 시세(하루 1번 갱신)', 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/jpy.json', j => j?.jpy?.krw > 0 ? { rate: j.jpy.krw * 100, at: j.date ? pd(j.date) : Date.now(), daily: true } : null],
 ];
-let live = null, liveBusy = false, liveErr = '', liveAt = 0;
+let live = null, liveBusy = false, liveErr = '', liveAt = 0, liveTried = [];
 export async function refreshLive(force) {
   if (liveBusy || (!force && Date.now() - liveAt < 60e3)) return;
   liveBusy = true; liveErr = ''; liveAt = Date.now(); paintLive();
+  liveTried = []; live = null;
   for (const [name, url, pick] of SOURCES) {
     try {
+      if (!url) { const v = await sheetRate(); if (!(v.rate > 300 && v.rate < 3000)) throw 0; live = { ...v, rate: Math.round(v.rate * 100) / 100, src: name, got: Date.now() }; break; }
       const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 6000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl.signal }); clearTimeout(to);
-      if (!r.ok) continue; const v = pick(await r.json());
-      if (v && v.rate > 300 && v.rate < 3000) { live = { ...v, rate: Math.round(v.rate * 100) / 100, src: name, got: Date.now() }; break; }
+      if (!r.ok) throw 0; const v = pick(await r.json());
+      if (v && v.rate > 300 && v.rate < 3000) { live = { ...v, rate: Math.round(v.rate * 100) / 100, src: name, got: Date.now() }; if (!v.daily) break; }
     } catch { }
+    liveTried.push(name);
   }
   liveBusy = false; if (!live) liveErr = '환율을 받아오지 못했어요. 인터넷 연결을 확인하고 🔄을 눌러 주세요.';
   const el = $('section[data-v=yen]'); if (el?.classList.contains('on')) render(el); else paintLive();
@@ -356,11 +370,12 @@ document.addEventListener('submit', async e => {
 });
 
 /* ---------- 맨 위 실시간 환율 카드 ---------- */
+const failNote = () => { const f = [...new Set(liveTried.filter(n => !n.includes('하루')))]; return f.length ? ` (${f.join('·')} 실패)` : ''; };
 function liveCard(s, st, sig) {
   const cr = s.cr?.rate, hm = t => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
   const off = num(st.tossOffset);
   const own = s.cr && (s.cr.src === 'toss' || s.cr.src === 'ocr');
-  const sub = own ? `토스에서 직접 확인한 값 · ${s.cr.at ? hm(s.cr.at) : esc(s.cr.date)}${live?.daily || liveErr ? ' · 실시간 환율은 못 받았어요' : ''}` : live ? `${live.daily ? '⚠ 실시간을 못 받아 어제 기준 시세예요 · ' : ''}${esc(live.src)} ${r2(live.rate)}원${off ? ` ${off > 0 ? '+' : '−'} 토스 보정 ${r2(Math.abs(off))}` : ''} · ${live.daily ? esc(new Date(live.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })) + ' 기준' : hm(live.at) + ' 기준'}`
+  const sub = own ? `토스에서 직접 확인한 값 · ${s.cr.at ? hm(s.cr.at) : esc(s.cr.date)}${live?.daily || liveErr ? ' · 실시간 환율은 못 받았어요' + failNote() : ''}` : live ? `${live.daily ? '⚠ 실시간을 못 받아 어제 기준 시세예요' + failNote() + ' · ' : ''}${esc(live.src)} ${r2(live.rate)}원${off ? ` ${off > 0 ? '+' : '−'} 토스 보정 ${r2(Math.abs(off))}` : ''} · ${live.daily ? esc(new Date(live.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })) + ' 기준' : hm(live.at) + ' 기준'}`
     : liveBusy ? '지금 환율을 받아오는 중…' : liveErr || (s.cr ? `마지막 기록 ${esc(s.cr.date)}` : '');
   const near = cr == null ? null : s.open.filter(l => cr < l.buyRate + st.margin)[0];
   const lowest = s.open.length ? s.open[0].buyRate : s.done[0]?.sellRate;
