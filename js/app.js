@@ -43,6 +43,7 @@ function route() {
   $$('section[data-v]').forEach(s => s.classList.toggle('on', s.dataset.v === view));
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === view));
   render(true); scrollTo({ top: 0 });
+  if (view === 'yen') yen.refreshLive(); // 엔화 환율은 엔화 탭에 들어올 때만 새로 받아요
 }
 addEventListener('hashchange', route);
 
