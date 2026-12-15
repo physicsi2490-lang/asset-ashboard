@@ -367,3 +367,11 @@ input.filled{border-color:var(--gold2)!important;box-shadow:0 0 0 2px rgba(243,2
 .act3 button.no{color:var(--mut)}
 .tdh{flex-wrap:nowrap;align-items:center;gap:8px}.tdh h2{white-space:nowrap}
 .tdh button{flex:none;min-height:40px;padding:6px 12px;font-size:14px;white-space:nowrap}
+/* 자산 탭: 나 / 엄마 / 아빠 / 가족 전체 */
+.whoSeg{grid-template-columns:repeat(4,1fr);margin:4px 0 12px}
+.whoSeg button{min-height:42px;font-weight:700;white-space:nowrap;padding:0 4px}
+.whoSum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.whoSum .card{margin:0;padding:12px;text-align:left;display:flex;flex-direction:column;gap:4px;cursor:pointer;font:inherit;color:inherit}
+.whoSum small{color:var(--mut)}
+.whoSum b{font-size:15px}
+.otag{display:inline-block;font-size:11px;font-weight:700;color:var(--gold,#d4af37);border:1px solid currentColor;border-radius:6px;padding:0 5px;margin-right:6px;vertical-align:1px}
