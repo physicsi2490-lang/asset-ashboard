@@ -1,6 +1,6 @@
 // 토스 엔화 캡처에서 읽은 글 → 환전 거래(매수/매도)와 현재 환율. 기기 안에서 규칙으로만 정리해요 (무료, AI 없음).
 // 환율은 모두 100엔당 원. 1엔당(9.05원)으로 적힌 것은 100을 곱해요.
-import { dateOf } from './quick.js?v=202612151600';
+import { dateOf } from './quick.js?v=202612151600b';
 
 const N = s => +String(s).replace(/[^\d.]/g, '') || 0;
 const BUY = /원화\s*[→>\-–]+\s*(엔화|JPY|외화)|KRW\s*[→>\-–]+\s*JPY|엔화\s*(채우기|충전|받기)|(엔화|JPY|외화|일본\s*엔)\s*(로|으로)?\s*환전|(엔화|외화|JPY|엔)\s*(을|를)?\s*(사기|샀|삼|구매|매수)|샀어요|살\s*때|매수|원화\s*출금/i;
@@ -19,8 +19,8 @@ export function rateOf(s) {
 /** 엔화 수량 */
 export function yenOf(s) {
   s = String(s);
-  let m = s.match(/[¥￥Y]\s?(\d{1,3}(?:[,.]\d{3})+|\d{3,})/); if (m) return N(m[1].replace(/\./g, ''));
-  m = s.match(/(\d{1,3}(?:,\d{3})+|\d{3,})\s*(엔|JPY)(?!\s*당)/i); if (m && N(m[1]) !== 100) return N(m[1]);
+  let m = s.match(/[¥￥Y]\s?(\d{1,3}(?:[,.]\s?\d{3})+|\d{3,})/); if (m) return N(m[1].replace(/[.\s]/g, ''));
+  m = s.match(/(\d{1,3}(?:,\s?\d{3})+|\d{3,})\s*(엔|JPY)(?!\s*당)/i); if (m && N(m[1]) !== 100) return N(m[1]);
   return 0;
 }
 /** 원화 금액 (환율처럼 소수점 있는 수는 빼요) */
@@ -34,7 +34,10 @@ const lineVal = (lines, re) => { const i = lines.findIndex(l => re.test(l)); if 
 function finish(t) {
   if (!t.rate && t.yen && t.krw) t.rate = Math.round(t.krw / t.yen * 1e4) / 100;
   if (!t.yen && t.krw && t.rate) t.yen = Math.round(t.krw * 100 / t.rate);
-  if (t.rate && t.yen && t.krw && Math.abs(t.krw / (t.yen * t.rate / 100) - 1) > .2) t.krw = 0; // 서로 안 맞으면 원화는 버리고 자동 계산
+  if (t.rate && t.yen && t.krw && Math.abs(t.krw / (t.yen * t.rate / 100) - 1) > .2) {
+    // 엔화 숫자 앞자리가 잘려 읽힌 경우(244,430 → 430): 원화가 맞다고 보고 엔화를 다시 계산
+    if (t.krw >= 1e5 && t.yen * t.rate / 100 < t.krw * .2) t.yen = Math.round(t.krw * 100 / t.rate); else t.krw = 0; // 그 밖엔 원화를 버리고 자동 계산
+  }
   return t.rate > 0 && t.yen > 0 ? t : null;
 }
 
