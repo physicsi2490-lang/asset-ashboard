@@ -16,12 +16,12 @@ function cropOne(file, no, total) {
     let bm;
     try { bm = await createImageBitmap(file); } catch { resolve(file); return; }
     const ov = document.createElement('div');
-    ov.className = 'crop';
-    ov.innerHTML = `<div class="crop-top"><b>사진 ${no}${total > 1 ? ' / ' + total : ''}</b><span>필요한 부분만 손가락으로 끌어서 고르세요</span></div>
-      <div class="crop-stage"><canvas></canvas><div class="crop-box" hidden></div></div>
-      <div class="crop-bar"><button type="button" data-c="cancel">취소</button><button type="button" data-c="reset">다시 고르기</button><button type="button" data-c="all">자르지 않고 쓰기</button><button type="button" class="pri" data-c="ok" disabled>이 부분만 쓰기</button></div>`;
+    ov.className = 'icrop';
+    ov.innerHTML = `<div class="icrop-top"><b>사진 ${no}${total > 1 ? ' / ' + total : ''}</b><span>필요한 부분만 손가락으로 끌어서 고르세요</span></div>
+      <div class="icrop-stage"><canvas></canvas><div class="icrop-box" hidden></div></div>
+      <div class="icrop-bar"><button type="button" data-c="cancel">취소</button><button type="button" data-c="reset">다시 고르기</button><button type="button" data-c="all">자르지 않고 쓰기</button><button type="button" class="pri" data-c="ok" disabled>이 부분만 쓰기</button></div>`;
     document.body.appendChild(ov);
-    const cv = ov.querySelector('canvas'), box = ov.querySelector('.crop-box'), stage = ov.querySelector('.crop-stage'), ok = ov.querySelector('[data-c=ok]');
+    const cv = ov.querySelector('canvas'), box = ov.querySelector('.icrop-box'), stage = ov.querySelector('.icrop-stage'), ok = ov.querySelector('[data-c=ok]');
     const fit = () => {
       const r = stage.getBoundingClientRect(), sc = Math.min(r.width / bm.width, r.height / bm.height, 1);
       cv.width = Math.round(bm.width * sc); cv.height = Math.round(bm.height * sc);

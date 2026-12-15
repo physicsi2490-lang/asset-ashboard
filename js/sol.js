@@ -1,8 +1,9 @@
 // 쏠쏠: 가족 N잡 부수입 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612150530';
-import { esc, num, uid, today } from './util.js?v=202612150530';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612150530';
-import { bars } from './charts.js?v=202612150530';
+import * as db from './db.js?v=202612151440';
+import { esc, num, uid, today } from './util.js?v=202612151440';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612151440';
+import { bars } from './charts.js?v=202612151440';
+import * as cap from './capture.js?v=202612151440';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 export const CATS_OUT = ['기프티콘·상품 구매', '리셀 상품 구매', '공모주·투자 비용', '환전·송금 수수료', '통신비·가입비', '카드 실적용 결제', '배송·교통비', '생활 소비', '기타 지출'];
@@ -94,8 +95,9 @@ export function render(el) {
     <div class="card hero sm"><span class="lab">${view === 'all' ? '가족 전체 · ' : esc(label(view)) + ' · '}${cur.getMonth() + 1}월 순수익</span><div class="fig num">${sgn(sum)}</div>
       <div class="delta">${psum ? `지난달보다 ${won(sum - psum)} ${sum >= psum ? '더 벌었어요' : '적어요'} · ` : ''}${y}년 누적 ${sgn(ysum)}</div>
       <div class="split3 two"><div><small>수입</small><b class="num pos">${won(inc)}</b></div><div><small>지출</small><b class="num neg">${won(exp)}</b></div></div></div>
-    <div class="card"><div class="chead"><h2>기록하기</h2><div class="row tight"><label class="btn file ai">캡처 첨부<input type="file" id="solFile" accept="image/*" multiple hidden></label><a class="btn noai-only" href="${AI_URL}" target="_blank" rel="noopener">✨ AI 정리</a><button class="noai-only" data-act="solPaste">붙여넣기</button><button data-act="solAdd">직접 추가</button></div></div>
-      <p class="mut sm noai-only">캡처 정리·쏠쏠에게 묻기는 <b>✨ AI 정리</b>(Claude)에서 해요. 거기서 정리한 기록은 <b>복사</b> → 여기서 <b>붙여넣기</b>. 쏠쏠에게 물어보기 전에는 <button class="txt" data-act="solBookCopy">📋 장부 복사</button>를 눌러 쏠쏠 AI에 붙여 넣으면 최신 장부로 답해요.</p>
+    <div class="card"><div class="chead"><h2>기록하기</h2><div class="row tight"><label class="btn file ai">캡처 첨부<input type="file" id="solFile" accept="image/*" multiple hidden></label><button class="ai" data-act="solAdd">직접 추가</button></div></div>
+      <div class="qbtns noai-only"><label class="btn pri file">📷 캡처 사진<input type="file" id="solPics" accept="image/*" multiple hidden></label><button type="button" data-act="solMic">🎤 말하기</button><button type="button" data-act="solAdd">✏️ 직접</button></div>
+      <p class="mut sm noai-only">캡처를 올리면 필요한 부분만 잘라 앱 안에서 바로 읽고, 수입/지출·분류·금액·내용을 정리해 줘요. 확인하고 「넣기」 한 번이면 저장 끝! <span class="sub2">쏠쏠에게 묻기(Claude 웹)를 쓸 때만 <button class="txt" data-act="solBookCopy">📋 장부 복사</button> → <a href="${AI_URL}" target="_blank" rel="noopener">열기 ›</a></span></p>
       <textarea id="solMemo" class="ai" placeholder="캡처를 올리거나 적어 주세요.&#10;예) 기프티콘 3,800원에 사서 4,300원에 팔았음">${esc(memoText)}</textarea>
       <div class="thumbs">${imgs.map((f, i) => `<span><img src="${f.url}" alt="첨부 ${i + 1}"><button type="button" data-act="solImgRm" data-i="${i}" aria-label="빼기">×</button></span>`).join('')}</div>
       <div class="row ai"><button class="pri grow" data-act="solAi">AI로 정리하기</button></div><p class="mut sm" id="solStatus"></p>
@@ -108,7 +110,8 @@ export function render(el) {
     <div class="card"><h2>${y}년 월별 순수익</h2><div id="solBars" class="chart"></div></div>
   </div>
   <div class="card"><div class="chead"><h2>내역</h2><div class="row tight"><input id="solQ" type="search" placeholder="기록 찾기 (예: 공모주, 니콘내콘)" value="${esc(fq)}"><button class="txt" data-act="solCsv">CSV 복사</button></div></div>
-    ${fq ? `<p class="sub">찾은 기록 ${found.length}건 · 합계 ${sgn(found.reduce((s, e) => s + sv(e), 0))}</p>${found.slice(0, 60).map(e => row(e, true)).join('') || '<div class="none">찾는 기록이 없어요.</div>'}` : (list || '<div class="none">이 달의 기록이 없어요. 캡처를 올리거나 직접 추가해 보세요.</div>')}</div>`;
+    ${fq ? `<p class="sub">찾은 기록 ${found.length}건 · 합계 ${sgn(found.reduce((s, e) => s + sv(e), 0))}</p>${found.slice(0, 60).map(e => row(e, true)).join('') || '<div class="none">찾는 기록이 없어요.</div>'}` : (list || '<div class="none">이 달의 기록이 없어요. 캡처를 올리거나 직접 추가해 보세요.</div>')}</div>
+  <button class="fab pri noai-only" data-act="solCap" aria-label="쏠쏠 기록 추가">＋ 기록</button>`;
   bars($('#solBars'), [...Array(12)].map((_, m) => ({ label: m + 1 + '', y: yr.filter(e => +e.date.slice(5, 7) === m + 1).reduce((s, e) => s + sv(e), 0), title: `${y}년 ${m + 1}월` })), { pos: '#9887ef' });
 }
 function row(e, withDate) {
@@ -212,6 +215,28 @@ JSON 배열만 출력: [{"kind":"in","date":"YYYY-MM-DD","cat":"분류","source"
   } catch (e) { st.textContent = e?.code === 'not_granted' ? 'AI 사용이 허용되지 않았어요.' : e?.code === 'rate_limited' ? '잠시 후 다시 시도해 주세요.' : '정리하지 못했어요.'; }
 }
 
+
+/* ---------- ⚡ 기록 창: 사진(자르기)·말·글 → 확인 → 바로 저장 (js/capture.js) ---------- */
+const SOLK_IN = [['기프티콘 판매', /기프티콘|니콘내콘|팔라고|기프팅|상품권\s*판매|판매\s*완료|정산/], ['증권사 이벤트', /증권|이벤트|지원금|축하금|리워드\s*지급/], ['배당', /배당/], ['공모주', /공모주|청약/], ['강사비·강의', /강사|강의|강연|원고료/], ['환테크(엔화 등)', /엔화|환전|달러|외화|환테크/], ['리셀·카드적립', /리셀|크림|KREAM|적립/i], ['통신사 사은품', /통신사|사은품|번호이동/], ['앱테크·포인트', /앱테크|포인트|캐시워크|만보|토스\s*행운|출석/], ['캐시백·리워드', /캐시백|리워드|페이백/]];
+const SOLK_OUT = [['기프티콘·상품 구매', /기프티콘|상품권|쿠폰/], ['리셀 상품 구매', /리셀|크림|KREAM/i], ['공모주·투자 비용', /공모주|청약|수수료|이자/], ['환전·송금 수수료', /환전|송금/], ['통신비·가입비', /통신|가입비|요금/], ['카드 실적용 결제', /실적/], ['배송·교통비', /배송|택배|교통|택시|버스/], ['생활 소비', /식비|마트|편의점|카페/]];
+const CAP = {
+  title: '쏠쏠 부수입 기록', hint: '예) 기프티콘 3800원 사서 4300원에 팔았음',
+  cats: k => k === 'out' ? CATS_OUT : CATS_IN,
+  // 쏠쏠은 대부분 수입: 사거나 낸 돈이라는 말이 있을 때만 지출
+  kind: (t, k) => /판매|팔았|팔아|수익|입금|받|지급|정산|당첨|배당|캐시백|적립|환급/.test(t) ? 'in' : /구매|샀|사서|결제|수수료|택배|배송|가입비|요금|출금|이체/.test(t) ? 'out' : k === 'out' && /승인|일시불/.test(t) ? 'out' : 'in',
+  guess: (t, k) => { for (const [c, re] of k === 'out' ? SOLK_OUT : SOLK_IN) if (re.test(t)) return c; return k === 'out' ? '기타 지출' : '기타'; },
+  extra: (r, i) => { const ms = members(), w = view === 'all' ? S().me : view; return ms.length > 1 ? `<select name="who${i}" aria-label="누구">${ms.map(m => `<option value="${esc(m.id)}"${m.id === w ? ' selected' : ''}>${esc(m.label)}</option>`).join('')}</select>` : ''; },
+  dup: r => entries().some(e => e.date === r.date && kindOf(e) === r.kind && Math.abs(+e.amount) === r.amount),
+  save: async list => {
+    const ids = [], ms = new Set(members().map(m => m.id)), w = view === 'all' ? S().me : view;
+    for (const r of list) { const id = uid(), who = r.get('who'); await db.put('solEntries', { id, who: ms.has(who) ? who : w, date: r.date, kind: r.kind, cat: r.cat, source: r.memo.slice(0, 80), amount: r.amount, memo: '', created: Date.now(), by: 'quick' }); ids.push(id); }
+    const d = list[0].date; cur = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, 1); rerender();
+    return async () => { for (const id of ids) await db.del('solEntries', id); toast('되돌렸어요'); };
+  },
+  manual: () => entrySheet({ who: view === 'all' ? S().me : view, kind: 'in', cat: '기타' }),
+};
+export const openCapture = () => cap.open(CAP);
+
 /* ---------- 이벤트 ---------- */
 const rerender = () => render($('section[data-v=sol]'));
 document.addEventListener('click', async e => {
@@ -231,6 +256,8 @@ document.addEventListener('click', async e => {
   else if (a === 'shareLeave') confirmTwice(b, async () => { closeSheet(); await db.leaveBook(); toast('함께 쓰기를 그만뒀어요. 내 개인 장부로 돌아왔어요'); });
   else if (a === 'memberDel') confirmTwice(b, async () => { const n = entries().filter(x => x.who === id).length; if (n) { toast(`기록이 ${n}건 있어 삭제하지 않았어요. 기록을 먼저 옮기거나 지워 주세요.`); return; } closeSheet(); await db.del('solMembers', id); toast('삭제했어요'); });
   else if (a === 'solAi') aiRead();
+  else if (a === 'solMic') cap.mic(CAP);
+  else if (a === 'solCap') cap.open(CAP);
   else if (a === 'solImgRm') { const it = imgs.splice(i, 1)[0]; if (it) URL.revokeObjectURL(it.url); rerender(); }
   else if (a === 'candRm') { cands.splice(i, 1); rerender(); }
   else if (a === 'candEdit') entrySheet(cands[i], n => { cands[i] = n; rerender(); });
@@ -253,7 +280,7 @@ document.addEventListener('click', async e => {
     try { await navigator.clipboard.writeText(t); toast('CSV를 복사했어요. 엑셀·구글시트에 붙여넣기 하세요'); } catch { toast('복사가 막혔어요'); }
   }
 });
-document.addEventListener('change', e => { if (e.target.id === 'solFile') { for (const f of e.target.files) imgs.push({ blob: f, url: URL.createObjectURL(f) }); e.target.value = ''; rerender(); } });
+document.addEventListener('change', e => { if (e.target.id === 'solPics') { const f = [...e.target.files]; e.target.value = ''; cap.pics(CAP, f); return; } if (e.target.id === 'solFile') { for (const f of e.target.files) imgs.push({ blob: f, url: URL.createObjectURL(f) }); e.target.value = ''; rerender(); } });
 let qT; document.addEventListener('input', e => { if (e.target.id === 'solMemo') memoText = e.target.value; if (e.target.id === 'solQ') { clearTimeout(qT); qT = setTimeout(() => { fq = e.target.value.trim(); rerender(); const n = $('#solQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); } });
 
 /** 홈 화면용: 올해 월별 [공모주, 엔화, 그 밖] 순수익 (가족 전체) */
