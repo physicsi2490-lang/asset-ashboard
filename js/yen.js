@@ -1,10 +1,10 @@
 // 엔화 환테크: 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 100엔당 원.
-import * as db from './db.js?v=202612151600b';
-import { esc, today, uid, num } from './util.js?v=202612151600b';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612151600b';
-import { showTip, hideTip } from './charts.js?v=202612151600b';
-import { readTexts } from './quick.js?v=202612151600b';
-import { parseToss } from './yenocr.js?v=202612151600b';
+import * as db from './db.js?v=202612151630';
+import { esc, today, uid, num } from './util.js?v=202612151630';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612151630';
+import { showTip, hideTip } from './charts.js?v=202612151630';
+import { readTexts } from './quick.js?v=202612151630';
+import { parseToss } from './yenocr.js?v=202612151630';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
@@ -24,8 +24,13 @@ let range = 90;
 /* ---------- 실시간 환율: 엔화 탭에 들어올 때·앱을 다시 열 때만 받아요 (주기적으로 받지 않아요) ---------- */
 // 시장 환율(100엔당 원)을 받아 토스 보정값(settings/yen.tossOffset)을 더해 「토스 환산」으로 보여 줘요.
 // 토스 환율을 직접 넣거나 캡처로 읽으면 그때 차이를 보정값으로 저장해요.
+// 실시간: 하나은행(dunamu) → Wise 실시간(브라우저가 직접 못 읽어서 무료 공개 중계 서버를 거쳐요, 환율 주소만 보내요) → 하루 1번 갱신 시세
+const WISE = 'https://wise.com/rates/live?source=JPY&target=KRW', wisePick = j => j?.value > 0 ? { rate: j.value * 100, at: +j.time || Date.now() } : null;
 const SOURCES = [
   ['하나은행 매매기준율', 'https://quotation-api-cdn.dunamu.com/v1/forex/recent?codes=FRX.KRWJPY', j => { const x = Array.isArray(j) ? j[0] : j; const r = +x?.basePrice, u = +x?.currencyUnit || 100; return r > 0 ? { rate: r * 100 / u, at: +x.timestamp || Date.now() } : null; }],
+  ['Wise 실시간', 'https://api.allorigins.win/raw?url=' + encodeURIComponent(WISE), wisePick],
+  ['Wise 실시간', 'https://corsproxy.io/?url=' + encodeURIComponent(WISE), wisePick],
+  ['Wise 실시간', 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(WISE), wisePick],
   ['국제 시세(하루 1번 갱신)', 'https://open.er-api.com/v6/latest/JPY', j => j?.rates?.KRW > 0 ? { rate: j.rates.KRW * 100, at: (j.time_last_update_unix || 0) * 1000 || Date.now(), daily: true } : null],
   ['국제 시세(하루 1번 갱신)', 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/jpy.json', j => j?.jpy?.krw > 0 ? { rate: j.jpy.krw * 100, at: j.date ? pd(j.date) : Date.now(), daily: true } : null],
 ];
@@ -48,7 +53,7 @@ export async function refreshLive(force) {
 const tossOf = m => Math.round((m + num(settings().tossOffset)) * 100) / 100;
 // 오늘 기록이 토스·캡처로 직접 넣은 값(3시간 이내)이면 그대로 두고, 아니면 받은 환율을 오늘 기록으로 저장 (그래프·홈 평가용)
 function saveLive() {
-  if (!live || db.storeMode() !== 'cloud') return; // 클라우드에 연결된 뒤에만 (덮어쓰기 방지)
+  if (!live || live.daily || db.storeMode() !== 'cloud') return; // 클라우드에 연결된 뒤에만 (덮어쓰기 방지), 하루 1번 시세는 저장 안 해요
   const d = today(), old = db.get('yenRates', d), t = tossOf(live.rate);
   if (old && (old.src === 'toss' || old.src === 'ocr') && Date.now() - (old.at || 0) < 3 * 36e5) return;
   if (old && Math.abs(old.rate - t) < .005 && old.src === 'live') return;
@@ -85,7 +90,11 @@ function notifySignals() {
 }
 
 export function curRate() {
-  if (live) return { date: today(), rate: tossOf(live.rate), src: 'live', at: live.got };
+  if (live && !live.daily) return { date: today(), rate: tossOf(live.rate), src: 'live', at: live.got };
+  // 실시간을 못 받았으면: 오늘 토스에서 직접 본 값(입력·캡처)이 하루 1번 시세보다 정확해요
+  const td = db.get('yenRates', today());
+  if (td && (td.src === 'toss' || td.src === 'ocr')) return { ...td };
+  if (live) return { date: today(), rate: tossOf(live.rate), src: 'live', at: live.got, daily: true };
   const rs = db.all('yenRates').sort((a, b) => (a.date + (a.at || 0)).localeCompare(b.date + (b.at || 0)));
   let best = rs.length ? { ...rs[rs.length - 1] } : null;
   for (const l of db.all('yenLots')) {
@@ -140,8 +149,7 @@ export function render(el) {
     <div class="card"><div class="chead"><h2>환율 추이와 내 매매</h2><div class="seg sm" id="yenRange">${[[30, '1개월'], [90, '3개월'], [365, '1년'], [0, '전체']].map(([d, t]) => `<button type="button" data-r="${d}" aria-pressed="${d === range}">${t}</button>`).join('')}</div></div>
       <div id="yenChart" class="chart"></div>
       <p class="mut sm"><span style="color:var(--s1)">●</span> 매수 <span style="color:var(--s2)">●</span> 매도 · 점선은 아직 안 판 매수 건의 목표 매도가</p></div>
-    <div class="card"><h2>지금 할 일</h2>${todo.map(([t, b, p]) => `<div class="ev col"><b><span class="pill ${t}">${t === 's' ? '매도' : t === 'b' ? '매수' : '대기'}</span> ${b}</b><small class="mut">${p}</small></div>`).join('')}
-      <form class="row" id="rateForm"><label class="grow">지금 환율 (100엔)<input id="nowRate" inputmode="decimal" placeholder="예: 936.50"></label><button>기록</button></form></div>
+    <div class="card"><h2>지금 할 일</h2>${todo.map(([t, b, p]) => `<div class="ev col"><b><span class="pill ${t}">${t === 's' ? '매도' : t === 'b' ? '매수' : '대기'}</span> ${b}</b><small class="mut">${p}</small></div>`).join('')}</div>
   </div>
   ${logCard()}
   <div class="card"><h2>보유 중 (매수 건별)</h2>${s.open.length ? s.open.map(l => {
@@ -351,13 +359,15 @@ document.addEventListener('submit', async e => {
 function liveCard(s, st, sig) {
   const cr = s.cr?.rate, hm = t => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
   const off = num(st.tossOffset);
-  const sub = live ? `${esc(live.src)} ${r2(live.rate)}원${off ? ` ${off > 0 ? '+' : '−'} 토스 보정 ${r2(Math.abs(off))}` : ''} · ${live.daily ? esc(new Date(live.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })) + ' 기준' : hm(live.at) + ' 기준'}`
+  const own = s.cr && (s.cr.src === 'toss' || s.cr.src === 'ocr');
+  const sub = own ? `토스에서 직접 확인한 값 · ${s.cr.at ? hm(s.cr.at) : esc(s.cr.date)}${live?.daily || liveErr ? ' · 실시간 환율은 못 받았어요' : ''}` : live ? `${live.daily ? '⚠ 실시간을 못 받아 어제 기준 시세예요 · ' : ''}${esc(live.src)} ${r2(live.rate)}원${off ? ` ${off > 0 ? '+' : '−'} 토스 보정 ${r2(Math.abs(off))}` : ''} · ${live.daily ? esc(new Date(live.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })) + ' 기준' : hm(live.at) + ' 기준'}`
     : liveBusy ? '지금 환율을 받아오는 중…' : liveErr || (s.cr ? `마지막 기록 ${esc(s.cr.date)}` : '');
   const near = cr == null ? null : s.open.filter(l => cr < l.buyRate + st.margin)[0];
   const lowest = s.open.length ? s.open[0].buyRate : s.done[0]?.sellRate;
   return `<div class="card hero sm ylive"><div class="chead"><span class="lab">지금 엔화 · 토스 환산 (100엔당)</span><button type="button" class="txt" data-act="yenLiveRe" aria-label="환율 새로 받기" ${liveBusy ? 'disabled' : ''}>${liveBusy ? '…' : '🔄'}</button></div>
     <div class="fig num">${cr != null ? r2(cr) + '<small>원</small>' : '—'}</div>
     <small class="mut">${sub}</small>
+    <form class="row tight" id="rateForm" style="margin-top:10px"><input id="nowRate" class="grow" inputmode="decimal" placeholder="토스 환율 직접 넣기 (예: 828.23)" aria-label="토스 환율"><button>넣기</button></form>
     ${sig.length ? sig.map(x => `<div class="yalert ${x.k}"><b>${x.k === 'sell' ? '🔔 매도' : '🔔 매수'} · ${x.t}</b><small>${x.d}</small></div>`).join('')
       : cr != null ? `<div class="split3 flat"><div><small>다음 매도가</small><b class="num">${near ? r2(near.buyRate + st.margin) : '—'}</b><small class="mut">${near ? `${r2(near.buyRate + st.margin - cr)}원 남음` : ''}</small></div><div><small>더 살 가격</small><b class="num">${lowest != null ? r2(lowest - st.buyGap) : '—'}</b><small class="mut">${lowest != null ? `${r2(cr - (lowest - st.buyGap))}원 남음` : ''}</small></div><div><small>알림 기준</small><b class="num">±${r2(st.margin)}/${r2(st.buyGap)}</b><small class="mut">오르면/내리면</small></div></div>` : ''}
   </div>`;

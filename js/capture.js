@@ -3,9 +3,9 @@
 //   🎤 말하기 → 받아 적은 글 확인 → 정리 → ✓ 넣기
 //   ✏️ 직접 적기 / 글·카드 문자 붙여넣기
 // 다른 웹페이지로 가거나 복사·붙여넣기를 오갈 필요가 없어요. 유료 AI·API 키를 쓰지 않아요.
-import { esc, num, today } from './util.js?v=202612151600b';
-import { $, toast, openSheet, closeSheet } from './ui.js?v=202612151600b';
-import * as qk from './quick.js?v=202612151600b';
+import { esc, num, today } from './util.js?v=202612151630';
+import { $, toast, openSheet, closeSheet } from './ui.js?v=202612151630';
+import * as qk from './quick.js?v=202612151630';
 
 /* cfg = {
      title, hint,
