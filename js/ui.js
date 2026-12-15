@@ -1,4 +1,4 @@
-import { man, won, esc } from './util.js?v=202612140036';
+import { man, won, esc } from './util.js?v=202612151400';
 
 export const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 export const signed = n => (n < 0 ? '−' : n > 0 ? '+' : '') + man(Math.abs(n)) + '원';
@@ -16,10 +16,10 @@ document.addEventListener('click', e => { if (e.target.id === 'toastUndo' && und
 const sheet = () => $('#sheet'), form = () => $('#sForm');
 let onSubmit = null;
 export function openSheet(html, submit) {
-  form().innerHTML = html; onSubmit = submit; sheet().hidden = false; document.body.style.overflow = 'hidden';
+  form().innerHTML = html; form().onclick = form().onchange = null; onSubmit = submit; sheet().hidden = false; document.body.style.overflow = 'hidden';
   setTimeout(() => form().querySelector('input:not([type=hidden]):not([type=checkbox]),select,textarea')?.focus({ preventScroll: true }), 60);
 }
-export function closeSheet() { sheet().hidden = true; document.body.style.overflow = ''; onSubmit = null; form().oninput = null; }
+export function closeSheet() { sheet().hidden = true; document.body.style.overflow = ''; onSubmit = null; form().oninput = form().onclick = form().onchange = null; }
 document.addEventListener('submit', e => { if (e.target.id !== 'sForm') return; e.preventDefault(); onSubmit && onSubmit(new FormData(e.target), e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet().hidden) closeSheet(); });
 document.addEventListener('click', e => { if (e.target.closest('[data-act=close]')) closeSheet(); });

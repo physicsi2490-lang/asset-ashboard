@@ -1,10 +1,10 @@
 // 엔화 환테크: 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 100엔당 원.
-import * as db from './db.js?v=202612140036';
-import { esc, today, uid, num } from './util.js?v=202612140036';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612140036';
-import { showTip, hideTip } from './charts.js?v=202612140036';
-import { readTexts } from './quick.js?v=202612140036';
-import { parseToss } from './yenocr.js?v=202612140036';
+import * as db from './db.js?v=202612151400';
+import { esc, today, uid, num } from './util.js?v=202612151400';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612151400';
+import { showTip, hideTip } from './charts.js?v=202612151400';
+import { readTexts } from './quick.js?v=202612151400';
+import { parseToss } from './yenocr.js?v=202612151400';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
