@@ -1,11 +1,11 @@
 // 공모주: 일정(청약·환불·상장), 주관사별 청약, 대출 조달과 이자, 손익분기, 수익
-import * as db from './db.js?v=202612151700';
-import { esc, num, uid, today, addDays } from './util.js?v=202612151700';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612151700';
-import { bars } from './charts.js?v=202612151700';
-import { readTexts } from './quick.js?v=202612151700';
-import { parseIpo, mergeIpo, stockOf } from './ipoocr.js?v=202612151700';
-import { cropImages } from './cropper.js?v=202612151700';
+import * as db from './db.js?v=202612151710';
+import { esc, num, uid, today, addDays } from './util.js?v=202612151710';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612151710';
+import { bars } from './charts.js?v=202612151710';
+import { readTexts } from './quick.js?v=202612151710';
+import { parseIpo, mergeIpo, stockOf } from './ipoocr.js?v=202612151710';
+import { cropImages } from './cropper.js?v=202612151710';
 
 const won = n => Math.round(n || 0).toLocaleString('ko-KR');
 const man = n => { n = Math.round(n || 0); const a = Math.abs(n); if (a >= 1e8) { const e = n / 1e8; return (Math.abs(e) >= 10 ? e.toFixed(1) : e.toFixed(2)).replace(/\.?0+$/, '') + '억'; } if (a >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만'; return n.toLocaleString('ko-KR'); };
@@ -202,7 +202,7 @@ function todayCard() {
       ${p.short > 0 ? `<p class="neg sm">쓸 수 있는 자금보다 ${man(p.short)}원 모자라요.</p>` : ''}`
       : `<div class="facts" style="margin-top:8px"><div><span>내 배정</span><b>${r.alloc ? won(r.alloc) + '주' : '—'}</b></div><div><span>손익분기</span><b>${p.be ? won(p.be) + '원' : '—'}</b><span>${p.be ? '공모가 +' + p.beRate.toFixed(1) + '%' : '배정 주수를 넣으면 계산돼요'}</span></div><div><span>공모가 기준 원금</span><b>${r.alloc ? man(r.alloc * priceOf(i)) + '원' : '—'}</b></div></div>`}
       ${kind === 'sub' && done ? `<div class="act3 two"><button data-act="ipoEdit" data-id="${esc(i.id)}">✏️<span>청약 내용 보기·고치기</span></button><button data-act="ipoCap" data-id="${esc(i.id)}">📷<span>캡처 올리기</span></button></div>`
-        : kind === 'sub' ? `<div class="act3"><button data-act="ipoSubIn" data-id="${esc(i.id)}">✏️<span>직접 청약입력</span></button><button data-act="ipoCap" data-id="${esc(i.id)}">📷<span>캡처 올리기</span></button><button class="no" data-act="ipoSt" data-id="${esc(i.id)}" data-s="포기">✕<span>청약 안 할래요</span></button></div>`
+        : kind === 'sub' ? `<div class="act3 two"><button data-act="ipoCap" data-id="${esc(i.id)}">📷<span>캡처 올리기</span></button><button class="no" data-act="ipoSt" data-id="${esc(i.id)}" data-s="포기">✕<span>청약 안 할래요</span></button></div>`
         : `<div class="act3 two"><button data-act="ipoEdit" data-id="${esc(i.id)}">✏️<span>배정·매도 입력</span></button><button data-act="ipoCap" data-id="${esc(i.id)}">📷<span>캡처 올리기</span></button></div>`}</div>`;
   };
   let next = '';
@@ -210,7 +210,7 @@ function todayCard() {
     const n = L.filter(i => i.subStart > td).sort((a, b) => a.subStart.localeCompare(b.subStart))[0], nl = L.filter(i => i.listing > td).sort((a, b) => a.listing.localeCompare(b.listing))[0];
     next = `<p class="mut">오늘은 청약도 상장도 없어요.${n ? ` 다음 청약: <b>${esc(n.name)}</b> ${dd(n.subStart)}.` : ''}${nl ? ` 다음 상장: <b>${esc(nl.name)}</b> ${dd(nl.listing)}.` : ''}</p>`;
   }
-  return card(`<div class="chead"><h2>📌 오늘 (${dd(td)})</h2><button data-act="ipoCap">📷 캡처로 입력</button></div>
+  return card(`<div class="chead tdh"><h2>📌 오늘 ${dd(td)}</h2><button data-act="ipoSubPick">✏️ 직접 청약입력</button></div>
     ${subs.length ? `<h3 class="sub">오늘 청약 ${subs.length}종목</h3>${subs.map(i => row(i, 'sub')).join('')}` : ''}
     ${lists.length ? `<h3 class="sub">오늘 상장 ${lists.length}종목</h3>${lists.map(i => row(i, 'list')).join('')}` : ''}${next}
     <p class="mut sm">청약·배정·매도 화면을 캡처해서 올리면 휴대폰 안에서 글자를 읽어 칸을 채워요(무료). 확인하고 저장만 누르면 돼요.</p>`, 'today-ipo');
@@ -417,6 +417,18 @@ function pickStock(g) {
     ${L.map(i => `<button type="button" class="item" data-act="capPick" data-id="${esc(i.id)}"><span class="dot" style="background:${STAT[i.status]}"></span><span class="t"><b>${esc(i.name)}</b><small>청약 ${subRange(i)} · 상장 ${dd(i.listing)}</small></span><span class="a"><span class="pill">${esc(i.status)}</span></span></button>`).join('')}
     <div class="sact"><button type="button" data-act="close">취소</button><button type="button" data-act="capPick" data-id="">새 종목으로</button></div>`, () => { });
 }
+function subIn(id) {
+  editIpo(id); if (draft && ['관심', '청약예정'].includes(draft.status)) { draft.status = '청약완료'; const el = $('#sForm [data-k="status"]'); if (el) el.value = '청약완료'; }
+  setTimeout(() => $('#sForm [data-s="0:shares"]')?.focus(), 80);
+}
+// 맨 위 「직접 청약입력」: 오늘 청약 종목이 하나면 바로, 여러 개면 고르기
+function subPick() {
+  const td = today(), L = IP().filter(i => i.status !== '포기' && i.status !== '철회' && i.subStart && i.subStart <= td && td <= (i.subEnd || i.subStart));
+  if (L.length === 1) return subIn(L[0].id);
+  openSheet(`<h2>어느 종목에 청약했나요?</h2>${L.length ? '' : '<p class="mut sm">오늘 청약하는 종목이 없어요. 새 종목으로 넣을 수 있어요.</p>'}
+    ${L.map(i => `<button type="button" class="item" data-act="ipoSubIn" data-id="${esc(i.id)}"><span class="dot" style="background:${STAT[i.status]}"></span><span class="t"><b>${esc(i.name)}</b><small>청약 ${subRange(i)} · 공모가 ${i.price ? won(i.price) + '원' : '미정'}</small></span><span class="a"><span class="pill">${esc(i.virtual ? '관심' : i.status)}</span></span></button>`).join('')}
+    <div class="sact"><button type="button" data-act="close">취소</button><button type="button" data-act="ipoNew">새 종목으로</button></div>`, () => { });
+}
 function applyCap(g) {
   readForm();
   const d = draft; d.subs ||= [];
@@ -469,9 +481,10 @@ document.addEventListener('click', async e => {
   if (b.dataset.ipof) { filt = b.dataset.ipof; rerender(); return; }
   if (b.dataset.ipoy) { py = b.dataset.ipoy; rerender(); return; }
   const a = b.dataset.act, id = b.dataset.id;
-  if (a === 'ipoNew') editIpo();
+  if (a === 'ipoNew') { closeSheet(); editIpo(); }
   else if (a === 'ipoEdit') editIpo(id);
-  else if (a === 'ipoSubIn') { editIpo(id); if (draft && ['관심', '청약예정'].includes(draft.status)) { draft.status = '청약완료'; const el = $('#sForm [data-k="status"]'); if (el) el.value = '청약완료'; } setTimeout(() => $('#sForm [data-s="0:shares"]')?.focus(), 80); }
+  else if (a === 'ipoSubPick') subPick();
+  else if (a === 'ipoSubIn') { closeSheet(); subIn(id); }
   else if (a === 'ipoCap') pickFiles(id || null);
   else if (a === 'ipoCapIn') pickFiles('sheet');
   else if (a === 'capPick') { const g = capGot; capGot = null; closeSheet(); editIpo(id || undefined); if (g) applyCap(g); }
