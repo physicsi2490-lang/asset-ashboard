@@ -360,3 +360,8 @@ input.filled{border-color:var(--gold2)!important;box-shadow:0 0 0 2px rgba(243,2
 .yalert.sell{--c:var(--s2)}.yalert.buy{--c:var(--s1)}.yalert small{color:var(--sub)}
 @keyframes ypulse{50%{background:color-mix(in srgb,var(--c) 34%,transparent)}}
 #krwChips button{min-height:34px;padding:4px 12px;border-radius:99px;font-size:13px}
+/* 공모주 오늘 카드: 버튼 한 줄 */
+.act3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.act3.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.act3 button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;padding:6px 4px;font-size:18px;line-height:1.1;border-radius:14px}
+.act3 button span{font-size:13px;font-weight:600;white-space:nowrap}
+.act3 button.no{color:var(--mut)}

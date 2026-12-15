@@ -1,11 +1,11 @@
 // 공모주: 일정(청약·환불·상장), 주관사별 청약, 대출 조달과 이자, 손익분기, 수익
-import * as db from './db.js?v=202612151630b';
-import { esc, num, uid, today, addDays } from './util.js?v=202612151630b';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612151630b';
-import { bars } from './charts.js?v=202612151630b';
-import { readTexts } from './quick.js?v=202612151630b';
-import { parseIpo, mergeIpo, stockOf } from './ipoocr.js?v=202612151630b';
-import { cropImages } from './cropper.js?v=202612151630b';
+import * as db from './db.js?v=202612151640b';
+import { esc, num, uid, today, addDays } from './util.js?v=202612151640b';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612151640b';
+import { bars } from './charts.js?v=202612151640b';
+import { readTexts } from './quick.js?v=202612151640b';
+import { parseIpo, mergeIpo, stockOf } from './ipoocr.js?v=202612151640b';
+import { cropImages } from './cropper.js?v=202612151640b';
 
 const won = n => Math.round(n || 0).toLocaleString('ko-KR');
 const man = n => { n = Math.round(n || 0); const a = Math.abs(n); if (a >= 1e8) { const e = n / 1e8; return (Math.abs(e) >= 10 ? e.toFixed(1) : e.toFixed(2)).replace(/\.?0+$/, '') + '억'; } if (a >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만'; return n.toLocaleString('ko-KR'); };
@@ -201,7 +201,8 @@ function todayCard() {
       <div><span>예상 이자</span><b>${p.need ? won(p.interest) + '원' : '—'}</b><span>${p.days ? p.days + '일 빌림' : ''}</span></div><div><span>수수료</span><b>${won(p.fees)}원</b></div><div><span>손익분기</span><b>${p.be ? won(p.be) + '원' : '—'}</b><span>${p.be ? '+' + p.beRate.toFixed(1) + '% 넘게 올라야 이익' : '배정 주수가 나오면 계산돼요'}</span></div></div>
       ${p.short > 0 ? `<p class="neg sm">쓸 수 있는 자금보다 ${man(p.short)}원 모자라요.</p>` : ''}`
       : `<div class="facts" style="margin-top:8px"><div><span>내 배정</span><b>${r.alloc ? won(r.alloc) + '주' : '—'}</b></div><div><span>손익분기</span><b>${p.be ? won(p.be) + '원' : '—'}</b><span>${p.be ? '공모가 +' + p.beRate.toFixed(1) + '%' : '배정 주수를 넣으면 계산돼요'}</span></div><div><span>공모가 기준 원금</span><b>${r.alloc ? man(r.alloc * priceOf(i)) + '원' : '—'}</b></div></div>`}
-      <div class="row"><button class="txt" data-act="ipoEdit" data-id="${esc(i.id)}">자세히·입력</button>${kind === 'sub' && !mine ? `<button data-act="ipoSt" data-id="${esc(i.id)}" data-s="청약완료">청약했어요</button>` : ''}${kind === 'sub' ? `<button data-act="ipoSt" data-id="${esc(i.id)}" data-s="포기">청약 안 할래요</button>` : ''}<button data-act="ipoCap" data-id="${esc(i.id)}">📷 캡처 올리기</button></div></div>`;
+      ${kind === 'sub' ? `<div class="act3"><button data-act="ipoSubIn" data-id="${esc(i.id)}">✏️<span>직접 청약입력</span></button><button data-act="ipoCap" data-id="${esc(i.id)}">📷<span>캡처 올리기</span></button><button class="no" data-act="ipoSt" data-id="${esc(i.id)}" data-s="포기">✕<span>청약 안 할래요</span></button></div>`
+        : `<div class="act3 two"><button data-act="ipoEdit" data-id="${esc(i.id)}">✏️<span>배정·매도 입력</span></button><button data-act="ipoCap" data-id="${esc(i.id)}">📷<span>캡처 올리기</span></button></div>`}</div>`;
   };
   let next = '';
   if (!subs.length && !lists.length) {
@@ -469,6 +470,7 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act, id = b.dataset.id;
   if (a === 'ipoNew') editIpo();
   else if (a === 'ipoEdit') editIpo(id);
+  else if (a === 'ipoSubIn') { editIpo(id); if (draft && ['관심', '청약예정'].includes(draft.status)) { draft.status = '청약완료'; const el = $('#sForm [data-k="status"]'); if (el) el.value = '청약완료'; } setTimeout(() => $('#sForm [data-s="0:shares"]')?.focus(), 80); }
   else if (a === 'ipoCap') pickFiles(id || null);
   else if (a === 'ipoCapIn') pickFiles('sheet');
   else if (a === 'capPick') { const g = capGot; capGot = null; closeSheet(); editIpo(id || undefined); if (g) applyCap(g); }
