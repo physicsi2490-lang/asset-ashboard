@@ -1,9 +1,9 @@
 // 쏠쏠: 가족 N잡 부수입 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612151420';
-import { esc, num, uid, today } from './util.js?v=202612151420';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612151420';
-import { bars } from './charts.js?v=202612151420';
-import * as cap from './capture.js?v=202612151420';
+import * as db from './db.js?v=202612151440';
+import { esc, num, uid, today } from './util.js?v=202612151440';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612151440';
+import { bars } from './charts.js?v=202612151440';
+import * as cap from './capture.js?v=202612151440';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 export const CATS_OUT = ['기프티콘·상품 구매', '리셀 상품 구매', '공모주·투자 비용', '환전·송금 수수료', '통신비·가입비', '카드 실적용 결제', '배송·교통비', '생활 소비', '기타 지출'];
@@ -61,7 +61,12 @@ export async function autoSync(ipoSold) {
     await db.put('solEntries', { id, who: me, date: l.sellDate, kind: 'in', cat: '환테크(엔화 등)', source: `토스 엔화 매도 · 100엔당 ${(+l.sellRate).toFixed(2)}원`, amount: Math.round(sk - krw), memo: `${Math.round(l.yen).toLocaleString('ko-KR')}엔 · 매수 ${l.buyRate} → 매도 ${l.sellRate} · 자동 연동`, created: Date.now(), auto: 'yen' });
   }
   for (const { i, r } of ipoSold || []) {
-    const id = 'ipo-' + i.id; if (have.has(id) || i.virtual || !r.sh) continue;
+    const id = 'ipo-' + i.id; if (i.virtual || !r.sh) continue;
+    if (have.has(id)) { // 이미 넣은 것: 공모주 쪽에서 숫자를 고치면 따라 고쳐요 (쏠쏠에서 직접 고친 건 그대로)
+      const o = entries().find(e => e.id === id);
+      if (o && o.auto === 'ipo' && !o.edited && (o.amount !== Math.round(r.net) || o.date !== (r.date || o.date))) await db.put('solEntries', { ...o, amount: Math.round(r.net), date: r.date || o.date });
+      continue;
+    }
     await db.put('solEntries', { id, who: me, date: r.date || today(), kind: 'in', cat: '공모주', source: `${i.name} 공모주 매도`, amount: Math.round(r.net), memo: `배정 ${r.sh}주 · 이자 ${Math.round(r.interest).toLocaleString('ko-KR')}원·수수료 ${Math.round(r.fees).toLocaleString('ko-KR')}원 차감 · 자동 연동`, created: Date.now(), auto: 'ipo' });
   }
 }
@@ -125,7 +130,7 @@ function entrySheet(e, onSave) {
     <div class="sact">${!onSave && db.get('solEntries', e.id) ? `<button type="button" class="dan" data-act="solDel" data-id="${esc(e.id)}">삭제</button>` : ''}<button type="button" data-act="close">취소</button><button class="pri">저장</button></div>`,
     async fd => {
       const k = fd.get('kind'), amt = num(fd.get('amount')); if (!amt) return toast('금액을 넣어 주세요');
-      const n = { ...e, id: e.id || uid(), who: fd.get('who'), date: fd.get('date') || today(), kind: k, cat: fixCat(k, fd.get('cat')), source: String(fd.get('source')).trim(), amount: Math.abs(amt), memo: String(fd.get('memo')).trim(), created: e.created || Date.now() };
+      const n = { ...e, id: e.id || uid(), who: fd.get('who'), date: fd.get('date') || today(), kind: k, cat: fixCat(k, fd.get('cat')), source: String(fd.get('source')).trim(), amount: Math.abs(amt), memo: String(fd.get('memo')).trim(), created: e.created || Date.now(), ...(e.auto ? { edited: true } : {}) };
       closeSheet(); if (onSave) { onSave(n); return; } await db.put('solEntries', n); toast('저장했어요');
       const d = new Date(n.date + 'T00:00'); if (ymOf(d) !== ymOf(cur)) cur = new Date(d.getFullYear(), d.getMonth(), 1);
     });
