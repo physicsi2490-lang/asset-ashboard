@@ -1,10 +1,10 @@
 // 엔화 환테크: 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 100엔당 원.
-import * as db from './db.js?v=202612151710';
-import { esc, today, uid, num } from './util.js?v=202612151710';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612151710';
-import { showTip, hideTip } from './charts.js?v=202612151710';
-import { readTexts } from './quick.js?v=202612151710';
-import { parseToss } from './yenocr.js?v=202612151710';
+import * as db from './db.js?v=202612151720';
+import { esc, today, uid, num } from './util.js?v=202612151720';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612151720';
+import { showTip, hideTip } from './charts.js?v=202612151720';
+import { readTexts } from './quick.js?v=202612151720';
+import { parseToss } from './yenocr.js?v=202612151720';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
@@ -290,8 +290,8 @@ function matchLots() {
   for (const p of pending.filter(p => p.type === 'sell' && !p.dup && !p.manual)) {
     const open = lots.filter(l => !l.sellDate && !used.has(l.id)).sort((a, b) => (a.buyDate || '').localeCompare(b.buyDate || ''));
     // 1) 같은 엔화 수량 2) 수량을 잘못 읽었어도 받은 원화가 그 건의 원금보다 조금(3% 안) 많으면 같은 건
-    const k = p.krw || 0, c = open.find(l => Math.abs(l.yen - p.yen) / p.yen < .005) || (k ? open.filter(l => k >= cost(l) * .995 && k <= cost(l) * 1.03).sort((a, b) => Math.abs(a.yen * p.rate / 100 - k) - Math.abs(b.yen * p.rate / 100 - k))[0] : null);
-    const nb = pending.findIndex((q, qi) => q.type === 'buy' && !q.dup && !used.has('new:' + qi) && Math.abs(q.yen - p.yen) / p.yen < .005 && (q.date + q.time) <= (p.date + p.time));
+    const k = p.krw || 0, c = open.find(l => Math.abs(l.yen - p.yen) <= 2) || (k ? open.filter(l => p.rate > 0 && Math.abs(k * 100 / p.rate - l.yen) <= 3).sort((a, b) => Math.abs(a.yen * p.rate / 100 - k) - Math.abs(b.yen * p.rate / 100 - k))[0] : null);
+    const nb = pending.findIndex((q, qi) => q.type === 'buy' && !q.dup && !used.has('new:' + qi) && Math.abs(q.yen - p.yen) <= 2 && (q.date + q.time) <= (p.date + p.time));
     if (c) { p.lot = c.id; used.add(c.id); p.yen = c.yen; } else if (nb >= 0) { p.lot = 'new:' + nb; used.add(p.lot); } else p.lot = 'infer';
   }
 }
@@ -374,29 +374,32 @@ function liveCard(s, st, sig) {
 }
 function paintLive() { const el = $('#yenLive'); if (el) { const s = calc(); el.innerHTML = liveCard(s, settings(), signals(s, settings(), s.cr?.rate)); } }
 
-/* ---------- 한 번만: 2026-12-15 캡처로 잘못 들어간 기록 되돌리기 (사용자가 고른 6건) ---------- */
-const FIX = { del: ['mxo9s9t3tmph6', 'mxo9sackaq6do'], unsell: ['toss-buy-202612020934', 'toss-buy-202612011231', 'mxmjn8osv98g6', 'mxmmfek1ftnkp'], day: '2026-12-15' };
+/* ---------- 한 번만: 매도 기록이 다른 보유 건에 잘못 붙은 것 바로잡기 (2026-12-15, 사용자 확인) ----------
+   판 원화 ÷ 판 환율 = 판 엔화 수량이 딱 맞는 건으로 매도 기록을 옮겨요. [옮길 매도가 지금 붙은 건, 옮겨 갈 건] */
+const FIX2 = { key: 'fix1215b', moves: [['toss-buy-202612011231', 'toss-buy-202612020934'], ['toss-buy-202612020934', 'mxmjn8osv98g6'], ['mxmjn8osv98g6', 'mxmmfek1ftnkp'], ['mxmmfek1ftnkp', 'mxoel0n08bzl9']], hold: ['toss-buy-202612011231'] };
+const SALE = ['sellDate', 'sellTime', 'sellRate', 'sellKrw', 'sellAt'];
 function fixTodo() {
-  if ((db.get('settings', 'yen') || {}).fix1215) return null;
-  const del = FIX.del.map(id => db.get('yenLots', id)).filter(Boolean);
-  const unsell = FIX.unsell.map(id => db.get('yenLots', id)).filter(l => l && l.sellDate === FIX.day);
-  return del.length || unsell.length ? { del, unsell } : null;
+  if ((db.get('settings', 'yen') || {})[FIX2.key]) return null;
+  const L = id => db.get('yenLots', id);
+  if (![...FIX2.moves.flat(), ...FIX2.hold].every(L) || !FIX2.moves.every(([a]) => L(a).sellDate)) return null;
+  return FIX2.moves.map(([a, b]) => { const from = L(a), to = L(b), sale = Object.fromEntries(SALE.filter(k => from[k] != null).map(k => [k, from[k]]));
+    if (Math.abs(num(sale.sellKrw) - to.yen * sale.sellRate / 100) > 5) sale.sellKrw = Math.round(to.yen * sale.sellRate / 100);
+    return { to, sale }; });
 }
 function fixCard() {
   const t = fixTodo(); if (!t) return '';
-  return `<div class="card"><h2>오늘 캡처 기록 되돌리기</h2><p class="mut sm">새로 생긴 ${t.del.length}건은 지우고, 오늘 매도로 바뀐 ${t.unsell.length}건은 다시 보유 중으로 돌려요. 쏠쏠에 자동으로 들어간 엔화 수입도 함께 지워요.</p>
-    ${t.del.map(l => `<div class="item"><span class="dot" style="background:var(--neg)"></span><span class="t"><b>지우기 · ${yenF(l.yen)} · ${won(cost(l))}</b><small>${esc(l.buyDate || '날짜 없음')} ${l.buyRate ? r2(l.buyRate) + '원' : ''}</small></span></div>`).join('')}
-    ${t.unsell.map(l => `<div class="item"><span class="dot" style="background:var(--s1)"></span><span class="t"><b>보유로 되돌리기 · ${r2(l.buyRate)}원에 산 ${yenF(l.yen)}</b><small>${esc(l.buyDate || '')} 매수 · 오늘 ${r2(l.sellRate)}원 매도 기록 취소</small></span></div>`).join('')}
-    <div class="row"><button class="pri" data-act="yenFix">되돌리기</button></div></div>`;
+  const hold = FIX2.hold.map(id => db.get('yenLots', id));
+  return `<div class="card"><h2>매도 기록 바로잡기</h2><p class="mut sm">팔고 받은 원화 ÷ 판 환율로 판 엔화 수량을 계산해, 수량이 딱 맞는 건으로 매도 기록을 옮겨요.</p>
+    ${t.map(({ to, sale }) => `<div class="item"><span class="dot" style="background:var(--s2)"></span><span class="t"><b>${r2(to.buyRate)}원에 산 ${yenF(to.yen)} → ${r2(sale.sellRate)}원에 매도</b><small>${esc(sale.sellDate)} · 받은 ${won(sale.sellKrw)} · 차익 ${signedWon(sale.sellKrw - cost(to))}</small></span></div>`).join('')}
+    ${hold.map(l => `<div class="item"><span class="dot" style="background:var(--s1)"></span><span class="t"><b>${r2(l.buyRate)}원에 산 ${yenF(l.yen)} → 보유 중</b><small>${esc(l.buyDate || '')} 매수 · 아직 안 팔았어요</small></span></div>`).join('')}
+    <div class="row"><button class="pri" data-act="yenFix">이대로 바로잡기</button></div></div>`;
 }
 async function runFix() {
   const t = fixTodo(); if (!t) return;
-  const ids = [...t.del, ...t.unsell].map(l => l.id);
-  for (const l of t.del) await db.del('yenLots', l.id);
-  for (const l of t.unsell) { const { sellDate, sellRate, sellKrw, sellTime, ...rest } = l; await db.put('yenLots', rest); }
-  for (const id of ids) if (db.get('solEntries', 'yen-' + id)) await db.del('solEntries', 'yen-' + id);
-  await db.put('settings', { ...(db.get('settings', 'yen') || {}), id: 'yen', fix1215: true });
-  toast(`${ids.length}건을 되돌렸어요`);
+  for (const id of FIX2.hold) { const l = db.get('yenLots', id); await db.put('yenLots', Object.fromEntries(Object.entries(l).filter(([k]) => !SALE.includes(k)))); }
+  for (const { to, sale } of t) { const cur = db.get('yenLots', to.id); await db.put('yenLots', { ...Object.fromEntries(Object.entries(cur).filter(([k]) => !SALE.includes(k))), ...sale }); }
+  await db.put('settings', { ...(db.get('settings', 'yen') || {}), id: 'yen', [FIX2.key]: true });
+  toast('매도 기록을 바로잡았어요');
 }
 
 /* ---------- 입력 기록: 넣은 순서대로 보고 바로 고치기 ---------- */
