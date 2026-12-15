@@ -1,10 +1,10 @@
 // 엔화 환테크: 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 100엔당 원.
-import * as db from './db.js?v=202612151545';
-import { esc, today, uid, num } from './util.js?v=202612151545';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612151545';
-import { showTip, hideTip } from './charts.js?v=202612151545';
-import { readTexts } from './quick.js?v=202612151545';
-import { parseToss } from './yenocr.js?v=202612151545';
+import * as db from './db.js?v=202612151600';
+import { esc, today, uid, num } from './util.js?v=202612151600';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612151600';
+import { showTip, hideTip } from './charts.js?v=202612151600';
+import { readTexts } from './quick.js?v=202612151600';
+import { parseToss } from './yenocr.js?v=202612151600';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
@@ -126,7 +126,7 @@ export function render(el) {
   }
   const ml = Object.entries(s.done.reduce((m, l) => { const k = l.sellDate.slice(0, 7); (m[k] ??= { p: 0, n: 0 }).p += proceeds(l) - cost(l); m[k].n++; return m; }, {})).sort((a, b) => b[0].localeCompare(a[0]));
   const mx = Math.max(1, ...ml.map(x => Math.abs(x[1].p)));
-  el.innerHTML = `<div id="yenLive">${liveCard(s, st, sig)}</div>
+  el.innerHTML = `<div id="yenLive">${liveCard(s, st, sig)}</div>${fixCard()}
   <div class="chead"><h1>엔화 환테크</h1><div class="row tight"><label class="btn pri file">📷 토스 캡처 올리기<input type="file" id="yenFile" accept="image/*" multiple hidden></label><button data-act="yenTrade">+ 직접 입력</button></div></div>
   <p class="mut sm" id="yenOcr">${esc(ocrMsg || '딱 떨어지는 원화로 싸게 사서, 2원쯤 오르면 산 엔화 그대로 팔아요. 환율은 모두 100엔당 원이에요. 토스에서 산 화면이든 판 화면이든 캡처를 올리면 휴대폰 안에서 읽어 매수·매도를 골라 넣어 드려요.')}</p>
   <div id="yenReview"></div>
@@ -324,6 +324,7 @@ document.addEventListener('click', async e => {
   else if (a === 'yenUnsell') { const l = db.get('yenLots', id); const { sellDate, sellRate, sellKrw, sellTime, ...rest } = l; await db.put('yenLots', rest); closeSheet(); toast('매도를 취소하고 보유 중으로 되돌렸어요'); }
   else if (a === 'yenRevSave') saveReview();
   else if (a === 'yenLiveRe') refreshLive(true);
+  else if (a === 'yenFix') runFix();
   else if (a === 'yenNotif') { try { const p = await Notification.requestPermission(); toast(p === 'granted' ? '알림을 켰어요. 앱을 열었을 때 신호가 새로 생기면 폰 알림으로도 알려 드려요' : '알림이 허용되지 않았어요'); localStorage.removeItem('gul-yen-alert'); render($('section[data-v=yen]')); } catch { } }
   else if (a === 'yenKrw') { const i = $('#sForm [name=krw]'); if (i) { i.value = (+b.dataset.v).toLocaleString('ko-KR'); i.dispatchEvent(new Event('input', { bubbles: true })); } }
   else if (a === 'yenRevCancel') { pending = []; ocrMsg = ''; renderReview(); }
@@ -356,3 +357,28 @@ function liveCard(s, st, sig) {
   </div>`;
 }
 function paintLive() { const el = $('#yenLive'); if (el) { const s = calc(); el.innerHTML = liveCard(s, settings(), signals(s, settings(), s.cr?.rate)); } }
+
+/* ---------- 한 번만: 2026-12-15 캡처로 잘못 들어간 기록 되돌리기 (사용자가 고른 6건) ---------- */
+const FIX = { del: ['mxo9s9t3tmph6', 'mxo9sackaq6do'], unsell: ['toss-buy-202612020934', 'toss-buy-202612011231', 'mxmjn8osv98g6', 'mxmmfek1ftnkp'], day: '2026-12-15' };
+function fixTodo() {
+  if ((db.get('settings', 'yen') || {}).fix1215) return null;
+  const del = FIX.del.map(id => db.get('yenLots', id)).filter(Boolean);
+  const unsell = FIX.unsell.map(id => db.get('yenLots', id)).filter(l => l && l.sellDate === FIX.day);
+  return del.length || unsell.length ? { del, unsell } : null;
+}
+function fixCard() {
+  const t = fixTodo(); if (!t) return '';
+  return `<div class="card"><h2>오늘 캡처 기록 되돌리기</h2><p class="mut sm">새로 생긴 ${t.del.length}건은 지우고, 오늘 매도로 바뀐 ${t.unsell.length}건은 다시 보유 중으로 돌려요. 쏠쏠에 자동으로 들어간 엔화 수입도 함께 지워요.</p>
+    ${t.del.map(l => `<div class="item"><span class="dot" style="background:var(--neg)"></span><span class="t"><b>지우기 · ${yenF(l.yen)} · ${won(cost(l))}</b><small>${esc(l.buyDate || '날짜 없음')} ${l.buyRate ? r2(l.buyRate) + '원' : ''}</small></span></div>`).join('')}
+    ${t.unsell.map(l => `<div class="item"><span class="dot" style="background:var(--s1)"></span><span class="t"><b>보유로 되돌리기 · ${r2(l.buyRate)}원에 산 ${yenF(l.yen)}</b><small>${esc(l.buyDate || '')} 매수 · 오늘 ${r2(l.sellRate)}원 매도 기록 취소</small></span></div>`).join('')}
+    <div class="row"><button class="pri" data-act="yenFix">되돌리기</button></div></div>`;
+}
+async function runFix() {
+  const t = fixTodo(); if (!t) return;
+  const ids = [...t.del, ...t.unsell].map(l => l.id);
+  for (const l of t.del) await db.del('yenLots', l.id);
+  for (const l of t.unsell) { const { sellDate, sellRate, sellKrw, sellTime, ...rest } = l; await db.put('yenLots', rest); }
+  for (const id of ids) if (db.get('solEntries', 'yen-' + id)) await db.del('solEntries', 'yen-' + id);
+  await db.put('settings', { ...(db.get('settings', 'yen') || {}), id: 'yen', fix1215: true });
+  toast(`${ids.length}건을 되돌렸어요`);
+}

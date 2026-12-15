@@ -1,10 +1,10 @@
 // 쏠쏠: 가족 N잡 부수입 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612151545';
-import { esc, num, uid, today } from './util.js?v=202612151545';
-import { yenGain } from './yen.js?v=202612151545';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612151545';
-import { bars } from './charts.js?v=202612151545';
-import * as cap from './capture.js?v=202612151545';
+import * as db from './db.js?v=202612151600';
+import { esc, num, uid, today } from './util.js?v=202612151600';
+import { yenGain } from './yen.js?v=202612151600';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612151600';
+import { bars } from './charts.js?v=202612151600';
+import * as cap from './capture.js?v=202612151600';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 export const CATS_OUT = ['기프티콘·상품 구매', '리셀 상품 구매', '공모주·투자 비용', '환전·송금 수수료', '통신비·가입비', '카드 실적용 결제', '배송·교통비', '생활 소비', '기타 지출'];
@@ -56,6 +56,9 @@ export function summary() {
 export async function autoSync(ipoSold) {
   if (db.storeMode() === 'local' && !db.all('solEntries').length && !db.all('yenLots').length) return;
   const me = S().me, have = new Set(entries().map(e => e.id));
+  // 매도를 취소했거나 지운 엔화 건의 자동 수입은 지워요 (쏠쏠에서 직접 고친 건 그대로)
+  const sold = new Set(db.all('yenLots').filter(l => l.sellDate).map(l => 'yen-' + l.id));
+  if (db.all('yenLots').length) for (const o of entries().filter(e => e.auto === 'yen' && e.who === me && !e.edited && !sold.has(e.id))) await db.del('solEntries', o.id);
   for (const l of db.all('yenLots').filter(l => l.sellDate)) {
     const id = 'yen-' + l.id, amt = yenGain(l);
     if (have.has(id)) { // 엔화 쪽 숫자가 바뀌면 따라 고쳐요 (쏠쏠에서 직접 고친 건 그대로)
