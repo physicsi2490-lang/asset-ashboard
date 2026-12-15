@@ -312,3 +312,29 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .yrf input,.yrf select{padding:6px 8px;font-size:14px;min-height:0;width:auto}
 .yrv select[data-pf=lot]{max-width:100%;margin-top:4px;padding:5px 6px;font-size:13px}
 .yrf input[data-pf=yen]{width:5.6em}.yrf input[data-pf=rate]{width:4.6em}.yrf input[data-pf=date]{width:9.5em}
+
+/* 사진 자르기 */
+.crop{position:fixed;inset:0;z-index:200;background:#05070b;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.crop-top{display:flex;flex-direction:column;gap:2px;padding:4px 4px 10px}.crop-top span{color:var(--mut);font-size:14px}
+.crop-stage{position:relative;flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.crop-stage canvas{touch-action:none;border-radius:8px;max-width:100%;max-height:100%}
+.crop-box{position:absolute;border:2px solid var(--gold2);box-shadow:0 0 0 9999px rgba(0,0,0,.55);pointer-events:none;border-radius:4px}
+.crop-bar{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding-top:10px}
+@media(min-width:620px){.crop-bar{grid-template-columns:repeat(4,1fr)}}
+
+/* 공모주: 오늘 청약·상장 */
+.today-ipo{border-color:rgba(243,215,155,.35);background:linear-gradient(160deg,rgba(217,180,108,.12),rgba(255,255,255,.03))}
+.today-ipo h2{display:flex;align-items:center;gap:8px}
+.tdi{padding:12px 0;border-top:1px solid var(--line)}.tdi:first-of-type{border-top:0}
+.tdi .chead{margin:0}.tdi .nm{font-size:17px}
+.tdi .brk{font-size:13.5px;color:var(--sub);margin-top:6px;line-height:1.6}
+.tdi .row{margin-top:8px}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
+.tbl th{color:var(--mut);font-weight:600;text-align:right;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl th:first-child,.tbl td:first-child{text-align:left;white-space:normal}
+.tbl tfoot td{font-weight:700;border-bottom:0}
+.tblw{overflow-x:auto}
+.capnote{background:rgba(51,140,237,.12);border:1px solid rgba(51,140,237,.35);border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
+input.filled{border-color:var(--gold2)!important;box-shadow:0 0 0 2px rgba(243,215,155,.25)}
+.subrow .grp{grid-column:1/-1;font-size:12.5px;color:var(--mut);font-weight:700;margin-top:2px}

@@ -60,7 +60,12 @@ export async function autoSync(ipoSold) {
     await db.put('solEntries', { id, who: me, date: l.sellDate, kind: 'in', cat: '환테크(엔화 등)', source: `토스 엔화 매도 · 100엔당 ${(+l.sellRate).toFixed(2)}원`, amount: Math.round(sk - krw), memo: `${Math.round(l.yen).toLocaleString('ko-KR')}엔 · 매수 ${l.buyRate} → 매도 ${l.sellRate} · 자동 연동`, created: Date.now(), auto: 'yen' });
   }
   for (const { i, r } of ipoSold || []) {
-    const id = 'ipo-' + i.id; if (have.has(id) || i.virtual || !r.sh) continue;
+    const id = 'ipo-' + i.id; if (i.virtual || !r.sh) continue;
+    if (have.has(id)) { // 이미 넣은 것: 공모주 쪽에서 숫자를 고치면 따라 고쳐요 (쏠쏠에서 직접 고친 건 그대로)
+      const o = entries().find(e => e.id === id);
+      if (o && o.auto === 'ipo' && !o.edited && (o.amount !== Math.round(r.net) || o.date !== (r.date || o.date))) await db.put('solEntries', { ...o, amount: Math.round(r.net), date: r.date || o.date });
+      continue;
+    }
     await db.put('solEntries', { id, who: me, date: r.date || today(), kind: 'in', cat: '공모주', source: `${i.name} 공모주 매도`, amount: Math.round(r.net), memo: `배정 ${r.sh}주 · 이자 ${Math.round(r.interest).toLocaleString('ko-KR')}원·수수료 ${Math.round(r.fees).toLocaleString('ko-KR')}원 차감 · 자동 연동`, created: Date.now(), auto: 'ipo' });
   }
 }
@@ -122,7 +127,7 @@ function entrySheet(e, onSave) {
     <div class="sact">${!onSave && db.get('solEntries', e.id) ? `<button type="button" class="dan" data-act="solDel" data-id="${esc(e.id)}">삭제</button>` : ''}<button type="button" data-act="close">취소</button><button class="pri">저장</button></div>`,
     async fd => {
       const k = fd.get('kind'), amt = num(fd.get('amount')); if (!amt) return toast('금액을 넣어 주세요');
-      const n = { ...e, id: e.id || uid(), who: fd.get('who'), date: fd.get('date') || today(), kind: k, cat: fixCat(k, fd.get('cat')), source: String(fd.get('source')).trim(), amount: Math.abs(amt), memo: String(fd.get('memo')).trim(), created: e.created || Date.now() };
+      const n = { ...e, id: e.id || uid(), who: fd.get('who'), date: fd.get('date') || today(), kind: k, cat: fixCat(k, fd.get('cat')), source: String(fd.get('source')).trim(), amount: Math.abs(amt), memo: String(fd.get('memo')).trim(), created: e.created || Date.now(), ...(e.auto ? { edited: true } : {}) };
       closeSheet(); if (onSave) { onSave(n); return; } await db.put('solEntries', n); toast('저장했어요');
       const d = new Date(n.date + 'T00:00'); if (ymOf(d) !== ymOf(cur)) cur = new Date(d.getFullYear(), d.getMonth(), 1);
     });
