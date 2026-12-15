@@ -1,11 +1,11 @@
 // 공모주: 일정(청약·환불·상장), 주관사별 청약, 대출 조달과 이자, 손익분기, 수익
-import * as db from './db.js?v=202612151640b';
-import { esc, num, uid, today, addDays } from './util.js?v=202612151640b';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612151640b';
-import { bars } from './charts.js?v=202612151640b';
-import { readTexts } from './quick.js?v=202612151640b';
-import { parseIpo, mergeIpo, stockOf } from './ipoocr.js?v=202612151640b';
-import { cropImages } from './cropper.js?v=202612151640b';
+import * as db from './db.js?v=202612151645b';
+import { esc, num, uid, today, addDays } from './util.js?v=202612151645b';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612151645b';
+import { bars } from './charts.js?v=202612151645b';
+import { readTexts } from './quick.js?v=202612151645b';
+import { parseIpo, mergeIpo, stockOf } from './ipoocr.js?v=202612151645b';
+import { cropImages } from './cropper.js?v=202612151645b';
 
 const won = n => Math.round(n || 0).toLocaleString('ko-KR');
 const man = n => { n = Math.round(n || 0); const a = Math.abs(n); if (a >= 1e8) { const e = n / 1e8; return (Math.abs(e) >= 10 ? e.toFixed(1) : e.toFixed(2)).replace(/\.?0+$/, '') + '억'; } if (a >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만'; return n.toLocaleString('ko-KR'); };
@@ -192,7 +192,7 @@ function todayCard() {
   const subs = L.filter(i => i.subStart && i.subStart <= td && td <= (i.subEnd || i.subStart));
   const lists = L.filter(i => i.listing === td);
   const row = (i, kind) => {
-    const p = plan(i), r = result(i), mine = (i.subs || []).some(x => num(x.shares) > 0 && !i.virtual);
+    const p = plan(i), r = result(i), mine = (i.subs || []).some(x => num(x.shares) > 0 && !i.virtual); const done = !i.virtual && ['청약완료', '매도완료'].includes(i.status);
     const tag = kind === 'sub' ? (i.subEnd === td ? '<span class="pill neg">오늘 마감</span>' : i.subStart === td ? '<span class="pill">오늘 시작</span>' : '<span class="pill">진행 중</span>') : '<span class="pill" style="background:var(--s2);color:#fff">오늘 상장</span>';
     const price = i.price ? won(i.price) + '원' : i.bandHi ? won(i.bandLo) + '~' + won(i.bandHi) + '원' : '미정';
     return `<div class="tdi"><div class="chead"><div><b class="nm">${esc(i.name)}</b> ${tag}<br><small class="mut">${esc(i.market || '')} · 공모가 ${price}${i.instComp ? ' · 기관 ' + (+i.instComp).toLocaleString('ko-KR', { maximumFractionDigits: 0 }) + ':1' : ''}${i.lockup ? ' · 확약 ' + i.lockup + '%' : ''}</small></div><span class="pill" style="background:${STAT[i.status]};color:#fff">${esc(i.virtual ? '관심' : i.status)}</span></div>
@@ -201,7 +201,8 @@ function todayCard() {
       <div><span>예상 이자</span><b>${p.need ? won(p.interest) + '원' : '—'}</b><span>${p.days ? p.days + '일 빌림' : ''}</span></div><div><span>수수료</span><b>${won(p.fees)}원</b></div><div><span>손익분기</span><b>${p.be ? won(p.be) + '원' : '—'}</b><span>${p.be ? '+' + p.beRate.toFixed(1) + '% 넘게 올라야 이익' : '배정 주수가 나오면 계산돼요'}</span></div></div>
       ${p.short > 0 ? `<p class="neg sm">쓸 수 있는 자금보다 ${man(p.short)}원 모자라요.</p>` : ''}`
       : `<div class="facts" style="margin-top:8px"><div><span>내 배정</span><b>${r.alloc ? won(r.alloc) + '주' : '—'}</b></div><div><span>손익분기</span><b>${p.be ? won(p.be) + '원' : '—'}</b><span>${p.be ? '공모가 +' + p.beRate.toFixed(1) + '%' : '배정 주수를 넣으면 계산돼요'}</span></div><div><span>공모가 기준 원금</span><b>${r.alloc ? man(r.alloc * priceOf(i)) + '원' : '—'}</b></div></div>`}
-      ${kind === 'sub' ? `<div class="act3"><button data-act="ipoSubIn" data-id="${esc(i.id)}">✏️<span>직접 청약입력</span></button><button data-act="ipoCap" data-id="${esc(i.id)}">📷<span>캡처 올리기</span></button><button class="no" data-act="ipoSt" data-id="${esc(i.id)}" data-s="포기">✕<span>청약 안 할래요</span></button></div>`
+      ${kind === 'sub' && done ? `<div class="act3 two"><button data-act="ipoEdit" data-id="${esc(i.id)}">✏️<span>청약 내용 보기·고치기</span></button><button data-act="ipoCap" data-id="${esc(i.id)}">📷<span>캡처 올리기</span></button></div>`
+        : kind === 'sub' ? `<div class="act3"><button data-act="ipoSubIn" data-id="${esc(i.id)}">✏️<span>직접 청약입력</span></button><button data-act="ipoCap" data-id="${esc(i.id)}">📷<span>캡처 올리기</span></button><button class="no" data-act="ipoSt" data-id="${esc(i.id)}" data-s="포기">✕<span>청약 안 할래요</span></button></div>`
         : `<div class="act3 two"><button data-act="ipoEdit" data-id="${esc(i.id)}">✏️<span>배정·매도 입력</span></button><button data-act="ipoCap" data-id="${esc(i.id)}">📷<span>캡처 올리기</span></button></div>`}</div>`;
   };
   let next = '';
