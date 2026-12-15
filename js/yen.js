@@ -1,10 +1,10 @@
 // 엔화 환테크: 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 100엔당 원.
-import * as db from './db.js?v=202612151730';
-import { esc, today, uid, num } from './util.js?v=202612151730';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612151730';
-import { showTip, hideTip } from './charts.js?v=202612151730';
-import { readTexts } from './quick.js?v=202612151730';
-import { parseToss } from './yenocr.js?v=202612151730';
+import * as db from './db.js?v=202612151740';
+import { esc, today, uid, num } from './util.js?v=202612151740';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612151740';
+import { showTip, hideTip } from './charts.js?v=202612151740';
+import { readTexts } from './quick.js?v=202612151740';
+import { parseToss } from './yenocr.js?v=202612151740';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
@@ -188,17 +188,23 @@ export function render(el) {
 }
 
 function drawChart(el, s, st) {
-  const pts = {};
-  for (const l of db.all('yenLots')) { if (l.buyDate) pts[l.buyDate] ??= l.buyRate; if (l.sellDate) pts[l.sellDate] ??= l.sellRate; }
-  for (const r of db.all('yenRates')) pts[r.date] = r.rate;
-  const cut = range ? pd(today()) - range * 864e5 : -Infinity;
-  const ser = Object.entries(pts).map(([d, r]) => ({ d, t: pd(d), r })).filter(p => p.t >= cut).sort((a, b) => a.t - b.t);
-  if (ser.length < 2) { el.innerHTML = '<div class="none">환율을 두 번 이상 기록하거나 거래를 넣으면 그래프가 그려져요.</div>'; return; }
+  // 같은 날 여러 번 사고판 것도 겹치지 않게 시각까지 써서 점을 찍어요
+  const tm = (d, hhmm, ms) => { const base = pd(d); if (/^\d\d:\d\d$/.test(hhmm || '')) return base + (+hhmm.slice(0, 2) * 60 + +hhmm.slice(3)) * 6e4; if (ms && new Date(ms).toDateString() === new Date(base).toDateString()) return ms; return base + 12 * 36e5; };
+  const ok = r => r > 300 && r < 3000;
   const marks = [];
-  for (const l of db.all('yenLots')) { if (l.buyDate) marks.push({ t: pd(l.buyDate), r: l.buyRate, c: '#338ced', k: '매수', y: l.yen, d: l.buyDate }); if (l.sellDate) marks.push({ t: pd(l.sellDate), r: l.sellRate, c: '#e76624', k: '매도', y: l.yen, d: l.sellDate }); }
+  for (const l of db.all('yenLots')) {
+    if (l.buyDate && ok(l.buyRate)) marks.push({ t: tm(l.buyDate, l.buyTime, l.created), r: l.buyRate, c: '#338ced', k: '매수', y: l.yen, d: l.buyDate + (l.buyTime ? ' ' + l.buyTime : '') });
+    if (l.sellDate && ok(l.sellRate)) marks.push({ t: tm(l.sellDate, l.sellTime, l.sellAt), r: l.sellRate, c: '#e76624', k: '매도', y: l.yen, d: l.sellDate + (l.sellTime ? ' ' + l.sellTime : '') });
+  }
+  const pts = marks.map(m => ({ t: m.t, r: m.r }));
+  for (const r of db.all('yenRates')) if (ok(r.rate)) pts.push({ t: tm(r.date, '', r.at), r: r.rate });
+  const cr = s.cr?.rate; if (ok(cr)) pts.push({ t: Date.now(), r: cr });
+  const cut = range ? pd(today()) - range * 864e5 : -Infinity;
+  const ser = pts.filter(p => p.t >= cut).sort((a, b) => a.t - b.t);
+  if (ser.length < 2) { el.innerHTML = '<div class="none">환율을 두 번 이상 기록하거나 거래를 넣으면 그래프가 그려져요.</div>'; return; }
   const vm = marks.filter(m => m.t >= cut);
   const targets = [...new Set(s.open.map(l => (l.buyRate + st.margin).toFixed(2)))].map(Number);
-  const ys = [...ser.map(p => p.r), ...targets];
+  const ys = [...ser.map(p => p.r), ...vm.map(m => m.r), ...targets];
   let lo = Math.min(...ys), hi = Math.max(...ys); const pad = Math.max((hi - lo) * .12, 1); lo -= pad; hi += pad;
   const W = Math.max(300, el.clientWidth || 560), H = W < 420 ? 220 : 280, L = 46, R = W - 8, T = 10, B = H - 24;
   const t0 = ser[0].t, t1 = Math.max(ser[ser.length - 1].t, t0 + 864e5);
