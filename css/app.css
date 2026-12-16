@@ -375,3 +375,13 @@ input.filled{border-color:var(--gold2)!important;box-shadow:0 0 0 2px rgba(243,2
 .whoSum small{color:var(--mut)}
 .whoSum b{font-size:15px}
 .otag{display:inline-block;font-size:11px;font-weight:700;color:var(--gold,#d4af37);border:1px solid currentColor;border-radius:6px;padding:0 5px;margin-right:6px;vertical-align:1px}
+
+/* 자산 탭: 자산 배분 */
+.alloc .legend .li{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.allocSub{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06)}
+.allocRow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.meter{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.meter span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#eb6263,#f08a8b)}
+.stackBar{display:flex;gap:2px;height:12px;border-radius:99px;overflow:hidden}
+.stackBar span{min-width:3px}
+.group{scroll-margin-top:12px}
