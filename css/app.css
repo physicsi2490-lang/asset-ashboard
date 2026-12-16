@@ -385,3 +385,9 @@ input.filled{border-color:var(--gold2)!important;box-shadow:0 0 0 2px rgba(243,2
 .stackBar{display:flex;gap:2px;height:12px;border-radius:99px;overflow:hidden}
 .stackBar span{min-width:3px}
 .group{scroll-margin-top:12px}
+/* 가계부 「어디에 썼나」: 분류를 누르면 세부 내역 */
+section[data-v=book] #bkLegend .li{cursor:pointer}
+.bkhint{margin:10px 0 0;text-align:center}
+.bkcat{margin-top:12px;padding-top:10px;border-top:1px solid var(--line, rgba(255,255,255,.08));animation:bkcatIn .2s ease}
+.bkcat .chead{margin-bottom:4px}
+@keyframes bkcatIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
