@@ -391,16 +391,4 @@ section[data-v=book] [id^=bkLegend] .li{cursor:pointer}
 .bkcat{margin-top:12px;padding-top:10px;border-top:1px solid var(--line, rgba(255,255,255,.08));animation:bkcatIn .2s ease}
 .bkcat .chead{margin-bottom:4px}
 @keyframes bkcatIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-/* 쏠쏠 함께 쓰기 줄 */
-.sharebar{display:flex;align-items:center;gap:10px;padding:12px 14px;margin:10px 0 0}
-.sharebar .ic{font-size:22px}
-.sharebar .grow{min-width:0}
-.sharebar b{display:block;font-size:15px}
-.sharebar small{display:block;color:var(--sub);font-size:12px;line-height:1.35;overflow:hidden;text-overflow:ellipsis}
-.sharebar button{min-height:38px;padding:0 14px;white-space:nowrap;flex:none}
-.sharebar .ghost{padding:0 8px;font-size:13px;color:var(--sub)}
-.sharebar.on{border-color:rgba(214,168,80,.45)}
 ol.steps{margin:6px 0 10px;padding-left:20px;line-height:1.6}
-.sharebar.wrap{flex-wrap:wrap}
-.sharebar.wrap .grow{flex:1 1 0}
-.sharebar .btns{display:flex;gap:8px;width:100%}

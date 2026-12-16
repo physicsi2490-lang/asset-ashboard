@@ -1,10 +1,10 @@
 // 쏠쏠: 가족 N잡 부수입 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612161410';
-import { esc, num, uid, today } from './util.js?v=202612161410';
-import { yenGain } from './yen.js?v=202612161410';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612161410';
-import { bars } from './charts.js?v=202612161410';
-import * as cap from './capture.js?v=202612161410';
+import * as db from './db.js?v=202612161420';
+import { esc, num, uid, today } from './util.js?v=202612161420';
+import { yenGain } from './yen.js?v=202612161420';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612161420';
+import { bars } from './charts.js?v=202612161420';
+import * as cap from './capture.js?v=202612161420';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 export const CATS_OUT = ['기프티콘·상품 구매', '리셀 상품 구매', '공모주·투자 비용', '환전·송금 수수료', '통신비·가입비', '카드 실적용 결제', '배송·교통비', '생활 소비', '기타 지출'];
@@ -96,8 +96,7 @@ export function render(el) {
   const found = fq ? entries().filter(e => [e.source, e.memo, e.cat, label(e.who)].join(' ').toLowerCase().includes(fq.toLowerCase())).sort((a, b) => b.date.localeCompare(a.date)) : [];
   const inbox = inboxPending(); tidyInbox();
   el.innerHTML = `<div class="chead"><h1>쏠쏠 부수입</h1><div class="row tight"><button data-act="solPrev" aria-label="이전 달">‹</button><b class="num">${y}년 ${cur.getMonth() + 1}월</b><button data-act="solNext" aria-label="다음 달">›</button></div></div>
-  <div class="chips">${[['all', '가족 전체'], ...ms.map(m => [m.id, m.label + (m.id === S().me ? ' (나)' : '')])].map(([v, t]) => `<button data-solv="${esc(v)}" aria-pressed="${v === view}">${esc(t)}</button>`).join('')}<button data-act="solMembers" class="ghost">✎ 가족 편집</button></div>
-  ${shareBar()}
+  <div class="chips">${[['all', '가족 전체'], ...ms.map(m => [m.id, m.label + (m.id === S().me ? ' (나)' : '')])].map(([v, t]) => `<button data-solv="${esc(v)}" aria-pressed="${v === view}">${esc(t)}</button>`).join('')}<button data-act="solMembers" class="ghost">✎ 가족 편집</button>${shareBar()}</div>
   ${inbox.length ? `<div class="card move"><h2>✨ Claude가 정리한 기록 ${inbox.length}건이 왔어요</h2><p class="mut sm">${esc(inbox.map(o => o.source).filter(Boolean).slice(0, 4).join(', '))}</p><div class="row"><button class="pri grow" data-act="inboxLoad">확인하고 저장하기</button></div></div>` : ''}
   ${canShare() && pendingJoin() && !db.shareState().book ? `<div class="card move"><h2>쏠쏠 장부에 초대받았어요</h2><p class="mut sm">참여하면 초대한 사람과 쏠쏠 기록을 함께 보고 적을 수 있어요. 엔화·공모주·자산은 각자 따로예요.</p><div class="row"><button class="pri grow" data-act="solShare">참여하기</button><button data-act="joinDismiss">나중에</button></div></div>` : ''}
   <div class="grid2 wide-left">
@@ -164,14 +163,11 @@ const canShare = () => db.storeMode() === 'cloud' && db.provider() === 'Firebase
 const pendingJoin = () => sessionStorage.getItem('joinCode') || '';
 const shareLink = c => location.origin + location.pathname + '#join=' + c;
 const shareNames = () => { const { info } = db.shareState(); return (info?.members || []).map(u => info.names?.[u] || '이름 없음'); };
-/** 쏠쏠 첫 화면의 「함께 쓰기」 줄: 아직 안 쓰면 초대 버튼, 쓰는 중이면 누구와 쓰는지 */
+/** 가족 칩 줄 끝의 작은 「초대」 버튼 */
 function shareBar() {
-  if (!canShare() || (pendingJoin() && !db.shareState().book)) return '';
-  if (db.shareState().book) {
-    const ns = shareNames();
-    return `<div class="card sharebar on"><span class="ic">👥</span><div class="grow"><b>${ns.length || 1}명이 함께 쓰는 중</b><small>${esc(ns.join(', ') || '나')}</small></div><button type="button" class="pri" data-act="shareInvite">초대하기</button><button type="button" class="ghost" data-act="solShare" aria-label="함께 쓰기 설정">⋯</button></div>`;
-  }
-  return `<div class="card sharebar wrap"><span class="ic">👥</span><div class="grow"><b>가족·친구와 함께 쓰기</b><small>초대 링크를 카톡으로 보내면 같이 기록하고 볼 수 있어요</small></div><div class="btns"><button type="button" class="pri grow" data-act="shareInvite">초대하기</button><button type="button" data-act="solShare">초대받았어요</button></div></div>`;
+  if (!canShare()) return '';
+  if (db.shareState().book) return `<button data-act="solShare" class="ghost">👥 ${shareNames().length || 1}명이 함께 써요</button>`;
+  return `<button data-act="solShare" class="ghost">👥 초대</button>`;
 }
 /** 초대하기: 공유 장부가 없으면 만들고, 바로 보내기 창을 띄워요 */
 async function invite(b) {
