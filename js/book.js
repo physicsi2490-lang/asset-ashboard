@@ -1,11 +1,11 @@
 // 가계부(자산 증식): 매일 수입·지출을 적고, 일·월·년 합계와 자산이 얼마나 늘었는지 그래프로 봅니다.
 // 소비 패턴과 절약 팁은 앱이 직접 계산해요 (AI 없이). Claude가 써 준 팁이 있으면 settings/bookTips 에서 함께 보여요.
-import * as db from './db.js?v=202612151930';
-import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612151930';
-import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612151930';
-import { bars, area, donut } from './charts.js?v=202612151930';
-import * as qk from './quick.js?v=202612151930';
-import * as cap from './capture.js?v=202612151930';
+import * as db from './db.js?v=202612161310';
+import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612161310';
+import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612161310';
+import { bars, area, donut } from './charts.js?v=202612161310';
+import * as qk from './quick.js?v=202612161310';
+import * as cap from './capture.js?v=202612161310';
 
 export const IN = ['월급', '부수입', '용돈', '이자·배당', '환급·지원금', '기타 수입'];
 export const OUT = ['식비', '카페·간식', '장보기', '교통·차량', '주거·관리비', '통신', '쇼핑', '의료·건강', '교육', '경조사·선물', '여가·여행', '보험', '구독', '기타 지출'];
@@ -20,7 +20,7 @@ const sv = e => kindOf(e) === 'in' ? +e.amount || 0 : -Math.abs(+e.amount || 0);
 const wd = d => '일월화수목금토'[new Date(d + 'T00:00').getDay()];
 const S = () => ({ withSol: true, ...(db.get('settings', 'book') || {}) });
 
-let mode = 'm', cur = today().slice(0, 7), yr = +today().slice(0, 4), day = today(), q = '';
+let mode = 'm', cur = today().slice(0, 7), yr = +today().slice(0, 4), day = today(), q = '', pick = null; // pick: 「어디에 썼나」에서 누른 분류 {ym, label}
 
 /** 쏠쏠 부수입(순수익)을 날짜별 수입으로 합치기: 내 기록만 */
 function solRows() {
@@ -73,7 +73,7 @@ function insights(E, ym) {
 export function render(el) {
   const E = all(), mine = db.all('book');
   const head = `<div class="chead"><h1>가계부</h1><div class="seg sm" role="group">${[['d', '일'], ['m', '월'], ['y', '년']].map(([v, t]) => `<button data-bkmode="${v}" aria-pressed="${mode === v}">${t}</button>`).join('')}</div></div>`;
-  let body = '';
+  let body = '', tail = ''; // tail: 내역 목록은 화면 맨 아래에
   if (mode === 'd') {
     const l = E.filter(e => e.date === day);
     const last = [...Array(14)].map((_, i) => addDays(day, i - 13));
@@ -81,7 +81,8 @@ export function render(el) {
       <span class="lab">이날 남은 돈</span><div class="fig num ${pn(sum(l))}">${signed(sum(l))}</div>
       <div class="split3 two"><div><small>수입</small><b class="num pos">${won(inc(l))}</b></div><div><small>지출</small><b class="num neg">${won(exp(l))}</b></div></div></div>
       <div class="card"><h2>최근 2주 지출</h2><div id="bkChart"></div></div>
-      <div class="card"><h2>이날 내역</h2>${list(l) || '<div class="none">기록이 없어요. 아래 + 버튼으로 적어 보세요.</div>'}</div>`;
+`;
+    tail = `<div class="card"><h2>이날 내역</h2>${list(l) || '<div class="none">기록이 없어요. 아래 + 버튼으로 적어 보세요.</div>'}</div>`;
     setTimeout(() => { const c = $('#bkChart'); if (c) bars(c, last.map(d => ({ label: String(+d.slice(8)), title: `${+d.slice(5, 7)}월 ${+d.slice(8)}일`, y: -exp(E.filter(e => e.date === d)) })), { neg: '#ff6b6b' }); });
   } else if (mode === 'm') {
     const l = ofYm(E, cur), pl = ofYm(E, addMonths(cur, -1)), net = sum(l), pnet = sum(pl);
@@ -93,19 +94,37 @@ export function render(el) {
       <div class="delta">${pl.length ? `지난달보다 ${man(Math.abs(net - pnet))}원 ${net >= pnet ? '더 모았어요' : '덜 모았어요'}` : ''}</div>
       <div class="split3 two"><div><small>수입</small><b class="num pos">${won(inc(l))}</b></div><div><small>지출</small><b class="num neg">${won(exp(l))}</b></div></div></div>
       <div class="card"><h2>달력</h2>${cal(E)}</div>${fixedCard()}
-      <div class="grid2"><div class="card"><h2>어디에 썼나</h2><div class="donutWrap"><div id="bkDonut" class="donut"></div><div id="bkLegend" class="legend"></div></div>${cats.length ? '' : '<div class="none">지출 기록이 아직 없어요.</div>'}</div>
+      <div class="grid2"><div class="card"><h2>어디에 썼나</h2><div class="donutWrap"><div id="bkDonut" class="donut"></div><div id="bkLegend" class="legend"></div></div>${cats.length ? '<p class="mut sm bkhint">분류를 누르면 어디에 썼는지 하나하나 보여요.</p><div id="bkCatDetail"></div>' : '<div class="none">지출 기록이 아직 없어요.</div>'}</div>
       <div class="card"><h2>소비 패턴</h2>${out.length ? `<ul class="ins">${out.map(t => `<li>${t}</li>`).join('')}</ul>` : '<div class="none">기록이 쌓이면 패턴을 알려 드려요.</div>'}
         ${tips.length ? `<h3 class="sub">이렇게 해 보세요</h3><ul class="ins tips">${tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-        ${ai?.text ? `<h3 class="sub">✨ Claude의 조언 <small class="mut">${esc(String(ai.date || ''))}</small></h3><p class="sm" style="white-space:pre-wrap">${esc(ai.text)}</p>` : ''}</div></div>
-      <div class="card"><div class="chead"><h2>내역</h2><input id="bkQ" type="search" placeholder="찾기 (예: 커피)" value="${esc(q)}" style="max-width:180px"></div>${list(q ? E.filter(e => [e.cat, e.memo].join(' ').includes(q)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80) : l, true) || '<div class="none">이 달의 기록이 없어요.</div>'}</div>`;
+        ${ai?.text ? `<h3 class="sub">✨ Claude의 조언 <small class="mut">${esc(String(ai.date || ''))}</small></h3><p class="sm" style="white-space:pre-wrap">${esc(ai.text)}</p>` : ''}</div></div>`;
+    tail = `<div class="card" id="bkList"><div class="chead"><h2>내역</h2><input id="bkQ" type="search" placeholder="찾기 (예: 커피)" value="${esc(q)}" style="max-width:180px"></div>${list(q ? E.filter(e => [e.cat, e.memo].join(' ').includes(q)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80) : l, true) || '<div class="none">이 달의 기록이 없어요.</div>'}</div>`;
     setTimeout(() => {
       const d = $('#bkDonut'), lg = $('#bkLegend'); if (!d || !cats.length) return;
       // 분류가 많으면 작은 것들은 「그 밖」으로 묶어 색이 겹치지 않게
       const top = cats.length > PAL.length ? [...cats.slice(0, PAL.length - 1), ['그 밖', cats.slice(PAL.length - 1).reduce((t, x) => t + x[1], 0)]] : cats;
       const items = top.map(([c, v], i) => ({ label: c, value: v, color: PAL[i % PAL.length] })), tot = items.reduce((t, x) => t + x.value, 0);
-      const ch = donut(d, items, { center: man(tot), sub: '지출', pct: true, onHover: k => lg.querySelectorAll('.li').forEach((li, i) => li.classList.toggle('hl', i === k)) });
-      lg.innerHTML = items.map((it, k) => `<div class="li" data-k="${k}"><i style="background:${it.color}"></i><span>${ICON[it.label] || ''} ${esc(it.label)}</span><span class="v num">${won(it.value)}</span><span class="p num">${(it.value / tot * 100).toFixed(1)}%</span></div>`).join('');
+      const sel = () => pick && pick.ym === cur ? items.findIndex(it => it.label === pick.label) : -1;
+      const ch = donut(d, items, { center: man(tot), sub: '지출', pct: true, onHover: k => { const s = sel(); lg.querySelectorAll('.li').forEach((li, i) => li.classList.toggle('hl', i === (k ?? (s >= 0 ? s : null)))); if (k == null && s >= 0) setTimeout(() => ch.highlight(s)); } });
+      // 분류를 누르면 그 분류의 세부 내역 (그 밖 = 작은 분류들 합친 것)
+      const others = cats.slice(PAL.length - 1).map(x => x[0]);
+      const show = k => {
+        const box = $('#bkCatDetail'); if (!box) return;
+        if (k < 0) { pick = null; box.innerHTML = ''; ch.highlight(null); return; }
+        const it = items[k]; pick = { ym: cur, label: it.label };
+        const want = it.label === '그 밖' && cats.length > PAL.length ? others : [it.label];
+        const rows = l.filter(e => kindOf(e) === 'out' && want.includes(e.cat));
+        box.innerHTML = `<div class="bkcat"><div class="chead"><h3 class="sub">${ICON[it.label] || ''} ${esc(it.label)} <small class="mut">${rows.length}건 · ${won(it.value)}</small></h3><button class="txt" data-catclose>닫기 ✕</button></div>${list(rows, true)}</div>`;
+        ch.highlight(k);
+      };
+      lg.innerHTML = items.map((it, k) => `<div class="li" role="button" tabindex="0" data-k="${k}"><i style="background:${it.color}"></i><span>${ICON[it.label] || ''} ${esc(it.label)}</span><span class="v num">${won(it.value)}</span><span class="p num">${(it.value / tot * 100).toFixed(1)}%</span></div>`).join('');
       lg.querySelectorAll('.li').forEach(li => { li.onpointerenter = () => ch.highlight(+li.dataset.k); li.onpointerleave = () => ch.highlight(null); });
+      const toggle = k => show(sel() === k ? -1 : k);
+      lg.onclick = ev => { const li = ev.target.closest('.li'); if (li) toggle(+li.dataset.k); };
+      lg.onkeydown = ev => { const li = ev.target.closest('.li'); if (li && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); toggle(+li.dataset.k); } };
+      d.onclick = ev => { const p = ev.target.closest('path[data-k]'); if (p) toggle(+p.dataset.k); };
+      $('#bkCatDetail').onclick = ev => { if (ev.target.closest('[data-catclose]')) show(-1); };
+      const s0 = sel(); if (s0 >= 0) show(s0); else pick = null;
     });
   } else {
     const ms = [...Array(12)].map((_, i) => `${yr}-${pad(i + 1)}`), yl = E.filter(e => e.date?.startsWith(String(yr)));
@@ -121,7 +140,7 @@ export function render(el) {
       <div class="card"><h2>분류별 1년 합계</h2>${catTable(yl)}</div>`;
     setTimeout(() => { const b = $('#bkBars'), a = $('#bkArea'), h = $('#bkHist'); if (b) bars(b, ms.map(m => ({ label: +m.slice(5) + '', title: `${+m.slice(5)}월`, y: sum(ofYm(E, m)) })), { pos: '#2fcf85' }); if (a) area(a, cum, { color: '#2fcf85' }); if (h) area(h, hist); });
   }
-  el.innerHTML = head + joinCard() + body + homeCard() + `<p class="mut sm">${S().withSol ? '쏠쏠 부수입(내 기록)도 수입에 함께 넣어 계산해요.' : '쏠쏠 부수입은 따로 계산해요.'} <button class="txt" data-act="bkSol">${S().withSol ? '빼고 보기' : '합쳐 보기'}</button>${mine.length ? '' : ' · 첫 기록을 남겨 보세요.'} · <a href="${BOOK_AI_URL}" target="_blank" rel="noopener">Claude에게 묻기(웹) ›</a></p>
+  el.innerHTML = head + joinCard() + body + homeCard() + tail + `<p class="mut sm">${S().withSol ? '쏠쏠 부수입(내 기록)도 수입에 함께 넣어 계산해요.' : '쏠쏠 부수입은 따로 계산해요.'} <button class="txt" data-act="bkSol">${S().withSol ? '빼고 보기' : '합쳐 보기'}</button>${mine.length ? '' : ' · 첫 기록을 남겨 보세요.'} · <a href="${BOOK_AI_URL}" target="_blank" rel="noopener">Claude에게 묻기(웹) ›</a></p>
     <button class="fab pri" data-act="bkAdd" aria-label="가계부 기록 추가">＋ 기록</button>`;
   el.querySelector('.hero')?.insertAdjacentHTML('afterend', aiCard());
   homeCharts();
