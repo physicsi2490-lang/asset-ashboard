@@ -1,6 +1,6 @@
 // 가계부 빠른 입력: 캡처 사진 글자 읽기(기기 안에서, 무료) + 적거나 말한 글·카드 문자 정리 → 확인 한 번으로 저장.
 // AI 서비스나 복사·붙여넣기 없이 앱 안에서 끝나요. 사진 글자 읽기는 Tesseract.js(오픈소스)를 vendor/ocr 에 넣어 씁니다.
-import { today, addDays, uid, esc, won } from './util.js?v=202612171630';
+import { today, addDays, uid, esc, won } from './util.js?v=202612171640';
 
 /* ---------- 분류 추측 (가게 이름·낱말) ---------- */
 const OUTK = [
