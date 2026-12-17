@@ -311,7 +311,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .yrf{display:flex;flex-wrap:wrap;gap:4px 5px;align-items:center;font-size:13px}
 .yrf input,.yrf select{padding:6px 8px;font-size:14px;min-height:0;width:auto}
 .yrv select[data-pf=lot]{max-width:100%;margin-top:4px;padding:5px 6px;font-size:13px}
-.yrf input[data-pf=yen]{width:5.6em}.yrf input[data-pf=rate]{width:4.6em}.yrf input[data-pf=date]{width:9.5em}
+.yrf input[data-pf=yen]{width:5.6em}.yrf input[data-upf=usd]{width:5.6em}.yrf input[data-upf=rate]{width:5.2em}.yrf input[data-upf=date]{width:9.5em}.yrf input[data-pf=rate]{width:4.6em}.yrf input[data-pf=date]{width:9.5em}
 /* 기록 창 (사진·말·글) */
 .capgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .captile{display:grid;justify-items:center;align-content:center;gap:3px;min-height:104px;padding:12px 8px;border-radius:16px;background:var(--card2);border:1px solid var(--line);color:var(--ink);text-align:center;cursor:pointer;font:inherit}
@@ -355,7 +355,7 @@ input.filled{border-color:var(--gold2)!important;box-shadow:0 0 0 2px rgba(243,2
 .subrow .grp{grid-column:1/-1;font-size:12.5px;color:var(--mut);font-weight:700;margin-top:2px}
 /* 엔화 맨 위 실시간 환율 */
 .ylive .chead{margin-bottom:0}.ylive .fig small{font-size:.42em;margin-left:4px;-webkit-text-fill-color:var(--sub)}
-.ylive .split3{margin-top:14px}.ylive [data-act=yenLiveRe]{font-size:20px;padding:4px 8px}
+.ylive .split3{margin-top:14px}.ylive [data-act=yenLiveRe],.ylive [data-act=usdLiveRe]{font-size:20px;padding:4px 8px}
 .yalert{display:flex;flex-direction:column;gap:2px;margin-top:12px;padding:12px 14px;border-radius:12px;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);animation:ypulse 1.6s ease-in-out 3}
 .yalert.sell{--c:var(--s2)}.yalert.buy{--c:var(--s1)}.yalert small{color:var(--sub)}
 @keyframes ypulse{50%{background:color-mix(in srgb,var(--c) 34%,transparent)}}
