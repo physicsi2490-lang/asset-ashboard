@@ -1,14 +1,14 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612171650';
-import * as db from './db.js?v=202612171650';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612171650';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612171650';
-import * as yen from './yen.js?v=202612171650';
-import * as usd from './usd.js?v=202612171650';
-import * as ipo from './ipo.js?v=202612171650';
-import * as sol from './sol.js?v=202612171650';
-import * as book from './book.js?v=202612171650';
-import * as stk from './stocks.js?v=202612171650';
-import * as reorder from './reorder.js?v=202612171650';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612171700';
+import * as db from './db.js?v=202612171700';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612171700';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612171700';
+import * as yen from './yen.js?v=202612171700';
+import * as usd from './usd.js?v=202612171700';
+import * as ipo from './ipo.js?v=202612171700';
+import * as sol from './sol.js?v=202612171700';
+import * as book from './book.js?v=202612171700';
+import * as stk from './stocks.js?v=202612171700';
+import * as reorder from './reorder.js?v=202612171700';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -218,7 +218,7 @@ function acctSheet(id) {
       else { delete o.holdings; delete o.cash; o.value = num(fd.get('value')); }
       closeSheet(); await db.put('accounts', o); stk.requestPrices(holdings);
       const wait = holdings.filter(h => !db.get('prices', h.code)?.price).length;
-      toast(!holdings.length ? '저장했어요' : wait ? '저장했어요. 새 종목 시세는 다음 자동 업데이트(6·10·13·16시) 때 채워져요' : '저장했어요. 시세는 하루 몇 번 자동으로 바뀌어요');
+      toast(!holdings.length ? '저장했어요' : wait ? '저장했어요. 새 종목 가격은 평일 장 마감 뒤(오후 4시쯤) 종가로 채워져요' : '저장했어요. 평가금액은 매일 장 마감 뒤 종가로 바뀌어요');
     });
   const f = $('#sForm'), sync = () => { const st = f.cat.value === 'stock', hasRows = st && [...f.querySelectorAll('[name=h_code]')].some(i => i.value.trim()); f.querySelector('.stockbox').hidden = !st; f.querySelector('.valbox').hidden = st && (hasRows || !legacy); };
   f.oninput = e => { sync(); const i = e?.target; if (i?.name === 'h_code') { const box = i.parentElement.querySelector('.sugg'), h = stk.suggestHtml(i.value); box.innerHTML = h; box.hidden = !h; } };
