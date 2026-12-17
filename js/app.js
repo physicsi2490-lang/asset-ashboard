@@ -1,14 +1,14 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612171640';
-import * as db from './db.js?v=202612171640';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612171640';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612171640';
-import * as yen from './yen.js?v=202612171640';
-import * as usd from './usd.js?v=202612171640';
-import * as ipo from './ipo.js?v=202612171640';
-import * as sol from './sol.js?v=202612171640';
-import * as book from './book.js?v=202612171640';
-import * as stk from './stocks.js?v=202612171640';
-import * as reorder from './reorder.js?v=202612171640';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612171650';
+import * as db from './db.js?v=202612171650';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612171650';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612171650';
+import * as yen from './yen.js?v=202612171650';
+import * as usd from './usd.js?v=202612171650';
+import * as ipo from './ipo.js?v=202612171650';
+import * as sol from './sol.js?v=202612171650';
+import * as book from './book.js?v=202612171650';
+import * as stk from './stocks.js?v=202612171650';
+import * as reorder from './reorder.js?v=202612171650';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -88,7 +88,12 @@ const syncLater = () => { if (!cloudReady && db.storeMode() !== 'local') return;
 db.onChange(n => { if (n === 'settings') applyNav(); later(); if (n === 'accounts' || n === 'yenLots' || n === 'yenRates' || n === 'usdLots' || n === 'usdRates' || n === 'prices') snapshot(); if (n === 'yenLots' || n === 'usdLots' || n === 'ipos') syncLater(); });
 
 /* ---------- 홈 ---------- */
+// 홈 카드 순서 (기본: 공모주/쏠쏠/엔화/달러). 길게 눌러 끌면 settings/ui.home 에 저장돼요
+const HOME_CARDS = ['ipo', 'sol', 'yen', 'usd'];
+function homeOrder() { const o = (uiSet().home || []).filter(k => HOME_CARDS.includes(k)); return [...o, ...HOME_CARDS.filter(k => !o.includes(k))]; }
+let homeSortOn = false;
 function renderHome(el) {
+  if (!homeSortOn) { homeSortOn = true; reorder.enable(el, ids => db.put('settings', { ...uiSet(), id: 'ui', home: ids }), { sel: '#homeMods > a[data-sort]', axis: c => getComputedStyle(c.parentElement).gridTemplateColumns.split(' ').length > 1 ? 'x' : 'y' }); }
   const n = netWorth(), hist = db.all('history').sort((a, b) => a.id.localeCompare(b.id)).map(h => ({ ym: h.id, y: h.net }));
   const y = yen.calc(), u = usd.calc(), I = ipo.summary(), Sl = sol.summary(), up = ipo.upcoming(10).slice(0, 5);
   const prev = hist.length > 1 ? hist[hist.length - 2] : null;
@@ -97,12 +102,12 @@ function renderHome(el) {
   <div class="card hero"><span class="lab">올해 재테크로 번 돈</span><div class="fig num ${pn(Sl.yearNet)}">${signed(Sl.yearNet)}</div>
     <div class="delta">이번 달 <b class="${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b> · 공모주·엔화·달러·부수입을 모두 더한 금액이에요.</div>
     <div class="split3"><div><small>엔화 평가</small><b class="num ${pn(y.unreal)}">${y.openYen ? signed(y.unreal) : '보유 없음'}</b></div><div><small>진행 공모주</small><b class="num">${I.active}종목</b></div><div><small>열흘 안 일정</small><b class="num">${up.length}건</b></div></div></div>
-  <div class="modules">
-    <a class="card mod" href="#yen"><span class="tag" style="--c:var(--s3)">엔화 환테크</span><b class="num">${y.openYen ? won(y.value) : '보유 없음'}</b><small class="mut">${y.openYen ? `¥${Math.round(y.openYen).toLocaleString()} · 평가 <span class="${pn(y.unreal)}">${signed(y.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(y.yearReal)}">${signed(y.yearReal)}</span></small></a>
-    <a class="card mod" href="#usd"><span class="tag" style="--c:#5f7fd6">달러 환테크</span><b class="num">${u.openUsd ? won(u.value) : '보유 없음'}</b><small class="mut">${u.openUsd ? `$${u.openUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} · 평가 <span class="${pn(u.unreal)}">${signed(u.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(u.yearReal)}">${signed(u.yearReal)}</span></small></a>
-    <a class="card mod" href="#ipo"><span class="tag" style="--c:var(--s2)">공모주</span><b class="num ${pn(I.yearNet)}">${signed(I.yearNet)}</b><small class="mut">올해 순수익 ${I.yearCount}종목 · 진행 중 ${I.active}종목 · 가용 ${man(I.avail)}원</small></a>
-    <a class="card mod" href="#sol"><span class="tag" style="--c:var(--s7)">쏠쏠</span><b class="num ${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b><small class="mut">이번 달 가족 부수입 · 올해 ${signed(Sl.yearNet)}</small></a>
-  </div>
+  <div class="modules" id="homeMods">${homeOrder().map(k => ({
+    ipo: `<a class="card mod" draggable="false" data-sort="ipo" href="#ipo"><span class="tag" style="--c:var(--s2)">공모주</span><b class="num ${pn(I.yearNet)}">${signed(I.yearNet)}</b><small class="mut">올해 순수익 ${I.yearCount}종목 · 진행 중 ${I.active}종목 · 가용 ${man(I.avail)}원</small></a>`,
+    sol: `<a class="card mod" draggable="false" data-sort="sol" href="#sol"><span class="tag" style="--c:var(--s7)">쏠쏠</span><b class="num ${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b><small class="mut">이번 달 가족 부수입 · 올해 ${signed(Sl.yearNet)}</small></a>`,
+    yen: `<a class="card mod" draggable="false" data-sort="yen" href="#yen"><span class="tag" style="--c:var(--s3)">엔화 환테크</span><b class="num">${y.openYen ? won(y.value) : '보유 없음'}</b><small class="mut">${y.openYen ? `¥${Math.round(y.openYen).toLocaleString()} · 평가 <span class="${pn(y.unreal)}">${signed(y.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(y.yearReal)}">${signed(y.yearReal)}</span></small></a>`,
+    usd: `<a class="card mod" draggable="false" data-sort="usd" href="#usd"><span class="tag" style="--c:#5f7fd6">달러 환테크</span><b class="num">${u.openUsd ? won(u.value) : '보유 없음'}</b><small class="mut">${u.openUsd ? `$${u.openUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} · 평가 <span class="${pn(u.unreal)}">${signed(u.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(u.yearReal)}">${signed(u.yearReal)}</span></small></a>`
+  })[k]).join('')}</div>
   <div class="grid2">
     <div class="card"><div class="chead"><h2>다가오는 공모주 일정</h2><a class="sm" href="#ipo">전체 ›</a></div>${up.length ? up.map(e => `<div class="ev"><span class="dot" style="background:${e.c}"></span><div class="grow"><b>${esc(e.i.name)}</b> <span class="mut sm">${e.t}</span></div><span class="when">${md(e.d)}</span></div>`).join('') : '<div class="none">열흘 안에 잡힌 일정이 없어요.</div>'}</div>
     <div class="card"><div class="chead"><h2>월별 부수입</h2><span class="mut sm">${new Date().getFullYear()}년 · 쏠쏠 장부 기준</span></div><div id="sideBars" class="chart"></div></div>
