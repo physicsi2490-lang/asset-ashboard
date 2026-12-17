@@ -246,6 +246,8 @@ html.noai .ai{display:none!important}
 .acct:has(.grip) > .item{padding-right:44px}
 .grip{position:absolute;right:4px;top:0;height:62px;width:36px;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:18px;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;opacity:.7}
 .acct.dragging{position:relative;z-index:20;transition:none}
+#homeMods > a{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#homeMods > a.dragging{position:relative;z-index:20;transition:none;box-shadow:0 12px 30px rgba(0,0,0,.5);outline:2px solid #d9b26a}
 .acct.dragging > .item{box-shadow:0 12px 30px rgba(0,0,0,.5);outline:2px solid #d9b26a;transform:scale(1.02)}
 body.sorting{-webkit-user-select:none;user-select:none}
 html:not(.noai) .noai-only{display:none!important}
