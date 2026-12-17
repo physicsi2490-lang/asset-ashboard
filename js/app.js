@@ -1,19 +1,20 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612161420';
-import * as db from './db.js?v=202612161420';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612161420';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612161420';
-import * as yen from './yen.js?v=202612161420';
-import * as ipo from './ipo.js?v=202612161420';
-import * as sol from './sol.js?v=202612161420';
-import * as book from './book.js?v=202612161420';
-import * as stk from './stocks.js?v=202612161420';
-import * as reorder from './reorder.js?v=202612161420';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612171630';
+import * as db from './db.js?v=202612171630';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612171630';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612171630';
+import * as yen from './yen.js?v=202612171630';
+import * as usd from './usd.js?v=202612171630';
+import * as ipo from './ipo.js?v=202612171630';
+import * as sol from './sol.js?v=202612171630';
+import * as book from './book.js?v=202612171630';
+import * as stk from './stocks.js?v=202612171630';
+import * as reorder from './reorder.js?v=202612171630';
 
 const CATS = [
-  { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' },
+  { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
   { id: 'realty', label: '부동산', hex: '#d28e05' }, { id: 'pension', label: '연금·보험', hex: '#e24d8b' }, { id: 'crypto', label: '코인', hex: '#0aac23' }, { id: 'etc', label: '기타', hex: '#9887ef' },
 ];
-const ACCT_CATS = [...CATS.filter(c => c.id !== 'yen'), { id: 'debt', label: '대출·부채', hex: '#eb6263' }];
+const ACCT_CATS = [...CATS.filter(c => c.id !== 'yen' && c.id !== 'usd'), { id: 'debt', label: '대출·부채', hex: '#eb6263' }];
 /** 자산 주인: 나 / 엄마 / 아빠. owner 가 없는 예전 계좌는 '나' 것이에요 */
 const OWNERS = [['me', '나'], ['mom', '엄마'], ['dad', '아빠']];
 const ownerOf = a => OWNERS.some(o => o[0] === a.owner) ? a.owner : 'me';
@@ -26,6 +27,7 @@ function netWorth(owner = 'me') {
   const by = Object.fromEntries(CATS.map(c => [c.id, 0])); let debt = 0;
   for (const a of db.all('accounts').filter(a => owner === 'all' || ownerOf(a) === owner)) { if (a.cat === 'debt') debt += num(a.value); else by[a.cat in by ? a.cat : 'etc'] += stk.acctValue(a); }
   const y = yen.calc(); if (owner === 'me' || owner === 'all') by.yen += y.openYen > 0 ? y.value : 0;
+  const u = usd.calc(); if (owner === 'me' || owner === 'all') by.usd += u.openUsd > 0 ? u.value : 0;
   const assets = Object.values(by).reduce((a, b) => a + b, 0);
   return { by, assets, debt, net: assets - debt };
 }
@@ -40,7 +42,7 @@ function snapshot() {
 }
 
 /* ---------- 라우팅 ---------- */
-const VIEWS = ['home', 'assets', 'yen', 'ipo', 'sol', 'book', 'settings'];
+const VIEWS = ['home', 'assets', 'yen', 'usd', 'ipo', 'sol', 'book', 'settings'];
 let view = 'home';
 function route() {
   if (location.hash.startsWith('#homejoin=')) { sessionStorage.setItem('homeJoin', location.hash.slice(10)); history.replaceState(null, '', '#book'); }
@@ -50,13 +52,19 @@ function route() {
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === view));
   render(true); scrollTo({ top: 0 });
   if (view === 'yen') yen.refreshLive(); // 엔화 환율은 엔화 탭에 들어올 때만 새로 받아요
+  if (view === 'usd') usd.refreshLive(); // 달러도 같은 방식
 }
 addEventListener('hashchange', route);
 
 /* ---------- 아래 탭: 보이기/숨기기, 길게 눌러 자리 바꾸기 (계정마다 settings/ui 에 저장) ---------- */
-const TABS = [['home', '홈'], ['yen', '엔화'], ['ipo', '공모주'], ['sol', '쏠쏠'], ['book', '가계부'], ['assets', '자산']];
+const TABS = [['home', '홈'], ['yen', '엔화'], ['usd', '달러'], ['ipo', '공모주'], ['sol', '쏠쏠'], ['book', '가계부'], ['assets', '자산']];
 const uiSet = () => db.get('settings', 'ui') || {};
-function tabOrder() { const o = (uiSet().tabs || []).filter(t => TABS.some(x => x[0] === t)); return [...o, ...TABS.map(x => x[0]).filter(t => !o.includes(t))]; }
+function tabOrder() {
+  const o = (uiSet().tabs || []).filter(t => TABS.some(x => x[0] === t));
+  // 새로 생긴 탭(예: 달러)은 기본 순서에서 바로 앞 탭 뒤에 끼워 넣어요
+  TABS.forEach(([t], i) => { if (o.includes(t)) return; const prev = i ? o.indexOf(TABS[i - 1][0]) : -1; o.splice(prev >= 0 ? prev + 1 : o.length, 0, t); });
+  return o;
+}
 function applyNav() {
   const nav = $('#nav'), hide = new Set(uiSet().hide || []), last = nav.querySelector('a[data-t=settings]');
   for (const t of tabOrder()) { const a = nav.querySelector(`a[data-t=${t}]`); if (!a) continue; a.dataset.sort = t; a.hidden = t !== 'home' && hide.has(t); nav.insertBefore(a, last); }
@@ -67,7 +75,7 @@ function render(force) {
   if (!force && document.activeElement?.matches?.('section input, section textarea, section select')) { pendingRender = true; return; }
   $('#todayLabel').textContent = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
   const el = $(`section[data-v=${view}]`);
-  ({ home: renderHome, assets: renderAssets, yen: yen.render, ipo: ipo.render, sol: sol.render, book: book.render, settings: renderSettings })[view](el);
+  ({ home: renderHome, assets: renderAssets, yen: yen.render, usd: usd.render, ipo: ipo.render, sol: sol.render, book: book.render, settings: renderSettings })[view](el);
 }
 let pendingRender = false;
 document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && !document.activeElement?.matches?.('section input, section textarea, section select')) { pendingRender = false; render(); } }, 50));
@@ -75,20 +83,21 @@ const sheetObs = new MutationObserver(() => { if ($('#sheet').hidden) later(); }
 let rT; const later = () => { clearTimeout(rT); rT = setTimeout(() => render(), 60); };
 let syT, cloudReady = false;
 const syncLater = () => { if (!cloudReady && db.storeMode() !== 'local') return; clearTimeout(syT); syT = setTimeout(() => sol.autoSync(ipo.summary().sold), 2500); };
-db.onChange(n => { if (n === 'settings') applyNav(); later(); if (n === 'accounts' || n === 'yenLots' || n === 'yenRates' || n === 'prices') snapshot(); if (n === 'yenLots' || n === 'ipos') syncLater(); });
+db.onChange(n => { if (n === 'settings') applyNav(); later(); if (n === 'accounts' || n === 'yenLots' || n === 'yenRates' || n === 'usdLots' || n === 'usdRates' || n === 'prices') snapshot(); if (n === 'yenLots' || n === 'usdLots' || n === 'ipos') syncLater(); });
 
 /* ---------- 홈 ---------- */
 function renderHome(el) {
   const n = netWorth(), hist = db.all('history').sort((a, b) => a.id.localeCompare(b.id)).map(h => ({ ym: h.id, y: h.net }));
-  const y = yen.calc(), I = ipo.summary(), Sl = sol.summary(), up = ipo.upcoming(10).slice(0, 5);
+  const y = yen.calc(), u = usd.calc(), I = ipo.summary(), Sl = sol.summary(), up = ipo.upcoming(10).slice(0, 5);
   const prev = hist.length > 1 ? hist[hist.length - 2] : null;
   const items = CATS.map(c => ({ label: c.label, value: Math.max(0, n.by[c.id]), color: c.hex })).filter(x => x.value > 0);
   el.innerHTML = moveCard() + `
   <div class="card hero"><span class="lab">올해 재테크로 번 돈</span><div class="fig num ${pn(Sl.yearNet)}">${signed(Sl.yearNet)}</div>
-    <div class="delta">이번 달 <b class="${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b> · 공모주·엔화·부수입을 모두 더한 금액이에요.</div>
+    <div class="delta">이번 달 <b class="${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b> · 공모주·엔화·달러·부수입을 모두 더한 금액이에요.</div>
     <div class="split3"><div><small>엔화 평가</small><b class="num ${pn(y.unreal)}">${y.openYen ? signed(y.unreal) : '보유 없음'}</b></div><div><small>진행 공모주</small><b class="num">${I.active}종목</b></div><div><small>열흘 안 일정</small><b class="num">${up.length}건</b></div></div></div>
   <div class="modules">
     <a class="card mod" href="#yen"><span class="tag" style="--c:var(--s3)">엔화 환테크</span><b class="num">${y.openYen ? won(y.value) : '보유 없음'}</b><small class="mut">${y.openYen ? `¥${Math.round(y.openYen).toLocaleString()} · 평가 <span class="${pn(y.unreal)}">${signed(y.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(y.yearReal)}">${signed(y.yearReal)}</span></small></a>
+    <a class="card mod" href="#usd"><span class="tag" style="--c:#5f7fd6">달러 환테크</span><b class="num">${u.openUsd ? won(u.value) : '보유 없음'}</b><small class="mut">${u.openUsd ? `$${u.openUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} · 평가 <span class="${pn(u.unreal)}">${signed(u.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(u.yearReal)}">${signed(u.yearReal)}</span></small></a>
     <a class="card mod" href="#ipo"><span class="tag" style="--c:var(--s2)">공모주</span><b class="num ${pn(I.yearNet)}">${signed(I.yearNet)}</b><small class="mut">올해 순수익 ${I.yearCount}종목 · 진행 중 ${I.active}종목 · 가용 ${man(I.avail)}원</small></a>
     <a class="card mod" href="#sol"><span class="tag" style="--c:var(--s7)">쏠쏠</span><b class="num ${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b><small class="mut">이번 달 가족 부수입 · 올해 ${signed(Sl.yearNet)}</small></a>
   </div>
@@ -138,7 +147,7 @@ async function saveOrder(ids) { for (const [i, id] of ids.entries()) { const a =
 let reorderOn = false;
 function renderAssets(el) {
   if (!reorderOn) { reorder.enable(el, saveOrder); reorderOn = true; }
-  const n = netWorth(who), y = yen.calc(), showYen = who === 'me' || who === 'all';
+  const n = netWorth(who), y = yen.calc(), u = usd.calc(), showYen = who === 'me' || who === 'all';
   stk.ensurePrices(db.all('accounts').filter(stk.isStockAcct));
   const mine = db.all('accounts').filter(a => who === 'all' || ownerOf(a) === who), oname = k => OWNERS.find(o => o[0] === k)[1];
   const groups = ACCT_CATS.map(c => ({ c, list: mine.filter(a => a.cat === c.id).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || stk.acctValue(b) - stk.acctValue(a)) })).filter(g => g.list.length);
@@ -147,9 +156,10 @@ function renderAssets(el) {
   ${who === 'all' ? `<div class="whoSum">${OWNERS.map(([k, t]) => { const w = netWorth(k); return `<button type="button" class="card" data-who="${k}"><small>${t}</small><b class="num">${man(w.net)}원</b></button>`; }).join('')}</div>` : ''}
   <div class="kpis">${kpi((who === 'me' ? '' : who === 'all' ? '가족 ' : oname(who) + ' ') + '총자산', man(n.assets) + '원')}${kpi('부채', man(n.debt) + '원')}${kpi('순자산', man(n.net) + '원', '', 'gold')}</div>
   ${allocCard(n)}
-  <p class="mut sm">은행·증권·연금·부동산·대출을 계좌 단위로 적어 두세요. 금액을 고치면 이번 달 기록이 함께 갱신돼요. 엔화는 엔화 탭의 보유분이 자동으로 들어가고, 주식 계좌에 종목을 넣으면 시세가 자동으로 반영돼요. 계좌를 길게 누르거나 오른쪽 ⠿를 잡고 끌면 순서를 바꿀 수 있어요.</p>
+  <p class="mut sm">은행·증권·연금·부동산·대출을 계좌 단위로 적어 두세요. 금액을 고치면 이번 달 기록이 함께 갱신돼요. 엔화·달러는 각 탭의 보유분이 자동으로 들어가고, 주식 계좌에 종목을 넣으면 시세가 자동으로 반영돼요. 계좌를 길게 누르거나 오른쪽 ⠿를 잡고 끌면 순서를 바꿀 수 있어요.</p>
   ${groups.map(({ c, list }) => `<div class="group" id="grp-${c.id}"><h3><span>${esc(c.label)}</span><span class="num">${man(list.reduce((s, a) => s + stk.acctValue(a), 0))}원</span></h3>${list.map(a => `<div class="acct" data-sort="${esc(a.id)}"><button class="item" data-act="${stk.isStockAcct(a) ? 'toggleHold' : 'editAcct'}" data-id="${esc(a.id)}"${stk.isStockAcct(a) ? ` aria-expanded="${stk.open.has(a.id)}"` : ''}><span class="dot" style="background:${c.hex}"></span><span class="t"><b>${who === 'all' && ownerOf(a) !== 'me' ? `<span class="otag">${oname(ownerOf(a))}</span>` : ''}${esc(a.name)}</b><small>${stk.isStockAcct(a) ? `${a.holdings.length}종목 · ${stk.open.has(a.id) ? '접기 ▲' : '눌러서 자세히 ▼'}${a.memo ? ' · ' + esc(a.memo) : ''}` : esc(a.memo || '') + (a.updatedAt ? (a.memo ? ' · ' : '') + md(a.updatedAt) + ' 갱신' : '')}</small></span><span class="a num ${c.id === 'debt' ? 'neg' : ''}">${c.id === 'debt' ? '−' : ''}${won(stk.acctValue(a))}</span></button>${list.length > 1 ? '<span class="grip" aria-label="끌어서 순서 바꾸기">⠿</span>' : ''}${stk.isStockAcct(a) ? stk.holdingsHtml(a) : ''}</div>`).join('')}</div>`).join('')}
   ${showYen && y.openYen > 0 ? `<div class="group" id="grp-yen"><h3><span>엔화 (자동)</span><span class="num">${man(y.value)}원</span></h3><a class="item" href="#yen"><span class="dot" style="background:#00a888"></span><span class="t"><b>엔화 보유분</b><small>¥${Math.round(y.openYen).toLocaleString()} × ${y.cr ? y.cr.rate : '매수가'}원/100엔</small></span><span class="a num">${won(y.value)}</span></a></div>` : ''}
+  ${showYen && u.openUsd > 0 ? `<div class="group" id="grp-usd"><h3><span>달러 (자동)</span><span class="num">${man(u.value)}원</span></h3><a class="item" href="#usd"><span class="dot" style="background:#5f7fd6"></span><span class="t"><b>달러 보유분</b><small>$${u.openUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} × ${u.cr ? u.cr.rate : '매수가'}원/달러</small></span><span class="a num">${won(u.value)}</span></a></div>` : ''}
   ${!groups.length ? `<div class="card empty"><h3>${who === 'mom' || who === 'dad' ? oname(who) + ' 계좌를 추가해 보세요' : '계좌를 추가해 보세요'}</h3><p class="mut">예: 주거래 통장, 증권 계좌, 연금저축, 주택담보대출</p><button class="pri" data-act="addAcct">+ 첫 계좌 추가</button></div>` : ''}`;
   drawAlloc(n);
 }
@@ -211,7 +221,7 @@ function acctSheet(id) {
 /* ---------- 데이터 옮기기 (Claude 앱 → GitHub 앱) ---------- */
 const mv = { msg: '', out: '' };
 let hideWelcome = localStorage.getItem('hideWelcome') === '1';
-const isEmpty = () => !db.all('ipos').length && !db.all('yenLots').length && !db.all('solEntries').length;
+const isEmpty = () => !db.all('ipos').length && !db.all('yenLots').length && !db.all('usdLots').length && !db.all('solEntries').length;
 function moveCard() {
   if (db.storeMode() === 'cloud' && db.provider() === 'Firebase' && isEmpty() && !hideWelcome) return `<div class="card move"><h2>반가워요, ${esc(db.fbUser()?.name || '')}님 👋</h2>
     <p class="mut sm">여기는 내 재테크를 굴리는 곳이에요. 내 기록은 나만 볼 수 있어요.</p>

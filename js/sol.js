@@ -1,10 +1,11 @@
 // 쏠쏠: 가족 N잡 부수입 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612161420';
-import { esc, num, uid, today } from './util.js?v=202612161420';
-import { yenGain } from './yen.js?v=202612161420';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612161420';
-import { bars } from './charts.js?v=202612161420';
-import * as cap from './capture.js?v=202612161420';
+import * as db from './db.js?v=202612171630';
+import { esc, num, uid, today } from './util.js?v=202612171630';
+import { yenGain } from './yen.js?v=202612171630';
+import { usdGain } from './usd.js?v=202612171630';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612171630';
+import { bars } from './charts.js?v=202612171630';
+import * as cap from './capture.js?v=202612171630';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 export const CATS_OUT = ['기프티콘·상품 구매', '리셀 상품 구매', '공모주·투자 비용', '환전·송금 수수료', '통신비·가입비', '카드 실적용 결제', '배송·교통비', '생활 소비', '기타 지출'];
@@ -54,7 +55,7 @@ export function summary() {
 
 /* ---------- 자동 연동: 엔화 매도, 공모주 매도 → 쏠쏠 수입 ---------- */
 export async function autoSync(ipoSold) {
-  if (db.storeMode() === 'local' && !db.all('solEntries').length && !db.all('yenLots').length) return;
+  if (db.storeMode() === 'local' && !db.all('solEntries').length && !db.all('yenLots').length && !db.all('usdLots').length) return;
   const me = S().me, have = new Set(entries().map(e => e.id));
   // 매도를 취소했거나 지운 엔화 건의 자동 수입은 지워요 (쏠쏠에서 직접 고친 건 그대로)
   const sold = new Set(db.all('yenLots').filter(l => l.sellDate).map(l => 'yen-' + l.id));
@@ -67,6 +68,18 @@ export async function autoSync(ipoSold) {
       continue;
     }
     await db.put('solEntries', { id, who: me, date: l.sellDate, kind: 'in', cat: '환테크(엔화 등)', source: `토스 엔화 매도 · 100엔당 ${(+l.sellRate).toFixed(2)}원`, amount: amt, memo: `${Math.round(l.yen).toLocaleString('ko-KR')}엔 · 매수 ${l.buyRate} → 매도 ${l.sellRate} · 자동 연동`, created: Date.now(), auto: 'yen' });
+  }
+  // 달러도 엔화와 똑같이: 판 건의 차익을 쏠쏠 수입으로
+  const usold = new Set(db.all('usdLots').filter(l => l.sellDate).map(l => 'usd-' + l.id));
+  if (db.all('usdLots').length) for (const o of entries().filter(e => e.auto === 'usd' && e.who === me && !e.edited && !usold.has(e.id))) await db.del('solEntries', o.id);
+  for (const l of db.all('usdLots').filter(l => l.sellDate)) {
+    const id = 'usd-' + l.id, amt = usdGain(l);
+    if (have.has(id)) {
+      const o = entries().find(e => e.id === id);
+      if (o && o.auto === 'usd' && !o.edited && (o.amount !== amt || o.date !== l.sellDate)) await db.put('solEntries', { ...o, amount: amt, date: l.sellDate });
+      continue;
+    }
+    await db.put('solEntries', { id, who: me, date: l.sellDate, kind: 'in', cat: '환테크(엔화 등)', source: `토스 달러 매도 · 1달러당 ${(+l.sellRate).toFixed(2)}원`, amount: amt, memo: `$${(+l.usd).toFixed(2)} · 매수 ${l.buyRate} → 매도 ${l.sellRate} · 자동 연동`, created: Date.now(), auto: 'usd' });
   }
   for (const { i, r } of ipoSold || []) {
     const id = 'ipo-' + i.id; if (i.virtual || !r.sh) continue;
