@@ -1,14 +1,14 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612171630';
-import * as db from './db.js?v=202612171630';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612171630';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612171630';
-import * as yen from './yen.js?v=202612171630';
-import * as usd from './usd.js?v=202612171630';
-import * as ipo from './ipo.js?v=202612171630';
-import * as sol from './sol.js?v=202612171630';
-import * as book from './book.js?v=202612171630';
-import * as stk from './stocks.js?v=202612171630';
-import * as reorder from './reorder.js?v=202612171630';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612171640';
+import * as db from './db.js?v=202612171640';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612171640';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612171640';
+import * as yen from './yen.js?v=202612171640';
+import * as usd from './usd.js?v=202612171640';
+import * as ipo from './ipo.js?v=202612171640';
+import * as sol from './sol.js?v=202612171640';
+import * as book from './book.js?v=202612171640';
+import * as stk from './stocks.js?v=202612171640';
+import * as reorder from './reorder.js?v=202612171640';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -57,10 +57,12 @@ function route() {
 addEventListener('hashchange', route);
 
 /* ---------- 아래 탭: 보이기/숨기기, 길게 눌러 자리 바꾸기 (계정마다 settings/ui 에 저장) ---------- */
-const TABS = [['home', '홈'], ['yen', '엔화'], ['usd', '달러'], ['ipo', '공모주'], ['sol', '쏠쏠'], ['book', '가계부'], ['assets', '자산']];
+// 기본 순서 (사용자 요청 2026-12-17): 홈/가계부/쏠쏠/엔화/달러/공모주/자산
+const TABS = [['home', '홈'], ['book', '가계부'], ['sol', '쏠쏠'], ['yen', '엔화'], ['usd', '달러'], ['ipo', '공모주'], ['assets', '자산']];
+const TABS_V = 2; // 이 숫자보다 예전에 저장된 순서는 한 번 버리고 기본 순서로 맞춰요
 const uiSet = () => db.get('settings', 'ui') || {};
 function tabOrder() {
-  const o = (uiSet().tabs || []).filter(t => TABS.some(x => x[0] === t));
+  const o = ((uiSet().tabsV || 0) >= TABS_V ? uiSet().tabs || [] : []).filter(t => TABS.some(x => x[0] === t));
   // 새로 생긴 탭(예: 달러)은 기본 순서에서 바로 앞 탭 뒤에 끼워 넣어요
   TABS.forEach(([t], i) => { if (o.includes(t)) return; const prev = i ? o.indexOf(TABS[i - 1][0]) : -1; o.splice(prev >= 0 ? prev + 1 : o.length, 0, t); });
   return o;
@@ -69,7 +71,7 @@ function applyNav() {
   const nav = $('#nav'), hide = new Set(uiSet().hide || []), last = nav.querySelector('a[data-t=settings]');
   for (const t of tabOrder()) { const a = nav.querySelector(`a[data-t=${t}]`); if (!a) continue; a.dataset.sort = t; a.hidden = t !== 'home' && hide.has(t); nav.insertBefore(a, last); }
 }
-reorder.enable($('#nav'), ids => db.put('settings', { ...uiSet(), id: 'ui', tabs: ids }), { sel: '#nav a[data-sort]', axis: () => matchMedia('(min-width: 900px)').matches ? 'y' : 'x' });
+reorder.enable($('#nav'), ids => db.put('settings', { ...uiSet(), id: 'ui', tabs: ids, tabsV: TABS_V }), { sel: '#nav a[data-sort]', axis: () => matchMedia('(min-width: 900px)').matches ? 'y' : 'x' });
 function render(force) {
   if (!force && !$('#sheet').hidden) return; // 입력 중에는 화면을 다시 그리지 않음
   if (!force && document.activeElement?.matches?.('section input, section textarea, section select')) { pendingRender = true; return; }
