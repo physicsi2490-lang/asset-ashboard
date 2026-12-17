@@ -1,6 +1,6 @@
 // 주식 계좌: 보유 종목(코드·수량·평균단가) + 예수금. 시세는 예약 작업이 shared/prices/items 에 넣어 줍니다.
-import * as db from './db.js?v=202612171650';
-import { esc, num } from './util.js?v=202612171650';
+import * as db from './db.js?v=202612171700';
+import { esc, num } from './util.js?v=202612171700';
 
 export const isKR = c => /^\d[0-9A-Z]{5}$/.test(c);
 export const norm = c => String(c || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -78,7 +78,7 @@ export const open = new Set();
 export function holdingsHtml(a) {
   const s = acctSummary(a);
   return `<div class="holds" data-holds="${esc(a.id)}"${open.has(a.id) ? '' : ' hidden'}>${a.holdings.map(h => { const q = quote(h), pl = q.krw - q.cost, pr = q.price ? (q.kr ? w(q.price) + '원' : '$' + q.price.toFixed(2)) : ''; return `<div class="hold"><span class="t"><b>${esc(q.name)}</b><small>${num(h.qty).toLocaleString('ko-KR')}주${pr ? ' · ' + pr : ''}${q.chg != null ? ` <span class="${cls(q.chg)}">${pc(q.chg)}</span>` : q.live ? '' : ' · 시세 대기'}</small></span><span class="a"><b class="num">${q.krw || q.live ? w(q.krw) : '—'}</b>${q.hasAvg && q.live ? `<small class="num ${cls(pl)}">${sg(pl)}</small>` : ''}</span></div>`; }).join('')}
-    <div class="hold foot"><small class="mut">${num(a.cash) ? `예수금 ${w(num(a.cash))}원 · ` : ''}${s.hasPl ? `평가손익 <b class="${cls(s.pl)}">${sg(s.pl)}원 (${pc(s.pct)})</b>` : '시세 자동 반영'}${s.at ? ` · ${ago(s.at)} 시세` : ''}${s.waiting ? ` · ${s.waiting}종목 시세 대기(다음 자동 업데이트 때 채워져요)` : ''}</small><button class="txt" data-act="editAcct" data-id="${esc(a.id)}">계좌 수정</button></div></div>`;
+    <div class="hold foot"><small class="mut">${num(a.cash) ? `예수금 ${w(num(a.cash))}원 · ` : ''}${s.hasPl ? `평가손익 <b class="${cls(s.pl)}">${sg(s.pl)}원 (${pc(s.pct)})</b>` : '시세 자동 반영'}${s.at ? ` · ${ago(s.at)} 종가` : ''}${s.waiting ? ` · ${s.waiting}종목 시세 대기(평일 오후 4시쯤 종가로 채워져요)` : ''}</small><button class="txt" data-act="editAcct" data-id="${esc(a.id)}">계좌 수정</button></div></div>`;
 }
 
 /** 입력 시트: 종목 줄 */
