@@ -3,7 +3,7 @@
 // - 그 밖(GitHub Pages 등)에서 firebase-config.js가 채워져 있으면: Firebase Firestore (users/<uid>/<이름>/<문서 id>), 구글 로그인
 // - 공모주 일정은 shared/ipo/feed (모두 함께 봄), 쏠쏠은 공유 중이면 books/<코드>/
 // - 둘 다 아니면: 이 브라우저(localStorage)
-import { firebaseConfig } from './firebase-config.js?v=202612171700';
+import { firebaseConfig } from './firebase-config.js?v=202612201500';
 export const LISTS = ['accounts', 'history', 'settings', 'yenLots', 'yenRates', 'usdLots', 'usdRates', 'ipos', 'ipoFeed', 'loans', 'brokers', 'solEntries', 'solMembers', 'solInbox', 'book', 'prices'];
 
 const LS = 'asset-dashboard-v2';
@@ -90,7 +90,7 @@ export async function wantPrice(code, market) {
 }
 async function connectFirebase(onStatus) {
   try {
-    F = await import('./fb.js?v=202612171700');
+    F = await import('./fb.js?v=202612201500');
     const app = F.initializeApp(firebaseConfig);
     fbAuth = F.getAuth(app);
     FS = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
@@ -102,9 +102,29 @@ async function connectFirebase(onStatus) {
       user = { email: u.email, uid: u.uid, name: u.displayName || (u.email || '').split('@')[0] || '친구' };
       const api = { set: (n, id, v) => F.setDoc(F.doc(FS, ...fbPath(n), id), v), del: (n, id) => F.deleteDoc(F.doc(FS, ...fbPath(n), id)) };
       subscribe(n => F.collection(FS, ...fbPath(n)), (q, ok, bad) => F.onSnapshot(q, ok, bad), api, onStatus, 'Firebase');
+      countMe();
       onChange(n => { if (n === 'settings') { useBook(get('settings', 'sol')?.book || null); useHome(get('settings', 'home')?.home || null); } });
     });
   } catch (e) { console.error(e); onStatus('error'); }
+}
+/* 가입자 수: stats/users {count} 숫자 하나만 모두가 읽어요. 누가 가입했는지는 보이지 않아요.
+   처음 로그인한 사람은 stats/users/joined/<uid> 표시를 남기면서 숫자를 1 올려요 (규칙이 한 사람당 한 번만 허용). */
+let members = null;
+export const memberCount = () => members;
+async function countMe() {
+  const sref = F.doc(FS, 'stats', 'users'), mref = F.doc(FS, 'stats', 'users', 'joined', user.uid), key = 'joined-' + user.uid;
+  F.onSnapshot(sref, d => { members = d.exists() ? d.data().count || 0 : 0; emit('stats'); }, () => { });
+  if (localStorage.getItem(key)) return;
+  for (let i = 0; i < 6; i++) {
+    try {
+      const m = await F.getDoc(mref);
+      if (m.exists()) break;
+      const s = await F.getDoc(sref), n = (s.exists() ? s.data().count || 0 : 0) + 1;
+      const b = F.writeBatch(FS); b.set(mref, { at: Date.now() }); b.set(sref, { count: n }); await b.commit();
+      break;
+    } catch (e) { if (i === 5) { console.error(e); return; } await new Promise(r => setTimeout(r, 400 + Math.random() * 1200)); }
+  }
+  localStorage.setItem(key, '1');
 }
 function useBook(b) {
   if (b === book) return;

@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function isBot() { return signedIn() && request.auth.token.email == 'gulyeo-bot@example.com'; }
+    function isBot() { return signedIn() && request.auth.token.get('email', '') == 'gulyeo-bot@example.com'; }
     // 자동 작업(엔화 알림, 쏠쏠 AI 연결)은 이 계정(앱 주인)의 데이터만 읽고 씁니다.
     function ownerUid() { return 'UWcK5RMnfTQnPYfxHeMhQjqJiNB2'; }
 
@@ -11,6 +11,27 @@ service cloud.firestore {
       allow read, write: if signedIn() && request.auth.uid == uid;
       allow read: if isBot() && uid == ownerUid();
       allow write: if isBot() && uid == ownerUid() && list in ['yenRates', 'settings', 'solInbox'];
+    }
+
+    // 가입자 수: 숫자(count) 하나만 로그인한 사람 누구나 읽기. 누가 가입했는지(joined/<uid>)는 본인 것만 확인 가능.
+    // 처음 들어온 사람이 자기 표시를 남길 때만 숫자를 정확히 1 올릴 수 있어요 (한 사람당 한 번).
+    match /stats/users {
+      function joinedPath(u) { return /databases/$(database)/documents/stats/users/joined/$(u); }
+      function bumpOk() {
+        return signedIn() && !isBot()
+          && request.resource.data.keys().hasOnly(['count'])
+          && !exists(joinedPath(request.auth.uid)) && existsAfter(joinedPath(request.auth.uid));
+      }
+      allow get: if signedIn();
+      allow create: if bumpOk() && request.resource.data.count == 1;
+      allow update: if bumpOk() && request.resource.data.count == resource.data.count + 1;
+      match /joined/{uid} {
+        function statsPath() { return /databases/$(database)/documents/stats/users; }
+        allow get: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn() && !isBot() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['at'])
+          && getAfter(statsPath()).data.count == (exists(statsPath()) ? get(statsPath()).data.count : 0) + 1;
+      }
     }
 
     // 모두 함께 보는 공모주 일정: 로그인한 사람은 읽기, 자동 작업만 쓰기

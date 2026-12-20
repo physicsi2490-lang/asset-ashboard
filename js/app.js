@@ -1,14 +1,14 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612171700';
-import * as db from './db.js?v=202612171700';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612171700';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612171700';
-import * as yen from './yen.js?v=202612171700';
-import * as usd from './usd.js?v=202612171700';
-import * as ipo from './ipo.js?v=202612171700';
-import * as sol from './sol.js?v=202612171700';
-import * as book from './book.js?v=202612171700';
-import * as stk from './stocks.js?v=202612171700';
-import * as reorder from './reorder.js?v=202612171700';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612201500';
+import * as db from './db.js?v=202612201500';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612201500';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612201500';
+import * as yen from './yen.js?v=202612201500';
+import * as usd from './usd.js?v=202612201500';
+import * as ipo from './ipo.js?v=202612201500';
+import * as sol from './sol.js?v=202612201500';
+import * as book from './book.js?v=202612201500';
+import * as stk from './stocks.js?v=202612201500';
+import * as reorder from './reorder.js?v=202612201500';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -102,6 +102,7 @@ function renderHome(el) {
   <div class="card hero"><span class="lab">올해 재테크로 번 돈</span><div class="fig num ${pn(Sl.yearNet)}">${signed(Sl.yearNet)}</div>
     <div class="delta">이번 달 <b class="${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b> · 공모주·엔화·달러·부수입을 모두 더한 금액이에요.</div>
     <div class="split3"><div><small>엔화 평가</small><b class="num ${pn(y.unreal)}">${y.openYen ? signed(y.unreal) : '보유 없음'}</b></div><div><small>진행 공모주</small><b class="num">${I.active}종목</b></div><div><small>열흘 안 일정</small><b class="num">${up.length}건</b></div></div></div>
+  ${db.memberCount() != null ? `<div class="card members"><span class="mico">👥</span><div class="grow"><small class="mut">굴려굴려에 가입한 사람</small><b class="num">${db.memberCount().toLocaleString()}명</b></div><span class="mut sm">함께 굴리는 중</span></div>` : ''}
   <div class="modules" id="homeMods">${homeOrder().map(k => ({
     ipo: `<a class="card mod" draggable="false" data-sort="ipo" href="#ipo"><span class="tag" style="--c:var(--s2)">공모주</span><b class="num ${pn(I.yearNet)}">${signed(I.yearNet)}</b><small class="mut">올해 순수익 ${I.yearCount}종목 · 진행 중 ${I.active}종목 · 가용 ${man(I.avail)}원</small></a>`,
     sol: `<a class="card mod" draggable="false" data-sort="sol" href="#sol"><span class="tag" style="--c:var(--s7)">쏠쏠</span><b class="num ${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b><small class="mut">이번 달 가족 부수입 · 올해 ${signed(Sl.yearNet)}</small></a>`,
