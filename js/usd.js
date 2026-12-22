@@ -1,10 +1,10 @@
 // 달러 환테크: 엔화 탭과 같은 방식. 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 1달러당 원.
-import * as db from './db.js?v=202612221130';
-import { esc, today, uid, num } from './util.js?v=202612221130';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612221130';
-import { showTip, hideTip } from './charts.js?v=202612221130';
-import { readTexts } from './quick.js?v=202612221130';
-import { parseToss } from './usdocr.js?v=202612221130';
+import * as db from './db.js?v=202612221140';
+import { esc, today, uid, num } from './util.js?v=202612221140';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612221140';
+import { showTip, hideTip } from './charts.js?v=202612221140';
+import { readTexts } from './quick.js?v=202612221140';
+import { parseToss } from './usdocr.js?v=202612221140';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
@@ -335,7 +335,7 @@ function renderReview() {
     return;
   }
   const open = db.all('usdLots').filter(l => !l.sellDate);
-  el.innerHTML = `<div class="card"><h2>읽은 거래 확인</h2><p class="mut sm">체크한 것만 저장돼요. 숫자가 틀리면 칸을 눌러 고쳐요.</p>${pending.map((p, i) => `<div class="item chk yrv"><input type="checkbox" data-upi="${i}" ${p.on ? 'checked' : ''} aria-label="저장"><span class="t"><span class="yrf"><select data-upf="type" data-i="${i}"><option value="buy"${p.type === 'buy' ? ' selected' : ''}>매수</option><option value="sell"${p.type === 'sell' ? ' selected' : ''}>매도</option></select><input <span>$</span><input data-upf="usd" data-i="${i}" inputmode="decimal" value="${c2(p.usd)}" aria-label="달러 수량"><input data-upf="rate" data-i="${i}" inputmode="decimal" value="${p.rate}" aria-label="환율"><span>원</span><input data-upf="date" data-i="${i}" type="date" value="${esc(p.date)}" aria-label="날짜"></span><small>${esc(p.time)}${p.dup ? ' · 이미 있음' : ''}${p.type === 'sell' ? `<br>판 매수 건 <select data-upf="lot" data-i="${i}">${[...open.map(l => [l.id, `${l.buyDate || '날짜 모름'} ${r2(l.buyRate)}원 ${usdF(l.usd)}`]), ...pending.map((q, qi) => q.type === 'buy' && q.on ? ['new:' + qi, `이번 캡처 ${q.date.slice(5)} ${r2(q.rate)}원 ${usdF(q.usd)}`] : null).filter(Boolean), ['infer', '매수 기록 없음 (산 금액을 10만원 단위로 추정)']].map(([v, t]) => `<option value="${esc(v)}"${v === p.lot ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}</small></span><span class="a num"><label class="sm mut">${p.type === 'sell' ? '받은 원화' : '낸 원화'}<input data-upf="krw" data-i="${i}" inputmode="numeric" value="${Math.round(p.krw || p.usd * p.rate).toLocaleString('ko-KR')}" style="width:7.2em;text-align:right"></label>${p.type === 'sell' ? (v => v == null ? '' : `<small class="${pn(v)}">차익 ${signedWon(v)}</small>`)(gainOf(p)) : ''}</span></div>`).join('')}
+  el.innerHTML = `<div class="card"><h2>읽은 거래 확인</h2><p class="mut sm">체크한 것만 저장돼요. 숫자가 틀리면 칸을 눌러 고쳐요.</p>${pending.map((p, i) => `<div class="item chk yrv"><input type="checkbox" data-upi="${i}" ${p.on ? 'checked' : ''} aria-label="저장"><span class="t"><span class="yrf"><select data-upf="type" data-i="${i}"><option value="buy"${p.type === 'buy' ? ' selected' : ''}>매수</option><option value="sell"${p.type === 'sell' ? ' selected' : ''}>매도</option></select><span>$</span><input data-upf="usd" data-i="${i}" inputmode="decimal" value="${c2(p.usd)}" aria-label="달러 수량"><input data-upf="rate" data-i="${i}" inputmode="decimal" value="${p.rate}" aria-label="환율"><span>원</span><input data-upf="date" data-i="${i}" type="date" value="${esc(p.date)}" aria-label="날짜"></span><small>${esc(p.time)}${p.dup ? ' · 이미 있음' : ''}${p.type === 'sell' ? `<br>판 매수 건 <select data-upf="lot" data-i="${i}">${[...open.map(l => [l.id, `${l.buyDate || '날짜 모름'} ${r2(l.buyRate)}원 ${usdF(l.usd)}`]), ...pending.map((q, qi) => q.type === 'buy' && q.on ? ['new:' + qi, `이번 캡처 ${q.date.slice(5)} ${r2(q.rate)}원 ${usdF(q.usd)}`] : null).filter(Boolean), ['infer', '매수 기록 없음 (산 금액을 10만원 단위로 추정)']].map(([v, t]) => `<option value="${esc(v)}"${v === p.lot ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}</small></span><span class="a num"><label class="sm mut">${p.type === 'sell' ? '받은 원화' : '낸 원화'}<input data-upf="krw" data-i="${i}" inputmode="numeric" value="${Math.round(p.krw || p.usd * p.rate).toLocaleString('ko-KR')}" style="width:7.2em;text-align:right"></label>${p.type === 'sell' ? (v => v == null ? '' : `<small class="${pn(v)}">차익 ${signedWon(v)}</small>`)(gainOf(p)) : ''}</span></div>`).join('')}
     <div class="row"><button class="pri" data-act="usdRevSave">선택한 거래 저장</button><button data-act="usdRevCancel">취소</button></div></div>`;
 }
 // 매도 건의 차익(수입) = 판 원화 − 그 달러를 살 때 낸 원화
