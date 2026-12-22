@@ -1,10 +1,10 @@
 // 달러 환테크: 엔화 탭과 같은 방식. 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 1달러당 원.
-import * as db from './db.js?v=202612201500';
-import { esc, today, uid, num } from './util.js?v=202612201500';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612201500';
-import { showTip, hideTip } from './charts.js?v=202612201500';
-import { readTexts } from './quick.js?v=202612201500';
-import { parseToss } from './usdocr.js?v=202612201500';
+import * as db from './db.js?v=202612221130';
+import { esc, today, uid, num } from './util.js?v=202612221130';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612221130';
+import { showTip, hideTip } from './charts.js?v=202612221130';
+import { readTexts } from './quick.js?v=202612221130';
+import { parseToss } from './usdocr.js?v=202612221130';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
@@ -266,7 +266,7 @@ function tradeSheet(id, mode) {
 }
 
 /* ---------- 토스 캡처 읽기 ---------- */
-let pending = [], ocrMsg = '';
+let pending = [], ocrMsg = '', rawTexts = [];
 async function readCaptures(files) {
   const st = $('#usdOcr'), sample = await db.sampleApi();
   if (!sample) return readLocal(files);
@@ -300,6 +300,7 @@ async function readLocal(files) {
     if (r.rate) cur = { rate: r.rate, date: today() };
     for (const x of r.list) { const k = [x.type, x.date, x.time, x.usd].join('|'); if (seen.has(k)) continue; seen.add(k); all.push(x); }
   }
+  rawTexts = all.length ? [] : texts; // 거래를 못 찾았으면 읽은 글자를 보여 줘요 (고칠 때 참고)
   await finishRead(all, cur, fail, true);
 }
 async function finishRead(all, cur, fail, local) {
@@ -327,7 +328,12 @@ function matchLots() {
 }
 function renderReview() {
   const el = $('#usdReview'); if (!el) return;
-  if (!pending.length) { el.innerHTML = ''; return; }
+  if (!pending.length) {
+    el.innerHTML = rawTexts.length ? `<div class="card"><h2>거래를 못 찾았어요</h2><p class="mut sm">캡처에서 읽은 글자예요. 「+ 직접 입력」으로 넣거나, 「글자 복사」를 눌러 Claude에게 보내 주시면 읽는 규칙을 고쳐 드려요.</p>
+      <textarea id="usdRaw" readonly rows="6">${esc(rawTexts.join('\n-----\n'))}</textarea>
+      <div class="row"><button type="button" data-act="usdTrade" class="pri">+ 직접 입력</button><button type="button" data-act="usdRawCopy">글자 복사</button><button type="button" data-act="usdRevCancel">닫기</button></div></div>` : '';
+    return;
+  }
   const open = db.all('usdLots').filter(l => !l.sellDate);
   el.innerHTML = `<div class="card"><h2>읽은 거래 확인</h2><p class="mut sm">체크한 것만 저장돼요. 숫자가 틀리면 칸을 눌러 고쳐요.</p>${pending.map((p, i) => `<div class="item chk yrv"><input type="checkbox" data-upi="${i}" ${p.on ? 'checked' : ''} aria-label="저장"><span class="t"><span class="yrf"><select data-upf="type" data-i="${i}"><option value="buy"${p.type === 'buy' ? ' selected' : ''}>매수</option><option value="sell"${p.type === 'sell' ? ' selected' : ''}>매도</option></select><input <span>$</span><input data-upf="usd" data-i="${i}" inputmode="decimal" value="${c2(p.usd)}" aria-label="달러 수량"><input data-upf="rate" data-i="${i}" inputmode="decimal" value="${p.rate}" aria-label="환율"><span>원</span><input data-upf="date" data-i="${i}" type="date" value="${esc(p.date)}" aria-label="날짜"></span><small>${esc(p.time)}${p.dup ? ' · 이미 있음' : ''}${p.type === 'sell' ? `<br>판 매수 건 <select data-upf="lot" data-i="${i}">${[...open.map(l => [l.id, `${l.buyDate || '날짜 모름'} ${r2(l.buyRate)}원 ${usdF(l.usd)}`]), ...pending.map((q, qi) => q.type === 'buy' && q.on ? ['new:' + qi, `이번 캡처 ${q.date.slice(5)} ${r2(q.rate)}원 ${usdF(q.usd)}`] : null).filter(Boolean), ['infer', '매수 기록 없음 (산 금액을 10만원 단위로 추정)']].map(([v, t]) => `<option value="${esc(v)}"${v === p.lot ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}</small></span><span class="a num"><label class="sm mut">${p.type === 'sell' ? '받은 원화' : '낸 원화'}<input data-upf="krw" data-i="${i}" inputmode="numeric" value="${Math.round(p.krw || p.usd * p.rate).toLocaleString('ko-KR')}" style="width:7.2em;text-align:right"></label>${p.type === 'sell' ? (v => v == null ? '' : `<small class="${pn(v)}">차익 ${signedWon(v)}</small>`)(gainOf(p)) : ''}</span></div>`).join('')}
     <div class="row"><button class="pri" data-act="usdRevSave">선택한 거래 저장</button><button data-act="usdRevCancel">취소</button></div></div>`;
@@ -370,7 +376,8 @@ document.addEventListener('click', async e => {
   else if (a === 'usdLiveRe') refreshLive(true);
   else if (a === 'usdNotif') { try { const p = await Notification.requestPermission(); toast(p === 'granted' ? '알림을 켰어요. 앱을 열었을 때 신호가 새로 생기면 폰 알림으로도 알려 드려요' : '알림이 허용되지 않았어요'); localStorage.removeItem('gul-usd-alert'); render($('section[data-v=usd]')); } catch { } }
   else if (a === 'usdKrw') { const i = $('#sForm [name=krw]'); if (i) { i.value = (+b.dataset.v).toLocaleString('ko-KR'); i.dispatchEvent(new Event('input', { bubbles: true })); } }
-  else if (a === 'usdRevCancel') { pending = []; ocrMsg = ''; renderReview(); }
+  else if (a === 'usdRevCancel') { pending = []; ocrMsg = ''; rawTexts = []; renderReview(); }
+  else if (a === 'usdRawCopy') { try { await navigator.clipboard.writeText(rawTexts.join('\n-----\n')); toast('읽은 글자를 복사했어요'); } catch { $('#usdRaw')?.select(); toast('글자 칸을 길게 눌러 복사해 주세요'); } }
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'usdFile') { const f = [...e.target.files]; e.target.value = ''; readCaptures(f); }

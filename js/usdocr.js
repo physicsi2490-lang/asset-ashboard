@@ -1,26 +1,32 @@
 // 토스 달러 캡처에서 읽은 글 → 환전 거래(매수/매도)와 현재 환율. 기기 안에서 규칙으로만 정리해요 (무료, AI 없음).
 // 환율은 모두 1달러당 원. 엔화용(yenocr.js)과 같은 순서로 읽어요.
-import { dateOf } from './quick.js?v=202612201500';
+import { dateOf } from './quick.js?v=202612221130';
 
 const N = s => +String(s).replace(/[^\d.]/g, '') || 0;
 const C = '(달러|USD|외화|미국\\s*달러|\\$)';
-const BUY = new RegExp(`원화\\s*[→>\\-–]+\\s*(달러|USD|외화)|KRW\\s*[→>\\-–]+\\s*USD|달러\\s*(채우기|충전|받기)|${C}\\s*(로|으로)?\\s*환전|${C}\\s*(을|를)?\\s*(사기|샀|삼|구매|매수)|샀어요|살\\s*때|매수|원화\\s*출금`, 'i');
-const SELL = new RegExp(`(달러|USD|외화)\\s*[→>\\-–]+\\s*(원화|KRW)|원화\\s*(로|으로)\\s*(환전|바꾸|바꿈|받기)|${C}\\s*(을|를)?\\s*(팔기|팔았|팜|판매|매도)|팔았어요|팔\\s*때|매도|원화\\s*입금`, 'i');
+const BUY = new RegExp(`원화\\s*[→>\\-–]+\\s*(달러|USD|외화)|KRW\\s*[→>\\-–]+\\s*USD|달러\\s*(채우기|충전|받기)|${C}\\s*(로|으로)?\\s*(환전|바꾸|바꿨|바꿈)|${C}\\s*(을|를)?\\s*(사기|샀|삼|구매|매수)|샀어요|살\\s*때|매수|원화\\s*출금`, 'i');
+const SELL = new RegExp(`(달러|USD|외화)\\s*[→>\\-–]+\\s*(원화|KRW)|원화\\s*(로|으로)\\s*(환전|바꾸|바꿨|바꿈|받기)|${C}\\s*(을|를)?\\s*(팔기|팔았|팜|판매|매도)|팔았어요|팔\\s*때|매도|원화\\s*입금`, 'i');
 const typeOf = s => (SELL.test(s) ? 'sell' : BUY.test(s) ? 'buy' : '');
-const OK = v => v >= 900 && v <= 2500;
+const OK = v => v >= 900 && v <= 2000; // 원·달러 환율로 말이 되는 범위 (2026.12 같은 날짜를 환율로 읽지 않게)
 
 /** 환율 (1달러당 원) 찾기 */
 export function rateOf(s) {
   s = String(s).replace(/\s+/g, ' ');
   let m = s.match(/1\s*(달러|USD|\$)\s*[=:당]?\s*(\d{1}[,.]?\d{3}(?:\.\d{1,2})?)/i); if (m) { const v = N(m[2].replace(/,(?=\d{3})/, '')); if (OK(v)) return v; }
-  for (const x of s.matchAll(/(?<![\d,.$])(\d)[,]?(\d{3})\.(\d{1,2})(?!\d)/g)) { const v = +(x[1] + x[2] + '.' + x[3]); if (OK(v)) return v; }
+  const dec = /(?<![\d,.$])(\d)[,]?(\d{3})\.(\d{1,2})(?![.\d])/g; // 2026.12.17 같은 날짜는 빼요
+  // 「환율」이 적힌 줄을 먼저 봐요
+  const near = s.match(/환율[^\d]{0,12}([\d,.\s]{4,12})/); if (near) { for (const x of near[1].matchAll(dec)) { const v = +(x[1] + x[2] + '.' + x[3]); if (OK(v)) return v; } const v = N(near[1].replace(/,/g, '')); if (OK(v)) return v; }
+  for (const x of s.matchAll(dec)) { const v = +(x[1] + x[2] + '.' + x[3]); if (OK(v)) return v; }
   return 0;
 }
 /** 달러 수량 (센트까지) */
 export function usdOf(s) {
-  s = String(s);
-  let m = s.match(/(?:\$|US\$|USD)\s?(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/i); if (m) return N(m[1].replace(/,/g, ''));
-  m = s.match(/(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*(달러|USD)(?!\s*당)/i); if (m && N(m[1].replace(/,/g, '')) !== 1) return N(m[1].replace(/,/g, ''));
+  // OCR이 「680.04」를 「680,04」로 읽기도 해요: 콤마 뒤 숫자가 딱 2개면 소수점으로
+  s = String(s).replace(/(\d),(\d{2})(?!\d)/g, '$1.$2');
+  const amt = '(\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)';
+  let m = s.match(new RegExp(`(?:\\$|US\\$|USD)\\s?${amt}`, 'i')); if (m) return N(m[1].replace(/,/g, ''));
+  m = s.match(new RegExp(`${amt}\\s*(달러|USD|불)(?!\\s*당)`, 'i')); if (m && N(m[1].replace(/,/g, '')) !== 1) return N(m[1].replace(/,/g, ''));
+  m = s.match(/(?<![\w\d])[S§]\s?(\d{1,3}(?:,\d{3})*\.\d{2})(?!\d)/); if (m) return N(m[1].replace(/,/g, '')); // 「$」를 S로 잘못 읽은 경우 (센트가 있을 때만)
   return 0;
 }
 /** 원화 금액 (환율처럼 소수점 있는 수, 1만원 미만은 빼요) */
@@ -75,7 +81,10 @@ export function parseToss(text) {
     let j = i + 1; while (j < lines.length && j <= i + 3 && !typeOf(lines[j]) && !isHead(lines[j])) j++;
     const blk = lines.slice(i, j).join(' ');
     const usd = usdOf(blk), big = [...blk.replace(/\$\s?[\d,.]+/g, ' ').matchAll(/\d{1,3}(?:,\d{3}){1,}/g)].map(x => N(x[0])).find(v => v >= 10000 && v !== usd); // 「원」이 깨져 읽혀도 큰 금액은 원화로
-    const t = finish({ type, date: dateOf(blk) || d, time: timeOf(blk), rate: rateOf(blk), usd, krw: krwOf(blk) || big || 0 });
+    // 날짜·시각 줄이 거래 아래에 따로 있으면 그것도 봐요 (예: 「달러를 샀어요 … 12.17 10:31」)
+    // (위에 날짜 머리줄이 없을 때만: 있으면 아래 줄은 다음 거래의 날짜예요)
+    const tail = !d && !dateOf(blk) && j < lines.length && isHead(lines[j]) ? lines[j] : '';
+    const t = finish({ type, date: dateOf(blk) || d || dateOf(tail), time: timeOf(blk) || timeOf(tail), rate: rateOf(blk), usd, krw: krwOf(blk) || big || 0 });
     if (t) list.push(t); i = j - 1;
   }
   // 3) 종류 글자를 못 읽었어도 날짜·달러·원화가 함께 보이면 한 건으로 (딱 떨어지는 원화면 매수, 아니면 매도)
