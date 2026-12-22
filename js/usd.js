@@ -1,10 +1,10 @@
 // 달러 환테크: 엔화 탭과 같은 방식. 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 1달러당 원.
-import * as db from './db.js?v=202612221140';
-import { esc, today, uid, num } from './util.js?v=202612221140';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612221140';
-import { showTip, hideTip } from './charts.js?v=202612221140';
-import { readTexts } from './quick.js?v=202612221140';
-import { parseToss } from './usdocr.js?v=202612221140';
+import * as db from './db.js?v=202612221200';
+import { esc, today, uid, num } from './util.js?v=202612221200';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612221200';
+import { showTip, hideTip } from './charts.js?v=202612221200';
+import { readTexts } from './quick.js?v=202612221200';
+import { parseToss } from './usdocr.js?v=202612221200';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
@@ -321,7 +321,11 @@ function matchLots() {
   for (const p of pending.filter(p => p.type === 'sell' && !p.dup && !p.manual)) {
     const open = lots.filter(l => !l.sellDate && !used.has(l.id)).sort((a, b) => (a.buyDate || '').localeCompare(b.buyDate || ''));
     // 1) 같은 달러 수량 2) 수량을 잘못 읽었어도 받은 원화가 그 건의 원금보다 조금(3% 안) 많으면 같은 건
-    const k = p.krw || 0, c = open.find(l => Math.abs(l.usd - p.usd) <= .05) || (k ? open.filter(l => p.rate > 0 && Math.abs(k / p.rate - l.usd) <= .1).sort((a, b) => Math.abs(a.usd * p.rate - k) - Math.abs(b.usd * p.rate - k))[0] : null);
+    // 3) 달러 수량을 잘못 읽었으면: 수량이 3% 안으로 가장 가까운 건 4) 받은 원화가 그 건의 원금보다 0~3% 많은 건 (손해 보고 팔지 않으니까)
+    const k = p.krw || 0, est = p.usd || (k && p.rate ? k / p.rate : 0), near = (list, f) => list.map(l => [l, f(l)]).filter(x => x[1] != null).sort((a, b) => a[1] - b[1])[0]?.[0];
+    const c = open.find(l => Math.abs(l.usd - p.usd) <= .05) || (k ? open.filter(l => p.rate > 0 && Math.abs(k / p.rate - l.usd) <= .1).sort((a, b) => Math.abs(a.usd * p.rate - k) - Math.abs(b.usd * p.rate - k))[0] : null)
+      || (est ? near(open, l => Math.abs(l.usd - est) / l.usd <= .03 ? Math.abs(l.usd - est) : null) : null)
+      || (k ? near(open, l => k >= cost(l) * .995 && k <= cost(l) * 1.03 ? k - cost(l) : null) : null);
     const nb = pending.findIndex((q, qi) => q.type === 'buy' && !q.dup && !used.has('new:' + qi) && Math.abs(q.usd - p.usd) <= .05 && (q.date + q.time) <= (p.date + p.time));
     if (c) { p.lot = c.id; used.add(c.id); p.usd = c.usd; } else if (nb >= 0) { p.lot = 'new:' + nb; used.add(p.lot); } else p.lot = 'infer';
   }
