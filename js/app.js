@@ -1,15 +1,15 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612240600';
-import * as db from './db.js?v=202612240600';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612240600';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612240600';
-import * as yen from './yen.js?v=202612240600';
-import * as usd from './usd.js?v=202612240600';
-import * as ipo from './ipo.js?v=202612240600';
-import * as sol from './sol.js?v=202612240600';
-import * as book from './book.js?v=202612240600';
-import * as stk from './stocks.js?v=202612240600';
-import * as reorder from './reorder.js?v=202612240600';
-import * as cc from './claudecap.js?v=202612240600';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612240700';
+import * as db from './db.js?v=202612240700';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612240700';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612240700';
+import * as yen from './yen.js?v=202612240700';
+import * as usd from './usd.js?v=202612240700';
+import * as ipo from './ipo.js?v=202612240700';
+import * as sol from './sol.js?v=202612240700';
+import * as book from './book.js?v=202612240700';
+import * as stk from './stocks.js?v=202612240700';
+import * as reorder from './reorder.js?v=202612240700';
+import * as cc from './claudecap.js?v=202612240700';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -68,8 +68,8 @@ async function takeCap() {
 }
 
 /* ---------- 아래 탭: 보이기/숨기기, 길게 눌러 자리 바꾸기 (계정마다 settings/ui 에 저장) ---------- */
-// 기본 순서 (사용자 요청 2026-12-17): 홈/가계부/쏠쏠/엔화/달러/공모주/자산
-const TABS = [['home', '홈'], ['book', '가계부'], ['sol', '쏠쏠'], ['yen', '엔화'], ['usd', '달러'], ['ipo', '공모주'], ['assets', '자산']];
+// 기본 순서 (사용자 요청 2026-12-17): 홈/가계부/부수입/엔화/달러/공모주/자산
+const TABS = [['home', '홈'], ['book', '가계부'], ['sol', '부수입'], ['yen', '엔화'], ['usd', '달러'], ['ipo', '공모주'], ['assets', '자산']];
 const TABS_V = 2; // 이 숫자보다 예전에 저장된 순서는 한 번 버리고 기본 순서로 맞춰요
 const uiSet = () => db.get('settings', 'ui') || {};
 function tabOrder() {
@@ -99,7 +99,7 @@ const syncLater = () => { if (!cloudReady && db.storeMode() !== 'local') return;
 db.onChange(n => { if (n === 'settings') applyNav(); later(); if (n === 'accounts' || n === 'yenLots' || n === 'yenRates' || n === 'usdLots' || n === 'usdRates' || n === 'prices') snapshot(); if (n === 'yenLots' || n === 'usdLots' || n === 'ipos') syncLater(); });
 
 /* ---------- 홈 ---------- */
-// 홈 카드 순서 (기본: 공모주/쏠쏠/엔화/달러). 길게 눌러 끌면 settings/ui.home 에 저장돼요
+// 홈 카드 순서 (기본: 공모주/부수입/엔화/달러). 길게 눌러 끌면 settings/ui.home 에 저장돼요
 const HOME_CARDS = ['ipo', 'sol', 'yen', 'usd'];
 function homeOrder() { const o = (uiSet().home || []).filter(k => HOME_CARDS.includes(k)); return [...o, ...HOME_CARDS.filter(k => !o.includes(k))]; }
 let homeSortOn = false;
@@ -116,13 +116,13 @@ function renderHome(el) {
   ${db.memberCount() != null ? `<div class="card members"><span class="mico">👥</span><div class="grow"><small class="mut">굴려굴려에 가입한 사람</small><b class="num">${db.memberCount().toLocaleString()}명</b></div><span class="mut sm">함께 굴리는 중</span></div>` : ''}
   <div class="modules" id="homeMods">${homeOrder().map(k => ({
     ipo: `<a class="card mod" draggable="false" data-sort="ipo" href="#ipo"><span class="tag" style="--c:var(--s2)">공모주</span><b class="num ${pn(I.yearNet)}">${signed(I.yearNet)}</b><small class="mut">올해 순수익 ${I.yearCount}종목 · 진행 중 ${I.active}종목 · 가용 ${man(I.avail)}원</small></a>`,
-    sol: `<a class="card mod" draggable="false" data-sort="sol" href="#sol"><span class="tag" style="--c:var(--s7)">쏠쏠</span><b class="num ${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b><small class="mut">이번 달 가족 부수입 · 올해 ${signed(Sl.yearNet)}</small></a>`,
+    sol: `<a class="card mod" draggable="false" data-sort="sol" href="#sol"><span class="tag" style="--c:var(--s7)">부수입</span><b class="num ${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b><small class="mut">이번 달 가족 부수입 · 올해 ${signed(Sl.yearNet)}</small></a>`,
     yen: `<a class="card mod" draggable="false" data-sort="yen" href="#yen"><span class="tag" style="--c:var(--s3)">엔화 환테크</span><b class="num">${y.openYen ? won(y.value) : '보유 없음'}</b><small class="mut">${y.openYen ? `¥${Math.round(y.openYen).toLocaleString()} · 평가 <span class="${pn(y.unreal)}">${signed(y.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(y.yearReal)}">${signed(y.yearReal)}</span></small></a>`,
     usd: `<a class="card mod" draggable="false" data-sort="usd" href="#usd"><span class="tag" style="--c:#5f7fd6">달러 환테크</span><b class="num">${u.openUsd ? won(u.value) : '보유 없음'}</b><small class="mut">${u.openUsd ? `$${u.openUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} · 평가 <span class="${pn(u.unreal)}">${signed(u.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(u.yearReal)}">${signed(u.yearReal)}</span></small></a>`
   })[k]).join('')}</div>
   <div class="grid2">
     <div class="card"><div class="chead"><h2>다가오는 공모주 일정</h2><a class="sm" href="#ipo">전체 ›</a></div>${up.length ? up.map(e => `<div class="ev"><span class="dot" style="background:${e.c}"></span><div class="grow"><b>${esc(e.i.name)}</b> <span class="mut sm">${e.t}</span></div><span class="when">${md(e.d)}</span></div>`).join('') : '<div class="none">열흘 안에 잡힌 일정이 없어요.</div>'}</div>
-    <div class="card"><div class="chead"><h2>월별 부수입</h2><span class="mut sm">${new Date().getFullYear()}년 · 쏠쏠 장부 기준</span></div><div id="sideBars" class="chart"></div></div>
+    <div class="card"><div class="chead"><h2>월별 부수입</h2><span class="mut sm">${new Date().getFullYear()}년 · 부수입 장부 기준</span></div><div id="sideBars" class="chart"></div></div>
   </div>
   <h2 class="sectit">내 자산 한눈에</h2>
   <div class="card"><div class="split3 flat"><div><small>총자산</small><b class="num">${man(n.assets)}원</b></div><div><small>부채</small><b class="num neg">${man(n.debt)}원</b></div><div><small>순자산</small><b class="num">${man(n.net)}원</b></div></div>
@@ -141,7 +141,7 @@ function renderHome(el) {
   area($('#trend'), hist, { empty: '자산을 등록하면 이번 달부터 기록돼요. 설정에서 지난달 금액도 넣을 수 있어요.' });
   stacked($('#sideBars'), sol.byCatMonthly());
 }
-/** 월별 부수입 누적 막대: 공모주 / 엔화 / 그 밖의 부수입 (쏠쏠 장부의 분류 기준, 순수익) */
+/** 월별 부수입 누적 막대: 공모주 / 엔화 / 그 밖의 부수입 (부수입 장부의 분류 기준, 순수익) */
 function stacked(el, M) {
   const SER = [['공모주', '#e76624'], ['엔화', '#00a888'], ['그 밖의 부수입', '#9887ef']];
   const W = Math.max(300, el.clientWidth || 560), H = 200, L = 44, R = 8, T = 10, B = 24;
@@ -244,7 +244,7 @@ const isEmpty = () => !db.all('ipos').length && !db.all('yenLots').length && !db
 function moveCard() {
   if (db.storeMode() === 'cloud' && db.provider() === 'Firebase' && isEmpty() && !hideWelcome) return `<div class="card move"><h2>반가워요, ${esc(db.fbUser()?.name || '')}님 👋</h2>
     <p class="mut sm">여기는 내 재테크를 굴리는 곳이에요. 내 기록은 나만 볼 수 있어요.</p>
-    <ol class="steps"><li><b>엔화</b> 탭: 엔화를 사고판 기록을 넣으면 목표가와 수익을 계산해 줘요.</li><li><b>공모주</b> 탭: 다가오는 공모주 일정이 자동으로 채워지고, 청약·수익을 기록할 수 있어요.</li><li><b>쏠쏠</b> 탭: 부수입 가계부예요. 가족·친구와 「함께 쓰기」도 돼요.</li></ol>
+    <ol class="steps"><li><b>엔화</b> 탭: 엔화를 사고판 기록을 넣으면 목표가와 수익을 계산해 줘요.</li><li><b>공모주</b> 탭: 다가오는 공모주 일정이 자동으로 채워지고, 청약·수익을 기록할 수 있어요.</li><li><b>부수입</b> 탭: 월급 말고 따로 번 돈을 적는 장부예요. 가족·친구와 「함께 쓰기」도 돼요.</li></ol>
     <div class="row"><button data-act="welcomeHide">알겠어요</button></div>
     <details><summary class="mut sm">예전 백업이 있어요</summary><textarea id="moveText" placeholder="여기를 길게 눌러 붙여넣기"></textarea><div class="row"><button data-act="pasteImport">붙여넣고 가져오기</button><button data-act="moveImport">이 칸 내용 가져오기</button></div></details></div>`;
   if (db.provider() === 'Claude') return `<div class="card move"><h2>GitHub 앱으로 옮기기</h2><p class="mut sm">「데이터 복사」를 누른 뒤 GitHub 앱 홈의 「붙여넣고 가져오기」를 누르면 끝나요.</p>

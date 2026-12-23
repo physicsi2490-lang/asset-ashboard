@@ -1,11 +1,11 @@
 // 달러 환테크: 엔화 탭과 같은 방식. 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 1달러당 원.
-import * as db from './db.js?v=202612240600';
-import { esc, today, uid, num } from './util.js?v=202612240600';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612240600';
-import { showTip, hideTip } from './charts.js?v=202612240600';
-import { readTexts } from './quick.js?v=202612240600';
-import * as cc from './claudecap.js?v=202612240600';
-import { parseToss } from './usdocr.js?v=202612240600';
+import * as db from './db.js?v=202612240700';
+import { esc, today, uid, num } from './util.js?v=202612240700';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612240700';
+import { showTip, hideTip } from './charts.js?v=202612240700';
+import { readTexts } from './quick.js?v=202612240700';
+import * as cc from './claudecap.js?v=202612240700';
+import { parseToss } from './usdocr.js?v=202612240700';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
@@ -366,7 +366,7 @@ async function saveReview() {
     else if (p.lot === 'infer') { const k = p.krw || Math.round(p.usd * p.rate), c = Math.max(1, Math.floor(k / 1e5)) * 1e5; /* 딱 떨어지는 원화로 샀으니 10만원 단위로 내림 */ await db.put('usdLots', { id: uid(), kind: 'lot', buyDate: null, buyRate: c2(c / p.usd), usd: p.usd, krw: c, sellDate: p.date, sellTime: p.time, sellRate: p.rate, sellKrw: k, inferred: true, created: Date.now(), sellAt: Date.now() }); n++; }
     else { const id = p.lot.startsWith('new:') ? made[p.lot.slice(4)] : p.lot; const l = db.get('usdLots', id); if (!l) continue; await db.put('usdLots', { ...l, sellDate: p.date, sellTime: p.time, sellRate: p.rate, sellKrw: p.krw || Math.round(l.usd * p.rate), sellAt: Date.now() }); n++; }
   }
-  pending = []; ocrMsg = ''; renderReview(); toast(`${n}건 저장했어요${hasSell ? ` · 매도 차익 ${signedWon(g)}은 쏠쏠 수입에도 들어가요` : ''}`);
+  pending = []; ocrMsg = ''; renderReview(); toast(`${n}건 저장했어요${hasSell ? ` · 매도 차익 ${signedWon(g)}은 부수입에도 들어가요` : ''}`);
 }
 
 /* ---------- 이벤트 ---------- */
