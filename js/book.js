@@ -1,12 +1,12 @@
 // 가계부(자산 증식): 매일 수입·지출을 적고, 일·월·년 합계와 자산이 얼마나 늘었는지 그래프로 봅니다.
-// 소비 패턴과 절약 팁은 앱이 직접 계산해요 (AI 없이). Claude가 써 준 팁이 있으면 settings/bookTips 에서 함께 보여요.
-import * as db from './db.js?v=202612240700';
-import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612240700';
-import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612240700';
-import { bars, area, donut } from './charts.js?v=202612240700';
-import * as qk from './quick.js?v=202612240700';
-import * as cap from './capture.js?v=202612240700';
-import * as cc from './claudecap.js?v=202612240700';
+// 소비 패턴과 조언: 매주 월요일 Claude가 쓴 리포트(settings/bookTips)를 보여 주고, 없으면 앱이 직접 계산해요.
+import * as db from './db.js?v=202612240900';
+import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612240900';
+import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612240900';
+import { bars, area, donut } from './charts.js?v=202612240900';
+import * as qk from './quick.js?v=202612240900';
+import * as cap from './capture.js?v=202612240900';
+import * as cc from './claudecap.js?v=202612240900';
 
 export const IN = ['월급', '부수입', '용돈', '이자·배당', '환급·지원금', '기타 수입'];
 export const OUT = ['식비', '카페·간식', '장보기', '교통·차량', '주거·관리비', '통신', '쇼핑', '의료·건강', '교육', '경조사·선물', '여가·여행', '보험', '구독', '기타 지출'];
@@ -70,6 +70,19 @@ function insights(E, ym) {
   return { out, tips };
 }
 
+/** 이번 달은 매주 월요일 Claude가 쓴 주간 리포트(settings/bookTips)를 보여 주고, 지난달이거나 리포트가 없거나 2주 넘게 밀렸으면 앱이 바로 계산해요 */
+function patternBody(E) {
+  const ai = db.get('settings', 'bookTips'), md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+  if (cur === today().slice(0, 7) && ai?.text && ai.patterns?.length && ai.from && ai.to && ai.date >= addDays(today(), -14)) {
+    const b = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    return `<p class="mut sm">${md(ai.from)}~${md(ai.to)} 기록 기준 · 매주 월요일 아침 업데이트</p><ul class="ins">${ai.patterns.map(t => `<li>${b(t)}</li>`).join('')}</ul>
+        <h3 class="sub">✨ 이번 주 소비 조언</h3><p class="sm" style="white-space:pre-wrap">${b(ai.text)}</p>`;
+  }
+  const { out, tips } = insights(E, cur);
+  return `${out.length ? `<ul class="ins">${out.map(t => `<li>${t}</li>`).join('')}</ul>` : '<div class="none">기록이 쌓이면 패턴을 알려 드려요.</div>'}
+        ${tips.length ? `<h3 class="sub">이렇게 해 보세요</h3><ul class="ins tips">${tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`;
+}
+
 /* ---------- 화면 ---------- */
 export function render(el) {
   const E = all(), mine = db.all('book');
@@ -90,17 +103,13 @@ export function render(el) {
     const cats = Object.entries(l.filter(e => kindOf(e) === 'out').reduce((o, e) => (o[e.cat] = (o[e.cat] || 0) + Math.abs(+e.amount || 0), o), {})).sort((a, b) => b[1] - a[1]);
     const icats = Object.entries(l.filter(e => kindOf(e) === 'in').reduce((o, e) => (o[e.cat] = (o[e.cat] || 0) + sv(e), o), {})).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
     const pinc = inc(pl), ninc = inc(l);
-    const { out, tips } = insights(E, cur);
-    const ai = db.get('settings', 'bookTips');
     body = pnav('M', `${cur.slice(0, 4)}년 ${+cur.slice(5)}월`) + `<div class="card hero sm bkswipe">
       <span class="lab">이번 달 늘어난 자산 (수입 − 지출)</span><div class="fig num ${pn(net)}">${signed(net)}</div>
       <div class="delta">${pl.length ? `지난달보다 ${man(Math.abs(net - pnet))}원 ${net >= pnet ? '더 모았어요' : '덜 모았어요'}` : ''}</div>
       <div class="split3 two"><div><small>수입</small><b class="num pos">${won(inc(l))}</b></div><div><small>지출</small><b class="num neg">${won(exp(l))}</b></div></div></div>
       <div class="card"><h2>달력</h2>${cal(E)}</div>${fixedCard()}
       <div class="grid2"><div class="card"><h2>어디에 썼나</h2><div class="donutWrap"><div id="bkDonut-out" class="donut"></div><div id="bkLegend-out" class="legend"></div></div>${cats.length ? '<p class="mut sm bkhint">분류를 누르면 어디에 썼는지 하나하나 보여요.</p><div id="bkCatDetail-out"></div>' : '<div class="none">지출 기록이 아직 없어요.</div>'}</div>
-      <div class="card"><h2>소비 패턴</h2>${out.length ? `<ul class="ins">${out.map(t => `<li>${t}</li>`).join('')}</ul>` : '<div class="none">기록이 쌓이면 패턴을 알려 드려요.</div>'}
-        ${tips.length ? `<h3 class="sub">이렇게 해 보세요</h3><ul class="ins tips">${tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-        ${ai?.text ? `<h3 class="sub">✨ Claude의 조언 <small class="mut">${esc(String(ai.date || ''))}</small></h3><p class="sm" style="white-space:pre-wrap">${esc(ai.text)}</p>` : ''}</div></div>
+      <div class="card"><h2>소비 패턴</h2>${patternBody(E)}</div></div>
       <div class="card"><h2>어디서 벌었나</h2>${icats.length ? `<div class="delta mut sm">${pl.length ? `지난달보다 수입이 ${won(Math.abs(ninc - pinc))} ${ninc >= pinc ? '많아요' : '적어요'}` : ''}</div><div class="donutWrap"><div id="bkDonut-in" class="donut"></div><div id="bkLegend-in" class="legend"></div></div><p class="mut sm bkhint">분류를 누르면 어디서 들어왔는지 하나하나 보여요.</p><div id="bkCatDetail-in"></div>` : '<div class="none">이 달의 수입 기록이 아직 없어요. 「＋ 기록」에서 「수입」을 골라 적어 보세요.</div>'}</div>`;
     tail = `<div class="card" id="bkList"><div class="chead"><h2>내역</h2><input id="bkQ" type="search" placeholder="찾기 (예: 커피)" value="${esc(q)}" style="max-width:180px"></div>${list(q ? E.filter(e => [e.cat, e.memo].join(' ').includes(q)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80) : l, true) || '<div class="none">이 달의 기록이 없어요.</div>'}</div>`;
     setTimeout(() => { catDonut('out', l, cats); catDonut('in', l, icats); });
