@@ -1,15 +1,16 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612240900';
-import * as db from './db.js?v=202612240900';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612240900';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612240900';
-import * as yen from './yen.js?v=202612240900';
-import * as usd from './usd.js?v=202612240900';
-import * as ipo from './ipo.js?v=202612240900';
-import * as sol from './sol.js?v=202612240900';
-import * as book from './book.js?v=202612240900';
-import * as stk from './stocks.js?v=202612240900';
-import * as reorder from './reorder.js?v=202612240900';
-import * as cc from './claudecap.js?v=202612240900';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612241000';
+import * as db from './db.js?v=202612241000';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612241000';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612241000';
+import * as yen from './yen.js?v=202612241000';
+import * as usd from './usd.js?v=202612241000';
+import * as ipo from './ipo.js?v=202612241000';
+import * as sol from './sol.js?v=202612241000';
+import * as book from './book.js?v=202612241000';
+import * as stk from './stocks.js?v=202612241000';
+import * as reorder from './reorder.js?v=202612241000';
+import * as inv from './invest.js?v=202612241000';
+import * as cc from './claudecap.js?v=202612241000';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -175,8 +176,8 @@ function renderAssets(el) {
   ${who === 'all' ? `<div class="whoSum">${OWNERS.map(([k, t]) => { const w = netWorth(k); return `<button type="button" class="card" data-who="${k}"><small>${t}</small><b class="num">${man(w.net)}원</b></button>`; }).join('')}</div>` : ''}
   <div class="kpis">${kpi((who === 'me' ? '' : who === 'all' ? '가족 ' : oname(who) + ' ') + '총자산', man(n.assets) + '원')}${kpi('부채', man(n.debt) + '원')}${kpi('순자산', man(n.net) + '원', '', 'gold')}</div>
   ${allocCard(n)}
-  <p class="mut sm">은행·증권·연금·부동산·대출을 계좌 단위로 적어 두세요. 금액을 고치면 이번 달 기록이 함께 갱신돼요. 엔화·달러는 각 탭의 보유분이 자동으로 들어가고, 주식 계좌에 종목을 넣으면 시세가 자동으로 반영돼요. 계좌를 길게 누르거나 오른쪽 ⠿를 잡고 끌면 순서를 바꿀 수 있어요.</p>
-  ${groups.map(({ c, list }) => `<div class="group" id="grp-${c.id}"><h3><span>${esc(c.label)}</span><span class="num">${man(list.reduce((s, a) => s + stk.acctValue(a), 0))}원</span></h3>${list.map(a => `<div class="acct" data-sort="${esc(a.id)}"><button class="item" data-act="${stk.isStockAcct(a) ? 'toggleHold' : 'editAcct'}" data-id="${esc(a.id)}"${stk.isStockAcct(a) ? ` aria-expanded="${stk.open.has(a.id)}"` : ''}><span class="dot" style="background:${c.hex}"></span><span class="t"><b>${who === 'all' && ownerOf(a) !== 'me' ? `<span class="otag">${oname(ownerOf(a))}</span>` : ''}${esc(a.name)}</b><small>${stk.isStockAcct(a) ? `${a.holdings.length}종목 · ${stk.open.has(a.id) ? '접기 ▲' : '눌러서 자세히 ▼'}${a.memo ? ' · ' + esc(a.memo) : ''}` : esc(a.memo || '') + (a.updatedAt ? (a.memo ? ' · ' : '') + md(a.updatedAt) + ' 갱신' : '')}</small></span><span class="a num ${c.id === 'debt' ? 'neg' : ''}">${c.id === 'debt' ? '−' : ''}${won(stk.acctValue(a))}</span></button>${list.length > 1 ? '<span class="grip" aria-label="끌어서 순서 바꾸기">⠿</span>' : ''}${stk.isStockAcct(a) ? stk.holdingsHtml(a) : ''}</div>`).join('')}</div>`).join('')}
+  <p class="mut sm">은행·증권·연금·부동산·대출을 계좌 단위로 적어 두세요. 금액을 고치면 이번 달 기록이 함께 갱신돼요. 엔화·달러는 각 탭의 보유분이 자동으로 들어가고, 주식 계좌에 종목을 넣으면 시세가 자동으로 반영돼요. 가계부에서 「투자」로 적은 예금·적금·주식도 여기에 바로 더해져요. 계좌를 길게 누르거나 오른쪽 ⠿를 잡고 끌면 순서를 바꿀 수 있어요.</p>
+  ${groups.map(({ c, list }) => `<div class="group" id="grp-${c.id}"><h3><span>${esc(c.label)}</span><span class="num">${man(list.reduce((s, a) => s + stk.acctValue(a), 0))}원</span></h3>${list.map(a => `<div class="acct" data-sort="${esc(a.id)}"><button class="item" data-act="${stk.isStockAcct(a) ? 'toggleHold' : 'editAcct'}" data-id="${esc(a.id)}"${stk.isStockAcct(a) ? ` aria-expanded="${stk.open.has(a.id)}"` : ''}><span class="dot" style="background:${c.hex}"></span><span class="t"><b>${who === 'all' && ownerOf(a) !== 'me' ? `<span class="otag">${oname(ownerOf(a))}</span>` : ''}${esc(a.name)}</b><small>${stk.isStockAcct(a) ? `${a.holdings.length}종목 · ${stk.open.has(a.id) ? '접기 ▲' : '눌러서 자세히 ▼'}${a.memo ? ' · ' + esc(a.memo) : ''}` : esc(a.memo || '') + (a.updatedAt ? (a.memo ? ' · ' : '') + md(a.updatedAt) + ' 갱신' : '')}${(t => t ? ` · <span class="gold">${t}</span>` : '')(inv.monthNote(a.id))}</small></span><span class="a num ${c.id === 'debt' ? 'neg' : ''}">${c.id === 'debt' ? '−' : ''}${won(stk.acctValue(a))}</span></button>${list.length > 1 ? '<span class="grip" aria-label="끌어서 순서 바꾸기">⠿</span>' : ''}${stk.isStockAcct(a) ? stk.holdingsHtml(a) : ''}</div>`).join('')}</div>`).join('')}
   ${showYen && y.openYen > 0 ? `<div class="group" id="grp-yen"><h3><span>엔화 (자동)</span><span class="num">${man(y.value)}원</span></h3><a class="item" href="#yen"><span class="dot" style="background:#00a888"></span><span class="t"><b>엔화 보유분</b><small>¥${Math.round(y.openYen).toLocaleString()} × ${y.cr ? y.cr.rate : '매수가'}원/100엔</small></span><span class="a num">${won(y.value)}</span></a></div>` : ''}
   ${showYen && u.openUsd > 0 ? `<div class="group" id="grp-usd"><h3><span>달러 (자동)</span><span class="num">${man(u.value)}원</span></h3><a class="item" href="#usd"><span class="dot" style="background:#5f7fd6"></span><span class="t"><b>달러 보유분</b><small>$${u.openUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} × ${u.cr ? u.cr.rate : '매수가'}원/달러</small></span><span class="a num">${won(u.value)}</span></a></div>` : ''}
   ${!groups.length ? `<div class="card empty"><h3>${who === 'mom' || who === 'dad' ? oname(who) + ' 계좌를 추가해 보세요' : '계좌를 추가해 보세요'}</h3><p class="mut">예: 주거래 통장, 증권 계좌, 연금저축, 주택담보대출</p><button class="pri" data-act="addAcct">+ 첫 계좌 추가</button></div>` : ''}`;
@@ -219,7 +220,7 @@ function acctSheet(id) {
     ${field('name', '이름', a.name, 'text', 'maxlength="40" placeholder="예: 주거래 통장, 키움 주식계좌"')}${select('owner', '누구 자산', ownerOf(a), OWNERS)}${select('cat', '종류', a.cat, ACCT_CATS.map(c => [c.id, c.label]))}
     <div class="valbox"${a.cat === 'stock' && !legacy ? ' hidden' : ''}>${moneyIn('value', '금액(원)', a.value, '12,000,000')}</div>
     ${stk.stockSection(a)}
-    ${field('memo', '메모', a.memo, 'text', 'maxlength="60" placeholder="예: 신한은행, 금리 3.1%"')}</div>${sheetActions(!!id, 'delAcct', a.id)}`,
+    ${field('memo', '메모', a.memo, 'text', 'maxlength="60" placeholder="예: 신한은행, 금리 3.1%"')}${id ? inv.history(id) : ''}</div>${sheetActions(!!id, 'delAcct', a.id)}`,
     async fd => {
       const name = String(fd.get('name')).trim(); if (!name) return toast('이름을 넣어 주세요');
       const cat = fd.get('cat'), holdings = cat === 'stock' ? stk.readHoldings(fd) : [];
