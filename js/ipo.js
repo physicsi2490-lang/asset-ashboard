@@ -1,12 +1,12 @@
 // 공모주: 일정(청약·환불·상장), 주관사별 청약, 대출 조달과 이자, 손익분기, 수익
-import * as db from './db.js?v=202612240200';
-import { esc, num, uid, today, addDays } from './util.js?v=202612240200';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612240200';
-import { bars } from './charts.js?v=202612240200';
-import { readTexts } from './quick.js?v=202612240200';
-import { parseIpo, stockOf } from './ipoocr.js?v=202612240200';
-import * as cc from './claudecap.js?v=202612240200';
-import { cropImages } from './cropper.js?v=202612240200';
+import * as db from './db.js?v=202612240300';
+import { esc, num, uid, today, addDays } from './util.js?v=202612240300';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612240300';
+import { bars } from './charts.js?v=202612240300';
+import { readTexts } from './quick.js?v=202612240300';
+import { parseIpo, stockOf } from './ipoocr.js?v=202612240300';
+import * as cc from './claudecap.js?v=202612240300';
+import { cropImages } from './cropper.js?v=202612240300';
 
 const won = n => Math.round(n || 0).toLocaleString('ko-KR');
 const man = n => { n = Math.round(n || 0); const a = Math.abs(n); if (a >= 1e8) { const e = n / 1e8; return (Math.abs(e) >= 10 ? e.toFixed(1) : e.toFixed(2)).replace(/\.?0+$/, '') + '억'; } if (a >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만'; return n.toLocaleString('ko-KR'); };
@@ -158,7 +158,7 @@ const mySubs = i => { const L = (i.subs || []).map((s, k) => ({ s, k })), m = L.
 /** 정산이 끝났는지: 미배정이거나, 배정받은 주식을 다 팔았거나 */
 const settled = (i, r = result(i)) => i.status === '미배정' || (r.sh > 0 && r.held === 0);
 const allocKnown = i => (i.subs || []).some(known);
-/** sub 청약 중 · next 청약 전 · done 청약하고 배정 기다림 · wait 배정받고 상장 기다림 · list 오늘 상장 · hold 상장 뒤 아직 안 팜 · late 지난 종목(정산 필요) · end 끝 */
+/** sub 청약 중 · next 청약 전 · done 청약하고 배정 기다림 · wait 배정받고 상장 기다림 · list 오늘 상장 · held 안 팔고 보유 중(직접 체크) · hold 상장 뒤 숫자가 필요함 · late 지난 종목(정산 필요) · end 끝 */
 function phase(i) {
   const td = today();
   if (i.status === '포기' || i.status === '철회') return 'end';
@@ -166,6 +166,7 @@ function phase(i) {
   if (settled(i)) return 'end';
   if (i.listing === td) return 'list';
   const ref = i.listing || addDays(i.refund || endOf(i) || i.subStart || '2000-01-01', 14);
+  if (i.holding && ref < td && result(i).held > 0) return 'held';
   if (ref < td) return addDays(ref, 14) >= td ? 'hold' : 'late';
   return allocKnown(i) ? 'wait' : 'done';
 }
@@ -180,6 +181,7 @@ function autoStatus(o) {
   const m = mySubs(o).map(x => x.s); if (!m.length || !m.every(known)) return o;
   const r = result(o, plan0(o));
   if (!r.alloc) o.status = '미배정'; else if (r.sh > 0 && r.held === 0) o.status = '매도완료'; else o.status = '청약완료';
+  if (!r.held) delete o.holding; // 다 팔았거나 미배정이면 보유 체크는 저절로 풀려요
   return o;
 }
 async function saveIpo(o, msg) {
@@ -228,6 +230,7 @@ function rNow(el) {
   sec('오늘 상장', g('list'), listCard);
   sec('오늘 청약', g('sub').sort(asc('subEnd')), subCard);
   sec('숫자가 필요한 최근 종목', g('hold').sort(asc('listing')), listCard);
+  sec('보유 중', g('held').sort(asc('listing')), heldCard);
   sec('배정 결과 기다리는 중', g('done').sort(asc('refund')), doneCard);
   sec('상장 기다리는 중', g('wait').sort(asc('listing')), waitCard);
   const next = g('next').filter(i => i.subStart <= addDays(today(), 45)).sort(asc('subStart'));
@@ -308,12 +311,19 @@ function outlook(i) {
     <div class="bigrow"><div><span>예상 가격대</span><b>${won(lo)}~${won(hi)}원</b><small>공모가 대비 ${sg(pc(lo))} ~ ${sg(pc(hi))}</small></div>${r.alloc ? `<div><span>예상 내 수익</span><b class="${pn(profitAt(i, (lo + hi) / 2))}">${wn(profitAt(i, lo))}<br>~ ${wn(profitAt(i, hi))}</b><small>이자·수수료·세금 뺀 금액</small></div>` : ''}</div>
     ${o.text ? `<p class="sm">${esc(o.text)}</p>` : ''}${(o.points || []).length ? `<ul>${o.points.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<small class="mut">${esc(o.at || '')} 기준 추정이에요. 실제 가격은 크게 다를 수 있어요.</small></div>`;
 }
+/** 팔지 않고 보유 중인 종목 */
+function heldCard(i) {
+  const id = esc(i.id), r = result(i), p = plan(i), n = i.listing ? diff(i.listing, today()) : 0;
+  return card(`${head(i, pill('보유 중', 'gold'))}<div class="facts"><div><span>보유</span><b>${won(r.held)}주</b></div><div><span>공모가로 산 돈</span><b>${won(r.heldCost)}원</b></div><div><span>손익분기점</span><b>${p.be ? won(Math.ceil(p.be)) + '원' : '확인 중'}</b></div></div>
+    <p class="mut sm">${n > 0 ? `상장한 지 ${n}일 · ` : ''}${r.sh ? `${won(r.sh)}주는 팔았어요 · ` : ''}이자 ${won(p.interest)}원</p>
+    <div class="ibtn"><button class="pri" data-act="settleOpen" data-id="${id}">판 가격 넣기</button><button data-act="ipoCap" data-id="${id}">📷 매도 캡처</button></div><div class="iend"><button class="txt" data-act="unhold" data-id="${id}">보유 체크 풀기</button></div>`, 'ipc');
+}
 function listCard(i) {
   const td = today(), id = esc(i.id), r = result(i), O = outlook(i);
   return card(`${head(i, i.listing === td ? pill('오늘 상장', 'gold') : pill(i.listing ? '상장 ' + dday(i.listing) : '상장일 미정'))}${track(i)}
     ${allocKnown(i) ? beBlock(i) + (r.sh ? `<p class="sm">${won(r.sh)}주는 팔았고 ${won(r.held)}주 남았어요.</p>` : '') : allocIn(i)}
     ${O || (i.listing === td ? '<p class="mut sm">클로드의 예상은 상장일 아침 8시쯤 여기에 떠요.</p>' : '')}
-    ${allocKnown(i) ? `<div class="ibtn"><button class="pri" data-act="settleOpen" data-id="${id}">판 가격 넣기</button><button data-act="ipoCap" data-id="${id}">📷 매도 캡처</button></div>` : ''}<div class="iend">${moreBtn(i)}</div>`, i.listing === td ? 'ipc hot' : 'ipc');
+    ${allocKnown(i) ? `<div class="ibtn"><button class="pri" data-act="settleOpen" data-id="${id}">판 가격 넣기</button><button data-act="ipoCap" data-id="${id}">📷 매도 캡처</button></div>` : ''}${i.listing && i.listing < td ? `<button class="wide" data-act="hold" data-id="${id}">아직 안 팔고 보유 중이에요</button>` : ''}<div class="iend">${moreBtn(i)}</div>`, i.listing === td ? 'ipc hot' : 'ipc');
 }
 
 /* ---------- 일정 ---------- */
@@ -351,7 +361,7 @@ function rSettle(el) {
   if (!py || !years.includes(py)) py = years.find(y => A.some(i => yearOf(i) === y)) || now;
   const Y = A.filter(i => yearOf(i) === py).map(i => ({ i, r: result(i), p: plan(i) }));
   const done = Y.filter(x => settled(x.i, x.r)).sort((a, b) => b.r.date.localeCompare(a.r.date)), part = Y.filter(x => !settled(x.i, x.r) && x.r.sh > 0);
-  const todo = Y.filter(x => !settled(x.i, x.r) && !['done', 'wait', 'list'].includes(phase(x.i))).sort((a, b) => (a.i.subEnd || '').localeCompare(b.i.subEnd || '')), going = Y.length - done.length - todo.length;
+  const todo = Y.filter(x => !settled(x.i, x.r) && !['done', 'wait', 'list', 'held'].includes(phase(x.i))).sort((a, b) => (a.i.subEnd || '').localeCompare(b.i.subEnd || '')), going = Y.length - done.length - todo.length, H = A.filter(i => phase(i) === 'held').sort((a, b) => (a.listing || '').localeCompare(b.listing || ''));
   const C = [...done, ...part], sum = k => C.reduce((a, x) => a + x.r[k], 0), T = { sellAmt: sum('sellAmt'), gross: sum('gross'), sellCost: sum('sellCost'), fees: sum('fees'), interest: sum('interest'), net: sum('net') };
   const none = done.filter(x => !x.r.alloc).length, win = C.filter(x => x.r.net > 0).length, tint = todo.filter(x => !x.r.sh).reduce((a, x) => a + x.p.interest, 0);
   const M = [...Array(12)].map((_, m) => ({ label: m + 1 + '', ym: py + '-' + pad(m + 1), y: 0 })); for (const x of C) { const m = M.find(m => x.r.date.startsWith(m.ym)); if (m) m.y += x.r.net; }
@@ -363,16 +373,17 @@ function rSettle(el) {
       ${C.length ? breakdown(T) : ''}${C.length ? `<p class="mut sm">이익 ${win}종목 · 손실 ${C.filter(x => x.r.net < 0 && x.r.alloc).length}종목${none ? ` · 미배정 ${none}종목(이자만 나감)` : ''}</p>` : ''}
       ${tint ? `<p class="mut sm">숫자를 안 넣은 종목의 대출 이자 약 ${won(tint)}원은 아직 빠져 있어요.</p>` : ''}`, 'hero')}
     ${card(`<h2>캡처로 한 번에 정리하기</h2><p class="mut sm">증권사 앱의 청약 내역, 배정 결과, 매도 내역을 캡처해서 여러 장 올리세요. 종목마다 나눠서 넣고 이자까지 계산해요.</p><button class="pri wide" data-act="ipoCap">📷 ${py}년 내역 캡처 올리기</button>`)}
-    ${todo.length ? `<h3 class="isec">숫자가 필요한 종목 <span>${todo.length}</span></h3>${todo.slice(0, lim).map(({ i, r }) => `<div class="todo"><button class="grow" data-act="settleOpen" data-id="${esc(i.id)}"><b>${esc(i.name)}</b><small>${dd(i.subEnd)} · ${mineTxt(i)}</small><small class="gold">${!allocKnown(i) ? '배정 주수와 판 가격' : r.sh ? `남은 ${won(r.held)}주의 판 가격` : '판 가격'}을 넣어 주세요</small></button>${allocKnown(i) ? '' : `<button data-act="noAlloc" data-id="${esc(i.id)}">미배정</button>`}</div>`).join('')}${todo.length > lim ? `<button class="wide" data-act="moreTodo">나머지 ${todo.length - lim}개 더 보기</button>` : ''}` : ''}
+    ${H.length ? `<h3 class="isec">보유 중인 종목 <span>${H.length}</span></h3>${H.map(heldCard).join('')}` : ''}
+    ${todo.length ? `<h3 class="isec">숫자가 필요한 종목 <span>${todo.length}</span></h3>${todo.slice(0, lim).map(({ i, r }) => `<div class="todo"><button class="grow" data-act="settleOpen" data-id="${esc(i.id)}"><b>${esc(i.name)}</b><small>${dd(i.subEnd)} · ${mineTxt(i)}</small><small class="gold">${!allocKnown(i) ? '배정 주수와 판 가격' : r.sh ? `남은 ${won(r.held)}주의 판 가격` : '판 가격'}을 넣어 주세요</small></button><span class="two"><button data-act="hold" data-id="${esc(i.id)}">보유 중</button>${allocKnown(i) ? '' : `<button data-act="noAlloc" data-id="${esc(i.id)}">미배정</button>`}</span></div>`).join('')}${todo.length > lim ? `<button class="wide" data-act="moreTodo">나머지 ${todo.length - lim}개 더 보기</button>` : ''}` : ''}
     ${C.length ? card(`<h2>월별 최종 수익</h2><div id="ipoBars" class="chart"></div>`) + card(`<h2>증권사별</h2><table class="tbl"><thead><tr><th>증권사</th><th>종목</th><th>배정</th><th>최종 수익</th></tr></thead><tbody>${Object.entries(by).sort((a, b) => b[1].net - a[1].net).map(([b, o]) => `<tr><td>${esc(b)}</td><td>${o.n}</td><td>${won(o.sh)}주</td><td class="${pn(o.net)}">${won(o.net)}원</td></tr>`).join('')}</tbody></table>`)
       + `<h3 class="isec">정산한 종목 <span>${C.length}</span></h3><p class="mut sm">종목을 누르면 이자와 판 가격을 고칠 수 있어요.</p>` + C.map(({ i, r }) => `<button class="item" data-act="settleOpen" data-id="${esc(i.id)}"><span class="t"><b>${esc(i.name)}</b><small>${r.sh && !i.sellDate ? '판 날짜 모름' : dd(r.date)} · ${r.alloc ? `${won(r.alloc)}주 · 평균 ${won(r.sellAmt / r.sh)}원` : '미배정'} · 이자 ${won(r.interest)}원${hasInt(i) ? '(직접 입력)' : ''}${r.held ? ` · ${won(r.held)}주 남음` : ''}</small></span><span class="a num ${pn(r.net)}">${won(r.net)}원</span></button>`).join('') : ''}
     <p class="mut sm">정산한 수익은 쏠쏠 부수입에도 자동으로 들어가요.</p>`;
   if (C.length) bars($('#ipoBars'), M.map(m => ({ label: m.label, y: m.y, title: m.ym })), { pos: '#00a888' });
 }
 /** 배정·매도만 간단히 넣는 창 */
-function settleSheet(id) {
+function settleSheet(id, hold) {
   const o = IP().find(i => i.id === id); if (!o) return;
-  const d = JSON.parse(JSON.stringify(o)); d.subs ||= []; if (!d.subs.length) d.subs.push({ broker: '' });
+  const d = JSON.parse(JSON.stringify(o)); d.subs ||= []; if (!d.subs.length) d.subs.push({ broker: '' }); if (hold) d.holding = true;
   const rows = mySubs(d), n = v => v === '' || v == null ? '' : won(v);
   openSheet(`<h2>${esc(d.name)} 정산</h2><p class="mut sm">공모가 ${priceTxt(d)} · 청약 마감 ${dd(endOf(d))} · 환불 ${dd(d.refund)}</p>
     ${d.price ? '' : `<div class="form">${moneyIn('price', '확정 공모가(원)', d.price)}</div>`}
@@ -380,18 +391,27 @@ function settleSheet(id) {
       <label>배정 주수<input name="a${k}" data-money inputmode="numeric" value="${n(s.alloc)}" placeholder="못 받았으면 0"></label><label>판 가격(평균)<input name="p${k}" data-money inputmode="numeric" value="${s.sell ? won(s.sell) : ''}"></label>
       <label>판 주수<input name="q${k}" data-money inputmode="numeric" value="${s.soldQty ? won(s.soldQty) : ''}" placeholder="전부"></label><label>매도 수수료·세금(원)<input name="c${k}" data-money inputmode="numeric" value="${n(s.sellCost)}" placeholder="자동 계산"></label>
       <label>청약 수수료(원)<input name="f${k}" data-money inputmode="numeric" value="${n(s.fee)}" placeholder="${won(bk(s.broker)?.fee || 0)}"></label></div>`).join('')}${brokerDl()}
+    <label class="chk hchk"><input type="checkbox" name="hold" ${d.holding ? 'checked' : ''}><b>아직 안 팔고 보유 중</b></label>
     <div class="form">${field('sellDate', '판 날짜', d.sellDate || '', 'date')}<label>이자(원) · 고칠 수 있어요<input name="int" data-money inputmode="numeric" value="${n(d.intActual)}"></label></div><p class="mut sm" id="stInt"></p>
     <div class="prev" id="stPrev"></div><div class="row"><button type="button" data-act="ipoCapFrom" data-id="${esc(id)}">📷 캡처로 채우기</button><button type="button" class="txt" data-act="ipoEdit" data-id="${esc(id)}">날짜·공모가 고치기</button></div>
     <div class="sact"><button type="button" data-act="close">취소</button><button class="pri">저장</button></div>`,
-    async () => { read(); closeSheet(); await saveIpo(d, `${d.name} 저장했어요`); });
+    async () => {
+      read(); if (d.holding && !allocKnown(d)) { toast('배정 주수를 넣어 주세요'); return; }
+      const r = result(d, plan0(d)); if (d.holding && r.sh && !r.held) { toast('일부만 팔았으면 판 주수를 넣고, 다 팔았으면 보유 체크를 풀어 주세요'); return; }
+      closeSheet(); await saveIpo(d, d.holding ? `${d.name}: 보유 중으로 저장했어요` : `${d.name} 저장했어요`);
+    });
   const v = x => { const e = $(`#sForm [name="${x}"]`); return !e || e.value === '' ? '' : num(e.value); };
   function read() {
     if ($('#sForm [name=price]')) d.price = v('price') || d.price;
     for (const { s, k } of rows) { const sell = v('p' + k); s.broker = $(`#sForm [name="b${k}"]`).value.trim(); const al = v('a' + k); if (al !== s.alloc) delete s.allocGuess; s.alloc = al; if (sell !== (s.sell ? Math.round(s.sell) : '')) s.sell = sell; s.soldQty = v('q' + k); if (s.soldQty !== '') delete s.soldSeen; s.sellCost = v('c' + k); s.fee = v('f' + k); if (s.alloc === '' && s.sell) s.alloc = s.soldQty || ''; }
-    d.sellDate = $('#sForm [name=sellDate]').value; d.intActual = v('int');
+    d.sellDate = $('#sForm [name=sellDate]').value; d.intActual = v('int'); if ($('#sForm [name=hold]').checked) d.holding = true; else delete d.holding;
   }
-  const show = () => { read(); const p = plan0(d), r = result(d, p); intHint($('#sForm [name=int]'), $('#stInt'), d, p); $('#stPrev').innerHTML = r.sh ? breakdown(r) : allocKnown(d) && !r.alloc ? `<p>미배정이라 이자 <b class="neg">−${won(r.interest)}원</b>${r.fees ? `과 수수료 −${won(r.fees)}원` : ''}만 나간 것으로 정리돼요.</p>` : p.be ? `<p>손익분기점은 <b class="gold">${won(Math.ceil(p.be))}원</b>이에요. 판 가격을 넣으면 최종 수익이 나와요.</p>` : `<p class="mut">지금까지 든 이자는 ${won(p.interest)}원이에요. 배정 주수와 판 가격을 넣어 주세요.</p>`; };
+  const show = () => { read(); const p = plan0(d), r = result(d, p); intHint($('#sForm [name=int]'), $('#stInt'), d, p); $('#stPrev').innerHTML = r.sh ? breakdown(r) : allocKnown(d) && !r.alloc ? `<p>미배정이라 이자 <b class="neg">−${won(r.interest)}원</b>${r.fees ? `과 수수료 −${won(r.fees)}원` : ''}만 나간 것으로 정리돼요.</p>` : d.holding && r.alloc ? `<p><b>${won(r.held)}주</b>를 보유 중으로 저장해요. 손익분기점은 <b class="gold">${won(Math.ceil(p.be))}원</b>이에요.</p>` : p.be ? `<p>손익분기점은 <b class="gold">${won(Math.ceil(p.be))}원</b>이에요. 판 가격을 넣으면 최종 수익이 나와요.</p>` : `<p class="mut">지금까지 든 이자는 ${won(p.interest)}원이에요. 배정 주수와 판 가격을 넣어 주세요.</p>`; };
   $('#sForm').oninput = show; show();
+  $('#sForm [name=hold]').onchange = e => { // 판 주수가 배정보다 적게 읽힌 종목은 그만큼만 판 것으로 되돌려요
+    if (e.target.checked) for (const { s, k } of rows) if (s.soldSeen) { const q = s.soldSeen, c = s.sellCost === '' || s.sellCost == null ? '' : Math.round(num(s.sellCost) * q / num(s.alloc)); $(`#sForm [name="q${k}"]`).value = won(q); $(`#sForm [name="c${k}"]`).value = c === '' ? '' : won(c); }
+    show();
+  };
   $('#stInt').onclick = e => { if (e.target.closest('button')) { $('#sForm [name=int]').value = ''; show(); } };
 }
 /** 이자 칸: 비어 있으면 자동 계산한 값을 흐리게 보여 주고, 직접 넣었으면 되돌리기 버튼을 붙여요 */
@@ -613,7 +633,7 @@ function applyRec(d, g) {
     if (cost == null && amt && g.profit != null && p) { const c = amt - q * p - g.profit; if (c >= 0 && c < amt * .02) cost = Math.round(c); }
     if (amt && q) {
       const sure = known(s) && num(s.alloc) > 0 && !s.allocGuess, a = num(s.alloc), pq = s.sell ? num(s.soldSeen) || num(s.soldQty) || a : 0, same = pq === q && Math.abs(num(s.sell) * pq - amt) < amt * .015;
-      const left = n => { const A = num(s.alloc); s.soldQty = ''; delete s.soldSeen; if (n < A) { s.soldSeen = n; if (s.sellCost !== '') s.sellCost = Math.round(s.sellCost * A / n); } }; // 일부만 보여도 같은 값에 모두 판 것으로
+      const left = n => { const A = num(s.alloc); if (d.holding && n < A) { s.soldQty = n; delete s.soldSeen; return; } s.soldQty = ''; delete s.soldSeen; if (n < A) { s.soldSeen = n; if (s.sellCost !== '') s.sellCost = Math.round(s.sellCost * A / n); } }; // 일부만 보여도 같은 값에 모두 판 것으로
       if (sure && q > a) { amt = amt * a / q; if (cost != null) cost = Math.round(cost * a / q); q = a; } // 배정보다 많이 판 것은 장에서 산 주식이 섞인 것: 배정 주수만큼만
       if (pq && !same && (!sure || pq + q <= a)) { // 나눠 판 것은 합쳐서 평균
         const T = (SET().tax + SET().sellFee) / 100, pa = pq * num(s.sell), pc = s.sellCost !== '' && s.sellCost != null ? num(s.sellCost) * (s.soldSeen && a ? pq / a : 1) : null, n = pq + q;
@@ -712,11 +732,13 @@ export async function takeClaude(items) {
   const R = [...G.values()], ord = { sub: 0, alloc: 1, sell: 2 };
   for (const g of R) g.recs.sort((a, b) => ord[a.stage] - ord[b.stage] || (a.date || '').localeCompare(b.date || ''));
   const opts = IP().filter(i => i.status !== '철회').sort((a, b) => (isApplied(b) - isApplied(a)) || (b.subStart || '').localeCompare(a.subStart || ''));
-  const build = g => { const o = g.id && IP().find(i => i.id === g.id), d = o ? JSON.parse(JSON.stringify(o)) : { id: g.nid ??= uid(), name: g.name, status: '청약완료', market: '코스닥', subs: [], createdAt: Date.now() }; if (!d.price && g.price) d.price = g.price; if (!d.listing && g.listing) d.listing = g.listing; if (d.status === '철회') d.status = d.myStatus || '청약완료'; for (const r of joinSells(g.recs.filter(r => r.use), d)) applyRec(d, r); const K = g.recs.filter(r => r.use && r.key).map(r => r.key); if (K.length) d.sellLog = [...new Set([...(d.sellLog || []), ...K])].slice(-40); if (g.int !== '' || hasInt(d)) d.intActual = g.int; return autoStatus(d); };
+  const build = g => { const o = g.id && IP().find(i => i.id === g.id), d = o ? JSON.parse(JSON.stringify(o)) : { id: g.nid ??= uid(), name: g.name, status: '청약완료', market: '코스닥', subs: [], createdAt: Date.now() }; if (!d.price && g.price) d.price = g.price; if (!d.listing && g.listing) d.listing = g.listing; if (d.status === '철회') d.status = d.myStatus || '청약완료'; if (g.hold) d.holding = true; else delete d.holding; for (const r of joinSells(g.recs.filter(r => r.use), d)) applyRec(d, r); const K = g.recs.filter(r => r.use && r.key).map(r => r.key); if (K.length) d.sellLog = [...new Set([...(d.sellLog || []), ...K])].slice(-40); if (g.int !== '' || hasInt(d)) d.intActual = g.int; return autoStatus(d); };
   for (const g of R) g.int = (g.id && IP().find(i => i.id === g.id)?.intActual) ?? '';
+  for (const g of R) g.hold = !!(g.id && IP().find(i => i.id === g.id)?.holding) && !g.recs.some(r => r.use && r.stage === 'sell'); // 매도 기록이 있으면 다 판 것으로
   const block = (g, a) => `<div class="rev"><label>종목<select data-rg="${a}"><option value="">새 종목${g.id ? '' : g.name ? ' · ' + esc(g.name) : ' (이름을 넣어 주세요)'}</option>${opts.map(i => `<option value="${esc(i.id)}"${i.id === g.id ? ' selected' : ''}>${esc(i.name)}</option>`).join('')}</select></label><input data-rn="${a}" value="${esc(g.name)}" placeholder="종목 이름" ${g.id ? 'hidden' : ''}>
       ${g.recs.map((r, b) => `<div class="rrec"><label class="chk"><input type="checkbox" data-ru="${a}:${b}" ${r.use ? 'checked' : ''}><b>${STAGE[r.stage]}</b> <span class="mut sm">${[r.broker && esc(normB(r.broker)), r.date && dd(r.date)].filter(Boolean).join(' · ')}</span></label>${r.why ? `<small class="gold">${esc(r.why)}${r.saved ? '예요. 다시 더하지 않아요.' : '. 공모주가 맞으면 체크하세요.'}</small>` : ''}<div class="form">${RF[r.stage].map(([k, t]) => `<label>${t}<input data-money inputmode="numeric" data-rv="${a}:${b}:${k}" value="${r[k] != null ? won(r[k]) : ''}" placeholder="못 읽음"></label>`).join('')}</div></div>`).join('')}
       <div class="rrec"><label>이자(원) · 고칠 수 있어요<input data-money inputmode="numeric" data-ri="${a}" value="${g.int !== '' && g.int != null ? won(g.int) : ''}"></label></div>
+      ${g.recs.some(r => r.stage !== 'sub') ? `<label class="chk hchk"><input type="checkbox" data-rh="${a}" ${g.hold ? 'checked' : ''}><b>아직 안 팔고 보유 중</b></label>` : ''}
       <div class="rsum" id="rs-${a}"></div></div>`;
   const yes = R.filter(g => g.recs.some(r => r.use || r.saved)), no = R.filter(g => !yes.includes(g)), nNo = no.reduce((a, g) => a + g.recs.length, 0), idx = l => l.map(g => block(g, R.indexOf(g))).join('');
   openSheet(`<h2>${yes.length ? `공모주 ${yes.length}종목을 찾았어요` : '공모주 내용이 없어요'}</h2><p class="mut sm">${yes.length ? '같은 종목의 청약·배정·매도를 하나로 묶었어요. 틀린 숫자는 고치고, 맞으면 저장하세요.' : '내 공모주 목록에 있는 종목을 찾지 못했어요.'}</p>
@@ -732,12 +754,13 @@ export async function takeClaude(items) {
   const show = () => { let net = 0, int = 0, n = 0; R.forEach((g, a) => { const d = build(g), p = plan0(d), r = result(d, p), e = $('#rs-' + a); if (!e) return; intHint($(`[data-ri="${a}"]`), null, d, p);
     if (!g.recs.some(r => r.use)) { e.textContent = '저장하지 않아요'; return; } if (settled(d, r) || r.sh) { net += r.net; int += r.interest; n++; }
     const miss = !priceOf(d) ? '공모가를 몰라서 수익 계산이 안 돼요. 저장한 뒤 공모가를 넣어 주세요.' : hasInt(d) ? '' : !p.days ? '청약 마감일을 몰라서 이자가 빠져 있어요. 아시면 이자 칸에 넣어 주세요.' : !p.need ? '청약 주수를 몰라서 이자가 빠져 있어요. 아시면 이자 칸에 넣어 주세요.' : '';
-    e.innerHTML = (r.sh ? `최종 수익 <b class="${pn(r.net)}">${won(r.net)}원</b> · 이자 ${won(r.interest)}원 뺌` : allocKnown(d) ? r.alloc ? `배정 ${won(r.alloc)}주 · 손익분기점 <b class="gold">${won(Math.ceil(p.be))}원</b>` : `미배정 · 이자 ${won(r.interest)}원` : `증거금 ${man(p.need)}원 · ${p.days}일 이자 ${won(p.interest)}원`) + (cut(g, d) ? `<br><span class="gold">배정보다 많이 팔았어요. 장에서 산 주식이 섞인 것 같아 배정 ${won(r.alloc)}주만 계산했어요.</span>` : '') + (d.subs.some(s => s.soldSeen) && r.sh ? `<br><small class="mut">${won(d.subs.reduce((a, s) => a + num(s.soldSeen), 0))}주 판 기록을 보고 배정 ${won(r.alloc)}주를 모두 판 것으로 계산했어요.</small>` : '') + (miss ? `<br><span class="neg">${miss}</span>` : ''); });
+    e.innerHTML = (r.sh ? `최종 수익 <b class="${pn(r.net)}">${won(r.net)}원</b> · 이자 ${won(r.interest)}원 뺌${r.held ? ` · ${won(r.held)}주 보유 중` : ''}` : allocKnown(d) ? r.alloc ? `${d.holding ? '보유 중' : '배정'} ${won(r.alloc)}주 · 손익분기점 <b class="gold">${won(Math.ceil(p.be))}원</b>` : `미배정 · 이자 ${won(r.interest)}원` : `증거금 ${man(p.need)}원 · ${p.days}일 이자 ${won(p.interest)}원`) + (cut(g, d) ? `<br><span class="gold">배정보다 많이 팔았어요. 장에서 산 주식이 섞인 것 같아 배정 ${won(r.alloc)}주만 계산했어요.</span>` : '') + (d.subs.some(s => s.soldSeen) && r.sh ? `<br><small class="mut">${won(d.subs.reduce((a, s) => a + num(s.soldSeen), 0))}주 판 기록을 보고 배정 ${won(r.alloc)}주를 모두 판 것으로 계산했어요.</small>` : '') + (miss ? `<br><span class="neg">${miss}</span>` : ''); });
     const t = $('#rTot'); if (t) t.innerHTML = n ? `정산되는 ${n}종목 최종 수익 <b class="${pn(net)}">${won(net)}원</b><br><small class="mut">환불일까지 이자 ${won(int)}원과 수수료·세금을 뺀 금액</small>` : '아직 판 기록이 없어 최종 수익은 매도 캡처를 올리면 나와요.'; };
   const cut = (g, d) => { const S = g.recs.filter(r => r.use && r.stage === 'sell'), J = joinSells(S.concat(g.recs.filter(r => r.use && r.stage === 'alloc')), d).filter(r => r.stage === 'sell').reduce((a, r) => a + (r.sellQty || 0), 0); return S.length && J > result(d, plan0(d)).alloc; };
   $('#sForm').oninput = e => {
     const t = e.target, x = t.dataset;
     if (x.rg != null) { const g = R[+x.rg]; g.id = t.value; if (g.id && g.int === '') { g.int = IP().find(i => i.id === g.id)?.intActual ?? ''; $(`[data-ri="${x.rg}"]`).value = g.int === '' ? '' : won(g.int); } const n = $(`[data-rn="${x.rg}"]`); n.hidden = !!g.id; if (!g.id) g.name = n.value; }
+    if (x.rh != null) R[+x.rh].hold = t.checked;
     if (x.ri != null) R[+x.ri].int = t.value === '' ? '' : num(t.value);
     if (x.rn != null) R[+x.rn].name = t.value;
     if (x.ru) { const [a, b] = x.ru.split(':'); R[a].recs[b].use = t.checked; }
@@ -761,6 +784,8 @@ document.addEventListener('click', async e => {
   else if (a === 'ipoCapFrom') { closeSheet(); openCap(id); }
   else if (a === 'settleOpen') settleSheet(id);
   else if (a === 'moreTodo') { showN = 999; rerender(); }
+  else if (a === 'hold') { const o = itemOf(id); if (!allocKnown(o)) return settleSheet(id, true); o.holding = true; await saveIpo(o, `${o.name}: 보유 중으로 표시했어요`); }
+  else if (a === 'unhold') { const o = itemOf(id); delete o.holding; await saveIpo(o, `${o.name}: 보유 체크를 풀었어요`); }
   else if (a === 'noAlloc') { const o = itemOf(id); for (const { s } of mySubs(o)) s.alloc = 0; await saveIpo(o, `${o.name}: 미배정으로 정리했어요`); }
   else if (a === 'allocSave') {
     const o = itemOf(id), I = [...b.closest('.alin').querySelectorAll('[data-alloc]')]; if (I.every(x => x.value === '')) return toast('배정 주수를 넣어 주세요');
