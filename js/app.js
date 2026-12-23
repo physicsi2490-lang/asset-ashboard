@@ -1,16 +1,17 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612241000';
-import * as db from './db.js?v=202612241000';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612241000';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612241000';
-import * as yen from './yen.js?v=202612241000';
-import * as usd from './usd.js?v=202612241000';
-import * as ipo from './ipo.js?v=202612241000';
-import * as sol from './sol.js?v=202612241000';
-import * as book from './book.js?v=202612241000';
-import * as stk from './stocks.js?v=202612241000';
-import * as reorder from './reorder.js?v=202612241000';
-import * as inv from './invest.js?v=202612241000';
-import * as cc from './claudecap.js?v=202612241000';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612241030';
+import * as db from './db.js?v=202612241030';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612241030';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612241030';
+import * as yen from './yen.js?v=202612241030';
+import * as usd from './usd.js?v=202612241030';
+import * as ipo from './ipo.js?v=202612241030';
+import * as sol from './sol.js?v=202612241030';
+import * as book from './book.js?v=202612241030';
+import * as stk from './stocks.js?v=202612241030';
+import * as reorder from './reorder.js?v=202612241030';
+import * as inv from './invest.js?v=202612241030';
+import * as theme from './theme.js?v=202612241030';
+import * as cc from './claudecap.js?v=202612241030';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -97,7 +98,7 @@ const sheetObs = new MutationObserver(() => { if ($('#sheet').hidden) later(); }
 let rT; const later = () => { clearTimeout(rT); rT = setTimeout(() => render(), 60); };
 let syT, cloudReady = false;
 const syncLater = () => { if (!cloudReady && db.storeMode() !== 'local') return; clearTimeout(syT); syT = setTimeout(() => sol.autoSync(ipo.summary().sold), 2500); };
-db.onChange(n => { if (n === 'settings') applyNav(); later(); if (n === 'accounts' || n === 'yenLots' || n === 'yenRates' || n === 'usdLots' || n === 'usdRates' || n === 'prices') snapshot(); if (n === 'yenLots' || n === 'usdLots' || n === 'ipos') syncLater(); });
+db.onChange(n => { if (n === 'settings') { applyNav(); if (stored || db.storeMode() === 'cloud') theme.fromAccount(uiSet().theme); } later(); if (n === 'accounts' || n === 'yenLots' || n === 'yenRates' || n === 'usdLots' || n === 'usdRates' || n === 'prices') snapshot(); if (n === 'yenLots' || n === 'usdLots' || n === 'ipos') syncLater(); });
 
 /* ---------- 홈 ---------- */
 // 홈 카드 순서 (기본: 공모주/부수입/엔화/달러). 길게 눌러 끌면 settings/ui.home 에 저장돼요
@@ -149,11 +150,11 @@ function stacked(el, M) {
   const pos = M.map(r => r.map(v => Math.max(0, v))), tot = M.map(r => r.reduce((a, b) => a + b, 0));
   const mx = Math.max(1, ...pos.map(r => r.reduce((a, b) => a + b, 0))), st = 10 ** Math.floor(Math.log10(mx)), top = Math.ceil(mx / st) * st;
   const y = v => T + (top - v) / top * (H - T - B), bw = (W - L - R) / 12, w = Math.min(26, bw * .62);
-  let g = [0, top / 2, top].map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="rgba(255,255,255,${t ? .06 : .2})"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" fill="#8d96a5" font-size="11">${man(t)}</text>`).join('');
+  let g = [0, top / 2, top].map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="rgb(var(--fg)/${t ? .06 : .2})"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" fill="var(--mut)" font-size="11">${man(t)}</text>`).join('');
   for (let m = 0; m < 12; m++) {
     const x = L + bw * m + (bw - w) / 2; let acc = 0;
     pos[m].forEach((v, k) => { if (v <= 0) return; const y0 = y(acc), y1 = y(acc + v); g += `<rect x="${x}" y="${y1}" width="${w}" height="${Math.max(1, y0 - y1 - 2)}" rx="2" fill="${SER[k][1]}"/>`; acc += v; });
-    g += `<text x="${L + bw * m + bw / 2}" y="${H - 6}" text-anchor="middle" fill="#8d96a5" font-size="11">${m + 1}</text><rect data-tip data-m="${m}" x="${L + bw * m}" y="0" width="${bw}" height="${H}" fill="transparent"/>`;
+    g += `<text x="${L + bw * m + bw / 2}" y="${H - 6}" text-anchor="middle" fill="var(--mut)" font-size="11">${m + 1}</text><rect data-tip data-m="${m}" x="${L + bw * m}" y="0" width="${bw}" height="${H}" fill="transparent"/>`;
   }
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="월별 부수입">${g}</svg><div class="legend inline">${SER.map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`;
   const svg = el.querySelector('svg');
@@ -262,6 +263,7 @@ async function doImport(t) {
 function renderSettings(el) {
   const H = db.all('history').sort((a, b) => b.id.localeCompare(a.id)), mode = db.storeMode();
   el.innerHTML = `<h1>설정</h1>
+  ${theme.card()}
   <div class="card"><h2>저장 위치</h2><p class="${mode === 'cloud' ? 'pos' : 'mut'}">${mode !== 'cloud' ? '지금은 이 브라우저에만 저장돼요.' : db.provider() === 'Firebase' ? `구글 계정(${esc(db.fbUser()?.email || '')})으로 Firebase에 저장돼요. 폰·태블릿 어디서 열어도 같은 데이터가 보여요.` : '내 Claude 계정에 저장돼요. 폰·태블릿 어디서 열어도 같은 데이터가 보여요.'}</p>${db.provider() === 'Firebase' ? '<div class="row"><button data-act="logout">로그아웃</button></div>' : ''}</div>
   <div class="card"><h2>월별 순자산 기록</h2><p class="mut sm">순자산은 매달 자동으로 기록돼요. 앱을 쓰기 전 달의 금액을 넣으면 추이 그래프에 함께 보여요.</p>
     <form class="row" id="histForm"><label>월<input name="ym" type="month"></label>${moneyIn('net', '순자산(원)', '')}<button>추가</button></form>
@@ -275,9 +277,14 @@ function renderSettings(el) {
     <textarea id="importText" placeholder="백업한 글을 여기에 붙여넣기"></textarea><div class="row"><button data-act="importDo">가져오기</button></div></div>`;
 }
 
+/** 고른 테마를 계정에 저장. 기록을 다 불러오기 전에 골랐으면 불러온 뒤에 저장해요 */
+async function saveTheme() { const k = theme.pending(); if (k) { theme.saved(); await db.put('settings', { ...uiSet(), id: 'ui', theme: k }); } }
+
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click', async e => {
   const w = e.target.closest('[data-who]'); if (w) { who = w.dataset.who; localStorage.setItem('assetWho', who); render(true); return; }
+  const th = e.target.closest('[data-settheme]');
+  if (th) { theme.choose(th.dataset.settheme); $$('[data-settheme]').forEach(x => x.setAttribute('aria-checked', x === th)); if (stored) await saveTheme(); return; }
   const cb = e.target.closest('[data-capby]'); if (cb) { await db.put('settings', { ...uiSet(), id: 'ui', capBy: cb.dataset.capby }); render(true); return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, id = b.dataset.id;
@@ -315,7 +322,7 @@ applyNav();
 route();
 db.connect(st => {
   const n = $('#syncNote');
-  if (st === 'cloud' || st === 'local' || st === 'error') { stored = true; setTimeout(takeCap, 300); }
+  if (st === 'cloud' || st === 'local' || st === 'error') { stored = true; setTimeout(takeCap, 300); if (theme.pending()) saveTheme(); else theme.fromAccount(uiSet().theme); }
   if (st === 'cloud') { cloudReady = true; n.hidden = true; syncLater(); snapshot(); }
   else if (st === 'slow') { n.hidden = false; n.textContent = '저장소 연결이 늦어지고 있어요. 잠시만 기다려 주세요.'; }
   else if (st === 'login') { n.hidden = false; n.innerHTML = '폰·태블릿에서 같은 데이터를 보려면 구글 계정으로 로그인하세요. <button data-act="login">구글로 로그인</button>'; }

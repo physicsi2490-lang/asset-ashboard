@@ -1,14 +1,14 @@
 // 가계부(자산 증식): 매일 수입·지출을 적고, 일·월·년 합계와 자산이 얼마나 늘었는지 그래프로 봅니다.
 // 소비 패턴과 조언: 매주 월요일 Claude가 쓴 리포트(settings/bookTips)를 보여 주고, 없으면 앱이 직접 계산해요.
-import * as db from './db.js?v=202612241000';
-import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612241000';
-import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612241000';
-import { bars, area, donut } from './charts.js?v=202612241000';
-import * as qk from './quick.js?v=202612241000';
-import * as cap from './capture.js?v=202612241000';
-import * as stk from './stocks.js?v=202612241000';
-import * as inv from './invest.js?v=202612241000';
-import * as cc from './claudecap.js?v=202612241000';
+import * as db from './db.js?v=202612241030';
+import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612241030';
+import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612241030';
+import { bars, area, donut } from './charts.js?v=202612241030';
+import * as qk from './quick.js?v=202612241030';
+import * as cap from './capture.js?v=202612241030';
+import * as stk from './stocks.js?v=202612241030';
+import * as inv from './invest.js?v=202612241030';
+import * as cc from './claudecap.js?v=202612241030';
 
 export const IN = ['월급', '부수입', '용돈', '이자·배당', '환급·지원금', '기타 수입'];
 export const OUT = ['식비', '카페·간식', '장보기', '교통·차량', '주거·관리비', '통신', '쇼핑', '의료·건강', '교육', '경조사·선물', '여가·여행', '보험', '구독', '기타 지출'];
@@ -101,7 +101,7 @@ export function render(el) {
       <div class="card"><h2>최근 2주 지출</h2><div id="bkChart"></div></div>
 `;
     tail = `<div class="card"><h2>이날 내역</h2>${list(l) || '<div class="none">기록이 없어요. 아래 + 버튼으로 적어 보세요.</div>'}</div>`;
-    setTimeout(() => { const c = $('#bkChart'); if (c) bars(c, last.map(d => ({ label: String(+d.slice(8)), title: `${+d.slice(5, 7)}월 ${+d.slice(8)}일`, y: -exp(E.filter(e => e.date === d)) })), { neg: '#ff6b6b' }); });
+    setTimeout(() => { const c = $('#bkChart'); if (c) bars(c, last.map(d => ({ label: String(+d.slice(8)), title: `${+d.slice(5, 7)}월 ${+d.slice(8)}일`, y: -exp(E.filter(e => e.date === d)) })), { neg: 'var(--neg)' }); });
   } else if (mode === 'm') {
     const l = ofYm(E, cur), pl = ofYm(E, addMonths(cur, -1)), net = sum(l), pnet = sum(pl);
     const cats = Object.entries(l.filter(e => kindOf(e) === 'out').reduce((o, e) => (o[e.cat] = (o[e.cat] || 0) + Math.abs(+e.amount || 0), o), {})).sort((a, b) => b[1] - a[1]);
@@ -129,7 +129,7 @@ export function render(el) {
       <div class="card"><h2>달마다 남은 돈</h2><div id="bkBars"></div></div>
       <div class="card"><h2>쌓인 자산 (가계부 누적)</h2><div id="bkArea"></div>${hist.length > 1 ? '<h3 class="sub">실제 순자산 (자산 탭 기록)</h3><div id="bkHist"></div>' : ''}</div>
       <div class="card"><h2>분류별 1년 합계</h2>${catTable(yl)}</div>`;
-    setTimeout(() => { const b = $('#bkBars'), a = $('#bkArea'), h = $('#bkHist'); if (b) bars(b, ms.map(m => ({ label: +m.slice(5) + '', title: `${+m.slice(5)}월`, y: sum(ofYm(E, m)) })), { pos: '#2fcf85' }); if (a) area(a, cum, { color: '#2fcf85' }); if (h) area(h, hist); });
+    setTimeout(() => { const b = $('#bkBars'), a = $('#bkArea'), h = $('#bkHist'); if (b) bars(b, ms.map(m => ({ label: +m.slice(5) + '', title: `${+m.slice(5)}월`, y: sum(ofYm(E, m)) })), { pos: 'var(--pos)' }); if (a) area(a, cum, { color: 'var(--pos)' }); if (h) area(h, hist); });
   }
   el.innerHTML = head + joinCard() + body + homeCard() + tail + `<p class="mut sm">${S().withSol ? '부수입(내 기록)도 수입에 함께 넣어 계산해요.' : '부수입은 따로 계산해요.'} <button class="txt" data-act="bkSol">${S().withSol ? '빼고 보기' : '합쳐 보기'}</button>${mine.length ? '' : ' · 첫 기록을 남겨 보세요.'} · <a href="${BOOK_AI_URL}" target="_blank" rel="noopener">Claude에게 묻기(웹) ›</a></p>
     <button class="fab pri" data-act="bkAdd" aria-label="가계부 기록 추가">＋ 기록</button>`;
@@ -264,7 +264,7 @@ function homeCharts() {
   const ms = [...Array(12)].map((_, i) => `${y}-${pad(i + 1)}`).filter(m => m <= today().slice(0, 7) || mems.some(u => S2[u]?.months?.[m]));
   const net = m => mems.reduce((t, u) => { const v = S2[u]?.months?.[m]; return t + (v ? (v.i || 0) - (v.o || 0) : 0); }, 0);
   let acc = 0; const cum = ms.map(m => ({ ym: m, y: acc += net(m) }));
-  setTimeout(() => { if (cum.length) area(a, cum, { color: '#d9b46c' }); else a.innerHTML = '<div class="none">기록이 쌓이면 보여요.</div>'; bars(b, ms.map(m => ({ label: +m.slice(5) + '', title: `${+m.slice(5)}월 함께`, y: net(m) })), { pos: '#2fcf85' }); });
+  setTimeout(() => { if (cum.length) area(a, cum, { color: 'var(--gold)' }); else a.innerHTML = '<div class="none">기록이 쌓이면 보여요.</div>'; bars(b, ms.map(m => ({ label: +m.slice(5) + '', title: `${+m.slice(5)}월 함께`, y: net(m) })), { pos: 'var(--pos)' }); });
 }
 const homeLink = id => location.origin + location.pathname + '#homejoin=' + id;
 async function invite() {
