@@ -1,11 +1,12 @@
 // 공모주: 일정(청약·환불·상장), 주관사별 청약, 대출 조달과 이자, 손익분기, 수익
-import * as db from './db.js?v=202612230210';
-import { esc, num, uid, today, addDays } from './util.js?v=202612230210';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612230210';
-import { bars } from './charts.js?v=202612230210';
-import { readTexts } from './quick.js?v=202612230210';
-import { parseIpo, mergeIpo, stockOf } from './ipoocr.js?v=202612230210';
-import { cropImages } from './cropper.js?v=202612230210';
+import * as db from './db.js?v=202612232320';
+import { esc, num, uid, today, addDays } from './util.js?v=202612232320';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612232320';
+import { bars } from './charts.js?v=202612232320';
+import { readTexts } from './quick.js?v=202612232320';
+import { parseIpo, mergeIpo, stockOf } from './ipoocr.js?v=202612232320';
+import { cropImages } from './cropper.js?v=202612232320';
+import * as cc from './claudecap.js?v=202612232320';
 
 const won = n => Math.round(n || 0).toLocaleString('ko-KR');
 const man = n => { n = Math.round(n || 0); const a = Math.abs(n); if (a >= 1e8) { const e = n / 1e8; return (Math.abs(e) >= 10 ? e.toFixed(1) : e.toFixed(2)).replace(/\.?0+$/, '') + '억'; } if (a >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만'; return n.toLocaleString('ko-KR'); };
@@ -327,7 +328,7 @@ function editIpo(id) {
       if (o.virtual) o.id = uid();
       for (const k of ['feed', 'virtual', 'withdrawn', 'myStatus', 'refundAuto']) delete o[k];
       if (o.withdrawn === undefined && draft.withdrawn && draft.myStatus) o.status = draft.myStatus;
-      draft = null; closeSheet(); await db.put('ipos', o); toast('저장했어요');
+      draft = null; closeSheet(); await db.put('ipos', o); toast('저장했어요'); nextRead();
     });
   drawSubs(); preview();
   $('#sForm').oninput = e => { if (e.target.closest('[data-k],[data-s]')) { readForm(e.target); preview(); } };
@@ -407,13 +408,38 @@ async function onFiles(e) {
   const t = (capFor && IP().find(i => i.id === capFor)) || stockOf(texts, IP().filter(i => i.status !== '철회'));
   if (t) { editIpo(t.id); applyCap(g); } else pickStock(g);
 }
+/* Claude가 읽어 보낸 값: 종목·증권사마다 묶어서 하나씩 편집 창에 채우고, 확인하고 저장하면 다음 것 */
+let capQ = [];
+export function takeClaude(items) {
+  const by = new Map();
+  for (const o of items) {
+    const g = { ...o, sellCost: (+o.sellFee || 0) + (+o.sellTax || 0), sellCostRead: o.sellFee != null || o.sellTax != null };
+    if (g.stage === 'sell' && !g.sellPrice && g.sellAmt && g.sellQty) g.sellPrice = Math.round(g.sellAmt / g.sellQty);
+    const k = nm(o.stock) + '|' + (o.broker || ''); by.set(k, [...(by.get(k) || []), g]);
+  }
+  capQ = [...by.values()].map(l => ({ ...mergeIpo(l), stages: l.map(x => x.stage) })).filter(g => g.stage);
+  if (!capQ.length) return toast('넣을 내용이 없어요. 캡처를 다시 읽어 주세요');
+  if (capQ.length === 1) openRead(capQ.shift()); else nextRead();
+}
+const nm = s => String(s || '').replace(/\(주\)|㈜|\s/g, '').toLowerCase();
+function openRead(g) {
+  if (draft && !$('#sheet').hidden && (!g.stock || nm(draft.name) === nm(g.stock))) { capFor = 'sheet'; return applyCap(g); }
+  const t = g.stock && (IP().find(i => nm(i.name) === nm(g.stock)) || stockOf([g.stock], IP().filter(i => i.status !== '철회')));
+  if (t) { editIpo(t.id); capFor = 'sheet'; applyCap(g); } else pickStock(g);
+}
+function nextRead() {
+  if (!capQ.length) return;
+  openSheet(`<h2>읽은 내용 ${capQ.length}건</h2><p class="mut sm">하나씩 눌러 확인하고 저장하세요. 저장하면 이 목록으로 돌아와요.</p>
+    ${capQ.map((g, i) => `<button type="button" class="item" data-act="capNext" data-i="${i}"><span class="t"><b>${esc(g.stock || '종목 이름 못 읽음')}</b><small>${esc([g.broker, [...new Set(g.stages)].map(x => STAGE[x]).join('·'), g.date].filter(Boolean).join(' · '))}</small></span></button>`).join('')}
+    <div class="sact"><button type="button" data-act="capDrop">그만하기</button></div>`, () => { });
+}
 const STAGE = { sub: '청약', alloc: '배정', sell: '매도' };
 function pickStock(g) {
   capGot = g; const td = today();
   const L = IP().filter(i => i.status !== '포기' && i.status !== '철회').sort((a, b) => {
     const ka = (ACTIVE.includes(a.status) ? '0' : '1') + (9e7 - +(a.subStart || '0').replace(/-/g, '')), kb = (ACTIVE.includes(b.status) ? '0' : '1') + (9e7 - +(b.subStart || '0').replace(/-/g, '')); return ka < kb ? -1 : 1; })
     .filter(i => (i.subStart || '') >= addDays(td, -60) || ACTIVE.includes(i.status) || result(i).held > 0).slice(0, 30);
-  openSheet(`<h2>어느 종목인가요?</h2><p class="mut sm">캡처에서 ${STAGE[g.stage]} 내용을 읽었어요${g.broker ? ' (' + esc(g.broker) + ')' : ''}. 종목 이름은 찾지 못해서 골라 주세요.</p>
+  openSheet(`<h2>어느 종목인가요?</h2><p class="mut sm">캡처에서 ${STAGE[g.stage]} 내용을 읽었어요${g.broker ? ' (' + esc(g.broker) + ')' : ''}. ${g.stock ? `「${esc(g.stock)}」은(는) 목록에 없어요. 같은 종목을 고르거나 「새 종목으로」를 누르세요` : "종목 이름은 찾지 못해서 골라 주세요"}.</p>
     ${L.map(i => `<button type="button" class="item" data-act="capPick" data-id="${esc(i.id)}"><span class="dot" style="background:${STAT[i.status]}"></span><span class="t"><b>${esc(i.name)}</b><small>청약 ${subRange(i)} · 상장 ${dd(i.listing)}</small></span><span class="a"><span class="pill">${esc(i.status)}</span></span></button>`).join('')}
     <div class="sact"><button type="button" data-act="close">취소</button><button type="button" data-act="capPick" data-id="">새 종목으로</button></div>`, () => { });
 }
@@ -485,9 +511,11 @@ document.addEventListener('click', async e => {
   else if (a === 'ipoEdit') editIpo(id);
   else if (a === 'ipoSubPick') subPick();
   else if (a === 'ipoSubIn') { closeSheet(); subIn(id); }
-  else if (a === 'ipoCap') pickFiles(id || null);
-  else if (a === 'ipoCapIn') pickFiles('sheet');
-  else if (a === 'capPick') { const g = capGot; capGot = null; closeSheet(); editIpo(id || undefined); if (g) applyCap(g); }
+  else if (a === 'ipoCap') { if (cc.on()) cc.openCapture('ipo'); else pickFiles(id || null); }
+  else if (a === 'ipoCapIn') { if (cc.on()) cc.openCapture('ipo'); else pickFiles('sheet'); }
+  else if (a === 'capNext') { const g = capQ[+b.dataset.i]; capQ.splice(+b.dataset.i, 1); closeSheet(); openRead(g); }
+  else if (a === 'capDrop') { capQ = []; closeSheet(); }
+  else if (a === 'capPick') { const g = capGot; capGot = null; closeSheet(); editIpo(id || undefined); if (g) { if (!id && g.stock) $('#sForm [data-k="name"]').value = g.stock; applyCap(g); } }
   else if (a === 'subAdd') { readForm(); draft.subs.push({ eq: 1 }); drawSubs(); preview(); }
   else if (a === 'subRm') { readForm(); draft.subs.splice(+b.dataset.k, 1); drawSubs(); preview(); }
   else if (a === 'ipoDel') confirmTwice(b, async () => { const id = draft.id; draft = null; closeSheet(); const old = await db.del('ipos', id); toast('삭제했어요', () => db.put('ipos', old)); });
