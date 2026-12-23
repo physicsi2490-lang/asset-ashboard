@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""쏠쏠 AI(Claude 페이지) ↔ 굴려굴려(Firebase) 연결용 도구. 예약 작업이 1시간마다 씁니다.
+"""부수입 AI(Claude 페이지) ↔ 굴려굴려(Firebase) 연결용 도구. 예약 작업이 1시간마다 씁니다.
 
   python3 tools/solsync.py mirror
-      → 앱 주인의 쏠쏠 기록을 쏠쏠 AI 페이지의 sol/mirror 문서 모양(JSON)으로 출력
+      → 앱 주인의 부수입 기록을 부수입 AI 페이지의 sol/mirror 문서 모양(JSON)으로 출력
         {"at":ms,"me":"..","members":[{"id","label"}],"rows":"날짜|in/out|분류|어디서|금액|누구|메모\\n..."}
   python3 tools/solsync.py push '<{"id":"..","items":[...]}>'
-      → 쏠쏠 AI 에서 보낸 기록 묶음을 users/<주인>/solInbox/<id> 에 저장 (앱에서 확인 후 저장)
+      → 부수입 AI 에서 보낸 기록 묶음을 users/<주인>/solInbox/<id> 에 저장 (앱에서 확인 후 저장)
 """
 import json, subprocess, sys, time, os, re
 

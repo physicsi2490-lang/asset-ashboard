@@ -1,12 +1,12 @@
-// 기록 창 (가계부·쏠쏠 함께 씀): 「＋ 기록」을 누르면 앱 안에서 바로
+// 기록 창 (가계부·부수입 함께 씀): 「＋ 기록」을 누르면 앱 안에서 바로
 //   📷 캡처 사진 → ✂ 필요한 부분만 자르기 → 글자 읽기(기기 안, 무료) → 정리된 내용 확인·고치기 → ✓ 넣기
 //   🎤 말하기 → 받아 적은 글 확인 → 정리 → ✓ 넣기
 //   ✏️ 직접 적기 / 글·카드 문자 붙여넣기
 // 다른 웹페이지로 가거나 복사·붙여넣기를 오갈 필요가 없어요. 유료 AI·API 키를 쓰지 않아요.
-import { esc, num, today } from './util.js?v=202612240600';
-import { $, toast, openSheet, closeSheet } from './ui.js?v=202612240600';
-import * as qk from './quick.js?v=202612240600';
-import * as cc from './claudecap.js?v=202612240600';
+import { esc, num, today } from './util.js?v=202612240700';
+import { $, toast, openSheet, closeSheet } from './ui.js?v=202612240700';
+import * as qk from './quick.js?v=202612240700';
+import * as cc from './claudecap.js?v=202612240700';
 
 /* cfg = {
      title, hint,

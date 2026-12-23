@@ -2,7 +2,7 @@
   "id": "/asset-ashboard/",
   "name": "굴려굴려",
   "short_name": "굴려굴려",
-  "description": "오늘도 돈 굴리는 중 · 엔화·공모주·쏠쏠·자산 관리",
+  "description": "오늘도 돈 굴리는 중 · 엔화·공모주·부수입·자산 관리",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

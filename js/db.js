@@ -1,9 +1,9 @@
 // 저장소
 // - claude.ai 안에서 열면: Claude 계정 저장소 (data/users/<id>/lists/<이름>/<문서 id>)
 // - 그 밖(GitHub Pages 등)에서 firebase-config.js가 채워져 있으면: Firebase Firestore (users/<uid>/<이름>/<문서 id>), 구글 로그인
-// - 공모주 일정은 shared/ipo/feed (모두 함께 봄), 쏠쏠은 공유 중이면 books/<코드>/
+// - 공모주 일정은 shared/ipo/feed (모두 함께 봄), 부수입은 공유 중이면 books/<코드>/
 // - 둘 다 아니면: 이 브라우저(localStorage)
-import { firebaseConfig } from './firebase-config.js?v=202612240600';
+import { firebaseConfig } from './firebase-config.js?v=202612240700';
 export const LISTS = ['accounts', 'history', 'settings', 'yenLots', 'yenRates', 'usdLots', 'usdRates', 'ipos', 'ipoFeed', 'loans', 'brokers', 'solEntries', 'solMembers', 'solInbox', 'book', 'prices'];
 
 const LS = 'asset-dashboard-v2';
@@ -63,7 +63,7 @@ export async function connect(onStatus) {
 let fbAuth = null, F = null, FS = null, user = null, cloudName = '';
 export const provider = () => cloudName;
 export const fbUser = () => user;
-// 쏠쏠 공유: settings/sol.book 이 있으면 쏠쏠 두 목록은 books/<book>/ 아래에서 함께 씁니다.
+// 부수입 공유: settings/sol.book 이 있으면 부수입 두 목록은 books/<book>/ 아래에서 함께 씁니다.
 // 공모주 일정(ipoFeed)은 모두가 같이 보는 shared/ipo/feed 에 있고, 자동 작업만 씁니다.
 const SOL = ['solEntries', 'solMembers'];
 let book = null, bookInfo = null, bookUnsub = null, rewatch = null;
@@ -98,7 +98,7 @@ export async function wantPrice(code, market) {
 }
 async function connectFirebase(onStatus) {
   try {
-    F = await import('./fb.js?v=202612240600');
+    F = await import('./fb.js?v=202612240700');
     const app = F.initializeApp(firebaseConfig);
     fbAuth = F.getAuth(app);
     FS = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
@@ -147,7 +147,7 @@ export async function login() {
 }
 export async function logout() { if (fbAuth) await F.signOut(fbAuth); }
 
-/* ---------- 쏠쏠 공유 ---------- */
+/* ---------- 부수입 공유 ---------- */
 async function copyInto(b, entries, members) {
   const items = [...members.map(o => ['solMembers', o]), ...entries.map(o => ['solEntries', o])];
   for (let i = 0; i < items.length; i += 400) {
@@ -157,7 +157,7 @@ async function copyInto(b, entries, members) {
   }
 }
 const solSet = () => get('settings', 'sol') || { id: 'sol' };
-/** 새 공유 장부 만들기: 지금 내 쏠쏠 기록을 그대로 옮겨 갑니다. */
+/** 새 공유 장부 만들기: 지금 내 부수입 기록을 그대로 옮겨 갑니다. */
 export async function createBook() {
   const ref = F.doc(F.collection(FS, 'books')), me = solSet().me || 'me';
   await F.setDoc(ref, { owner: user.uid, members: [user.uid], names: { [user.uid]: user.name }, created: Date.now() });

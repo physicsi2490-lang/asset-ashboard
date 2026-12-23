@@ -1,12 +1,12 @@
 // 가계부(자산 증식): 매일 수입·지출을 적고, 일·월·년 합계와 자산이 얼마나 늘었는지 그래프로 봅니다.
 // 소비 패턴과 절약 팁은 앱이 직접 계산해요 (AI 없이). Claude가 써 준 팁이 있으면 settings/bookTips 에서 함께 보여요.
-import * as db from './db.js?v=202612240600';
-import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612240600';
-import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612240600';
-import { bars, area, donut } from './charts.js?v=202612240600';
-import * as qk from './quick.js?v=202612240600';
-import * as cap from './capture.js?v=202612240600';
-import * as cc from './claudecap.js?v=202612240600';
+import * as db from './db.js?v=202612240700';
+import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612240700';
+import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612240700';
+import { bars, area, donut } from './charts.js?v=202612240700';
+import * as qk from './quick.js?v=202612240700';
+import * as cap from './capture.js?v=202612240700';
+import * as cc from './claudecap.js?v=202612240700';
 
 export const IN = ['월급', '부수입', '용돈', '이자·배당', '환급·지원금', '기타 수입'];
 export const OUT = ['식비', '카페·간식', '장보기', '교통·차량', '주거·관리비', '통신', '쇼핑', '의료·건강', '교육', '경조사·선물', '여가·여행', '보험', '구독', '기타 지출'];
@@ -23,7 +23,7 @@ const S = () => ({ withSol: true, ...(db.get('settings', 'book') || {}) });
 
 let mode = 'm', cur = today().slice(0, 7), yr = +today().slice(0, 4), day = today(), q = '', pick = null; // pick: 「어디에 썼나/어디서 벌었나」에서 누른 분류 {ym, kind, label}
 
-/** 쏠쏠 부수입(순수익)을 날짜별 수입으로 합치기: 내 기록만 */
+/** 부수입(순수익)을 날짜별 수입으로 합치기: 내 기록만 */
 function solRows() {
   if (!S().withSol) return [];
   const me = (db.get('settings', 'sol') || {}).me || 'me';
@@ -118,7 +118,7 @@ export function render(el) {
       <div class="card"><h2>분류별 1년 합계</h2>${catTable(yl)}</div>`;
     setTimeout(() => { const b = $('#bkBars'), a = $('#bkArea'), h = $('#bkHist'); if (b) bars(b, ms.map(m => ({ label: +m.slice(5) + '', title: `${+m.slice(5)}월`, y: sum(ofYm(E, m)) })), { pos: '#2fcf85' }); if (a) area(a, cum, { color: '#2fcf85' }); if (h) area(h, hist); });
   }
-  el.innerHTML = head + joinCard() + body + homeCard() + tail + `<p class="mut sm">${S().withSol ? '쏠쏠 부수입(내 기록)도 수입에 함께 넣어 계산해요.' : '쏠쏠 부수입은 따로 계산해요.'} <button class="txt" data-act="bkSol">${S().withSol ? '빼고 보기' : '합쳐 보기'}</button>${mine.length ? '' : ' · 첫 기록을 남겨 보세요.'} · <a href="${BOOK_AI_URL}" target="_blank" rel="noopener">Claude에게 묻기(웹) ›</a></p>
+  el.innerHTML = head + joinCard() + body + homeCard() + tail + `<p class="mut sm">${S().withSol ? '부수입(내 기록)도 수입에 함께 넣어 계산해요.' : '부수입은 따로 계산해요.'} <button class="txt" data-act="bkSol">${S().withSol ? '빼고 보기' : '합쳐 보기'}</button>${mine.length ? '' : ' · 첫 기록을 남겨 보세요.'} · <a href="${BOOK_AI_URL}" target="_blank" rel="noopener">Claude에게 묻기(웹) ›</a></p>
     <button class="fab pri" data-act="bkAdd" aria-label="가계부 기록 추가">＋ 기록</button>`;
   el.querySelector('.hero')?.insertAdjacentHTML('afterend', aiCard());
   homeCharts();
@@ -164,7 +164,7 @@ function list(l, withDate) {
   let last = '', h = '';
   for (const e of l.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0))) {
     if (withDate && e.date !== last) { last = e.date; h += `<div class="day">${+e.date.slice(5, 7)}월 ${+e.date.slice(8)}일 ${wd(e.date)}요일</div>`; }
-    h += `<button class="item" data-bk="${esc(e.id)}"${e.sol ? ' data-solrow="1"' : ''}><span class="ic">${ICON[e.cat] || '🏷'}</span><span class="t"><b>${esc(e.memo || e.cat)}</b><small>${esc(e.cat)}${isJoint(e) ? ' · 👫 공동' : ''}${e.sol ? ' · 쏠쏠에서' : ''}</small></span><span class="v num ${kindOf(e) === 'in' ? 'pos' : ''}">${kindOf(e) === 'in' ? '+' : '−'}${won(Math.abs(e.amount))}</span></button>`;
+    h += `<button class="item" data-bk="${esc(e.id)}"${e.sol ? ' data-solrow="1"' : ''}><span class="ic">${ICON[e.cat] || '🏷'}</span><span class="t"><b>${esc(e.memo || e.cat)}</b><small>${esc(e.cat)}${isJoint(e) ? ' · 👫 공동' : ''}${e.sol ? ' · 부수입 탭에서' : ''}</small></span><span class="v num ${kindOf(e) === 'in' ? 'pos' : ''}">${kindOf(e) === 'in' ? '+' : '−'}${won(Math.abs(e.amount))}</span></button>`;
   }
   return h;
 }
@@ -403,7 +403,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-bkmode],[data-act^=bk],[data-bk],[data-day]'); if (!b || !b.closest('section[data-v=book],#sForm')) return;
   if (b.dataset.bkmode) { mode = b.dataset.bkmode; return rerender(); }
   if (b.dataset.day) { day = b.dataset.day; mode = 'd'; return rerender(); }
-  if (b.dataset.bk) { if (b.dataset.solrow) return toast('쏠쏠에서 온 기록은 쏠쏠 탭에서 고쳐요'); const it = db.get('book', b.dataset.bk); if (it) sheet(it); return; }
+  if (b.dataset.bk) { if (b.dataset.solrow) return toast('부수입에서 온 기록은 부수입 탭에서 고쳐요'); const it = db.get('book', b.dataset.bk); if (it) sheet(it); return; }
   const a = b.dataset.act;
   if (a === 'bkAdd') cap.open(CAP);
   else if (a === 'bkDel') confirmTwice(b, async () => { closeSheet(); const id = b.dataset.id, it = db.get('book', id); await db.del('book', id); if (it?.fixed) await fxSkip(it.fixed, id.slice(-7)); toast(it?.fixed ? '이 달 것만 지웠어요 (다음 달부터는 그대로 들어가요)' : '삭제했어요'); });

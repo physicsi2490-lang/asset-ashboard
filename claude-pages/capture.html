@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>굴려굴려 캡처 읽기</title>
-<meta name="claude:search" content="굴려굴려 자산 앱의 캡처 읽기 페이지. 가계부, 쏠쏠, 엔화, 달러, 공모주 화면 캡처를 올리고 필요한 부분을 고르면 Claude가 꼭 필요한 값만 읽고, 글이나 말로 고친 뒤 앱의 확인 화면으로 보낸다. 어두운 바탕에 금색 버튼이 있는 휴대폰용 도구.">
+<meta name="claude:search" content="굴려굴려 자산 앱의 캡처 읽기 페이지. 가계부, 부수입, 엔화, 달러, 공모주 화면 캡처를 올리고 필요한 부분을 고르면 Claude가 꼭 필요한 값만 읽고, 글이나 말로 고친 뒤 앱의 확인 화면으로 보낸다. 어두운 바탕에 금색 버튼이 있는 휴대폰용 도구.">
 <style>
 :root{color-scheme:dark;--bg:#0b0e14;--card:#151922;--fill:#1f2430;--line:#2a3040;--ink:#eef0f4;--sub:#b6bdca;--mut:#939bab;--acc:#d9b46c;--acc2:#f3d79b;--in:#2fcf85;--out:#ff7b7b}
 *{box-sizing:border-box;min-width:0}
@@ -132,7 +132,7 @@ const K={
 넣지 말 것: 잔액, 누적·합계·이번 달 총액, 한도, 결제 예정 금액, 포인트 적립 안내, 광고, 내 계좌끼리 옮긴 돈, 취소되어 결과가 0인 결제.
 한 영수증·한 결제는 품목별로 나누지 말고 한 건으로.
 출력: {"items":[{"kind":"out","date":"...","amount":4500,"memo":"...","cat":"..."}]}`},
- sol:{n:"쏠쏠",hint:"기프티콘 판매, 증권사 이벤트, 배당, 캐시백 화면을 올려 주세요.",fix:money,row:moneyRow,
+ sol:{n:"부수입",hint:"기프티콘 판매, 증권사 이벤트, 배당, 캐시백 화면을 올려 주세요.",fix:money,row:moneyRow,
   p:()=>`첨부 캡처(판매완료·정산·이벤트 지급·배당 입금 알림 등)에서 부수입과 그에 든 비용을 한 건씩 뽑아라.
 - kind: 번 돈은 "in", 부수입을 위해 쓴 돈은 "out".
 - date: "YYYY-MM-DD". 연도가 없으면 오늘 이전의 가장 가까운 날짜. 안 보이면 null.
