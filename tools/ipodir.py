@@ -4,6 +4,7 @@
 - 새로 상장한 종목: 네이버 증권 m.stock.naver.com 신규상장 목록. 첫 거래일의 기준가(종가 − 전일 대비) = 공모가
 - 주관사(대표·공동·인수)와 청약·환불 날짜: 같은 사이트의 종목별 공모 페이지(/ipo/A코드)
 - 결과를 Firestore shared/ipo/dir/all 에 {data: "이름|공모가|상장일|증권사:역할,...|청약 시작|청약 마감|환불일\\n...", n, at} 로 씁니다. 전에 넣은 종목은 지우지 않고 쌓아요.
+- 아직 상장 전인 종목은 같은 형식(상장일 빈칸)으로 up 에 넣어요. 환불일을 공식 날짜로 계산하는 데 써요.
 사용법: python3 tools/ipodir.py [--dry]
 """
 import json, os, re, sys, time, urllib.request
@@ -79,9 +80,17 @@ def update(dry=False):
         try: return detail(c)
         except Exception as e: print(c, e, file=sys.stderr)
     with ThreadPoolExecutor(4) as ex: X.update({n: r for n, r in zip(want, ex.map(two, want.values())) if r})
+    U = {l.split('|')[0]: l for l in (old.get('up') or '').split('\n') if l}
+    act = {s['itemCode'][1:]: s for s in get(f'{API}/stocks/ipo?page=1&pageSize=60').get('ipoCoInfos') or [] if s.get('poEndDate')}
+    with ThreadPoolExecutor(4) as ex:
+        for (c, s), r in zip(act.items(), ex.map(two, act)):
+            if r: U[s['itemName']] = '|'.join([s['itemName'], str(s.get('poPrice') or 0).replace(',', ''), ''] + r)
+    lim = time.strftime('%Y-%m-%d', time.localtime(time.time() - 60 * 86400))
+    up = '\n'.join(l for n, l in sorted(U.items()) if n not in D and (l.split('|')[6] or '9') > lim)
     data = '\n'.join('|'.join([n, str(p), d] + (X.get(n) or [])) for n, (p, d) in sorted(D.items(), key=lambda x: x[1][1], reverse=True))
-    if not dry and data != old.get('data'):
-        fs._req(base, {'fields': {k: fs.enc(v) for k, v in {'data': data, 'n': len(D), 'at': time.strftime('%Y-%m-%d %H:%M')}.items()}}, 'PATCH', tok)
+    if not dry and (data, up) != (old.get('data'), old.get('up')):
+        fs._req(base, {'fields': {k: fs.enc(v) for k, v in {'data': data, 'up': up, 'n': len(D), 'at': time.strftime('%Y-%m-%d %H:%M')}.items()}}, 'PATCH', tok)
+    if dry: print(up)
     return {n: (*v, *(X.get(n) or [])) for n, v in D.items()}, len(new)
 
 if __name__ == '__main__':

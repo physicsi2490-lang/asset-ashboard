@@ -1,12 +1,12 @@
 // 공모주: 일정(청약·환불·상장), 주관사별 청약, 대출 조달과 이자, 손익분기, 수익
-import * as db from './db.js?v=202612240400';
-import { esc, num, uid, today, addDays } from './util.js?v=202612240400';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612240400';
-import { bars } from './charts.js?v=202612240400';
-import { readTexts } from './quick.js?v=202612240400';
-import { parseIpo, stockOf } from './ipoocr.js?v=202612240400';
-import * as cc from './claudecap.js?v=202612240400';
-import { cropImages } from './cropper.js?v=202612240400';
+import * as db from './db.js?v=202612240500';
+import { esc, num, uid, today, addDays } from './util.js?v=202612240500';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612240500';
+import { bars } from './charts.js?v=202612240500';
+import { readTexts } from './quick.js?v=202612240500';
+import { parseIpo, stockOf } from './ipoocr.js?v=202612240500';
+import * as cc from './claudecap.js?v=202612240500';
+import { cropImages } from './cropper.js?v=202612240500';
 
 const won = n => Math.round(n || 0).toLocaleString('ko-KR');
 const man = n => { n = Math.round(n || 0); const a = Math.abs(n); if (a >= 1e8) { const e = n / 1e8; return (Math.abs(e) >= 10 ? e.toFixed(1) : e.toFixed(2)).replace(/\.?0+$/, '') + '억'; } if (a >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만'; return n.toLocaleString('ko-KR'); };
@@ -44,7 +44,11 @@ const holSet = () => { const k = SET().hol; if (k !== HSk) { HSk = k; HS = new S
 const isBiz = d => { const w = pd(d).getDay(); return w !== 0 && w !== 6 && !holSet().has(d); };
 const bizAdd = (d, n) => { if (!d) return ''; let x = d, c = 0; while (c < n) { x = addDays(x, 1); if (isBiz(x)) c++; } return x; };
 const endOf = i => i.subEnd || i.feed?.loanFrom || i.capDate || '';
-const calcRefund = i => endOf(i) ? bizAdd(endOf(i), SET().refundDays ?? 2) : '';
+/** 환불일: 공식 일정(상장 목록 → 공모주 일정)이 먼저, 없으면 영업일로 계산. 내 청약 마감일이 공식 일정과 같을 때만 써요 */
+const offRefund = i => { const e = endOf(i); if (!e) return ''; const k = nk(i.name), f = DIR.find(x => x.k === k && x.e === e && x.r > e); return f ? f.r : i.feed?.subEnd === e && i.feed.refund > e ? i.feed.refund : ''; };
+const calcRefund = i => offRefund(i) || (endOf(i) ? bizAdd(endOf(i), SET().refundDays ?? 2) : '');
+/** 증거금률(%): 스팩은 보통 100%(삼성증권은 예외), 그 밖은 설정값(50%) */
+const marginOf = i => num(i?.margin) || (nk(i?.name).startsWith('스팩') && ![...(i.subs || []).map(s => s.broker), ...mgrOf(i).map(m => m.b)].some(b => normB(b) === '삼성증권') ? 100 : SET().margin);
 
 function feedFor(p, feed) {
   if (p.feedId && feed.some(f => f.id === p.feedId)) return p.feedId;
@@ -85,7 +89,7 @@ export function IP() {
   for (const p of mine) if (!Object.values(by).some(x => x.id === p.id)) out.push({ ...p });
   if (DIR.length) for (const o of out) {
     const k = nk(o.name), f = DIR.find(x => x.k === k); if (!f) continue; o.mgr = f.mgr;
-    if (!o.listing) o.listing = f.d; if (!o.price) o.price = f.p; if (!o.subEnd && f.e) { o.subStart ||= f.s; o.subEnd = f.e; if (!o.refund && f.r) { o.refund = f.r; } }
+    if (!o.listing && f.d) o.listing = f.d; if (!o.price && f.p) o.price = f.p; if (!o.subEnd && f.e) { o.subStart ||= f.s; o.subEnd = f.e; if (!o.refund && f.r) { o.refund = f.r; } }
     const m = o.virtual ? [] : mySubs(o); if (m.length === 1 && !m[0].s.broker && f.mgr.length === 1) { o.subs = o.subs.map((s, n) => n === m[0].k ? { ...s, broker: f.mgr[0].b } : s); } // 청약할 수 있는 곳이 한 곳뿐이면 그 증권사
   }
   for (const o of out) { o.refundAuto = calcRefund(o); if (!o.refundSet && o.refundAuto) o.refund = o.refundAuto; }
@@ -100,7 +104,7 @@ export function plan(i) {
 }
 const hasInt = i => i.intActual != null && i.intActual !== '';
 function plan0(i) {
-  const S = SET(), p = priceOf(i), m = (i.margin || S.margin) / 100, subs = i.subs || [];
+  const S = SET(), p = priceOf(i), m = marginOf(i) / 100, subs = i.subs || [];
   const need = subs.reduce((a, s) => a + (num(s.dep) || (s.shares || 0) * p * m), 0);
   const from = (i.borrowSet && i.borrow) || endOf(i), to = (i.repaySet && i.repay) || i.refund || i.refundAuto;
   const days = from && to ? Math.max(0, diff(from, to)) : 0;
@@ -278,7 +282,7 @@ const unitOf = i => num(i.feed?.minShares) || 10;
 function calcOf(i) {
   const L = (i.subs || []).filter(s => s.broker), c = calc[i.id] ??= { k: 0 };
   if (c.k >= L.length) c.k = 0;
-  const s = L[c.k] || {}, m = (i.margin || SET().margin) / 100, p = priceOf(i), max = myMax(s), free = freeFor(i);
+  const s = L[c.k] || {}, m = marginOf(i) / 100, p = priceOf(i), max = myMax(s), free = freeFor(i);
   const fund = p ? Math.floor(free / (p * m) / 10) * 10 : 0;
   const sh = c.sh ?? (max ? Math.min(max, fund || max) : 0);
   return { L, c, s, m, p, max, free, fund, sh };
@@ -397,7 +401,7 @@ function rSettle(el) {
     ${H.length ? `<h3 class="isec">보유 중인 종목 <span>${H.length}</span></h3>${H.map(heldCard).join('')}` : ''}
     ${todo.length ? `<h3 class="isec">숫자가 필요한 종목 <span>${todo.length}</span></h3>${todo.slice(0, lim).map(({ i, r }) => `<div class="todo"><button class="grow" data-act="settleOpen" data-id="${esc(i.id)}"><b>${esc(i.name)}</b><small>${dd(i.subEnd)} · ${mineTxt(i)}</small><small class="gold">${!allocKnown(i) ? '배정 주수와 판 가격' : r.sh ? `남은 ${won(r.held)}주의 판 가격` : '판 가격'}을 넣어 주세요</small></button><span class="two"><button data-act="hold" data-id="${esc(i.id)}">보유 중</button>${allocKnown(i) ? '' : `<button data-act="noAlloc" data-id="${esc(i.id)}">미배정</button>`}</span></div>`).join('')}${todo.length > lim ? `<button class="wide" data-act="moreTodo">나머지 ${todo.length - lim}개 더 보기</button>` : ''}` : ''}
     ${C.length ? card(`<h2>월별 최종 수익</h2><div id="ipoBars" class="chart"></div>`) + card(`<h2>증권사별</h2><table class="tbl"><thead><tr><th>증권사</th><th>종목</th><th>배정</th><th>최종 수익</th></tr></thead><tbody>${Object.entries(by).sort((a, b) => b[1].net - a[1].net).map(([b, o]) => `<tr><td>${esc(b)}</td><td>${o.n}</td><td>${won(o.sh)}주</td><td class="${pn(o.net)}">${won(o.net)}원</td></tr>`).join('')}</tbody></table>`)
-      + `<h3 class="isec">정산한 종목 <span>${C.length}</span></h3><p class="mut sm">종목을 누르면 이자와 판 가격을 고칠 수 있어요.</p>` + C.map(({ i, r }) => `<button class="item" data-act="settleOpen" data-id="${esc(i.id)}"><span class="t"><b>${esc(i.name)}</b><small>${r.sh && !i.sellDate ? '판 날짜 모름' : dd(r.date)} · ${r.alloc ? `${won(r.alloc)}주 · 평균 ${won(r.sellAmt / r.sh)}원` : '미배정'} · 이자 ${won(r.interest)}원${hasInt(i) ? '(직접 입력)' : ''}${r.held ? ` · ${won(r.held)}주 남음` : ''}</small><small>${mgrTxt(i)}</small></span><span class="a num ${pn(r.net)}">${won(r.net)}원</span></button>`).join('') : ''}
+      + `<h3 class="isec">정산한 종목 <span>${C.length}</span></h3><p class="mut sm">종목을 누르면 이자와 판 가격을 고칠 수 있어요.</p>` + C.map(({ i, r, p }) => `<button class="item" data-act="settleOpen" data-id="${esc(i.id)}"><span class="t"><b>${esc(i.name)}</b><small>${r.sh && !i.sellDate ? '판 날짜 모름' : dd(r.date)} · ${r.alloc ? `${won(r.alloc)}주 · 평균 ${won(r.sellAmt / r.sh)}원` : '미배정'} · 이자 ${hasInt(i) || !p.days ? '' : p.days + '일 '}${won(r.interest)}원${hasInt(i) ? '(직접 입력)' : ''}${r.held ? ` · ${won(r.held)}주 남음` : ''}</small><small>${mgrTxt(i)}</small></span><span class="a num ${pn(r.net)}">${won(r.net)}원</span></button>`).join('') : ''}
     <p class="mut sm">정산한 수익은 쏠쏠 부수입에도 자동으로 들어가요.</p>`;
   if (C.length) bars($('#ipoBars'), M.map(m => ({ label: m.label, y: m.y, title: m.ym })), { pos: '#00a888' });
 }
@@ -437,8 +441,8 @@ function settleSheet(id, hold) {
 }
 /** 이자 칸: 비어 있으면 자동 계산한 값을 흐리게 보여 주고, 직접 넣었으면 되돌리기 버튼을 붙여요 */
 function intHint(inp, note, d, p) {
-  const how = p.days && p.need ? `${man(p.need)}원을 ${p.days}일(${dd(p.from)} → ${dd(p.to)}) 빌린 금액` : ''; if (inp) inp.placeholder = `자동 ${won(p.autoInt)}`;
-  if (note) note.innerHTML = hasInt(d) ? `직접 넣은 이자로 계산해요. 자동 계산은 ${won(p.autoInt)}원이에요. <button type="button" class="txt">자동으로 되돌리기</button>` : how ? `자동 이자 ${won(p.autoInt)}원은 ${how}으로 계산했어요. 다르면 이자 칸에 직접 넣어 주세요.` : '청약 정보가 부족해 이자를 계산하지 못했어요. 아시면 이자 칸에 직접 넣어 주세요.';
+  const how = p.days && p.need ? `${man(p.need)}원을 ${p.days}일(${dd(p.from)} → ${dd(p.to)}) 빌린 금액${offRefund(d) === p.to ? '(환불일은 공식 일정)' : ''}` : ''; if (inp) inp.placeholder = `자동 ${won(p.autoInt)}`;
+  if (note) note.innerHTML = hasInt(d) ? `직접 넣은 이자로 계산해요. 자동 계산은 ${won(p.autoInt)}원${how ? `(${how})` : ''}이에요. <button type="button" class="txt">자동으로 되돌리기</button>` : how ? `자동 이자 ${won(p.autoInt)}원은 ${how}으로 계산했어요.${p.short > 0 ? ` <span class="gold">그때 쓸 수 있던 자금보다 ${man(p.short)}원이 많아 그만큼의 이자는 빠져 있어요.</span>` : ''} 다르면 이자 칸에 직접 넣어 주세요.` : '청약 정보가 부족해 이자를 계산하지 못했어요. 아시면 이자 칸에 직접 넣어 주세요.';
 }
 const brokerDl = () => `<datalist id="brokerList">${[...new Set([...db.all('brokers').map(b => b.name), ...DEF_BROKERS])].map(b => `<option value="${esc(b)}">`).join('')}</datalist>`;
 
@@ -484,7 +488,7 @@ function editIpo(id) {
       ${f('bandLo', '희망밴드 하단(원)', 'num')}${f('bandHi', '희망밴드 상단(원)', 'num')}${f('price', '확정 공모가(원)', 'num')}
       ${f('subStart', '청약 시작', 'date')}${f('subEnd', '청약 마감', 'date')}${f('refund', `환불일 (자동: 마감+${S.refundDays}영업일)`, 'date')}
       ${f('listing', '상장일', 'date')}${f('instComp', '기관경쟁률(:1)', 'num')}${f('lockup', '의무보유확약(%)', 'num')}
-      ${f('margin', '증거금률(%)', 'num', `placeholder="${S.margin}"`)}${f('intActual', '이자(원, 비우면 자동)', 'num')}${f('sellDate', '매도일', 'date')}
+      ${f('margin', '증거금률(%)', 'num', `placeholder="${marginOf(d)}"`)}${f('intActual', '이자(원, 비우면 자동)', 'num')}${f('sellDate', '매도일', 'date')}
       <label class="full">분석 메모<textarea data-k="memo">${esc(d.memo || '')}</textarea></label>
     </div>
     <h3 style="margin-top:16px">주관사별 청약</h3><div id="subRows"></div><button type="button" class="txt" data-act="subAdd">+ 증권사 추가</button>
@@ -500,7 +504,7 @@ function editIpo(id) {
   $('#sForm').oninput = e => { if (e.target.closest('[data-k],[data-s]')) { readForm(e.target); preview(); } };
 }
 function drawSubs() {
-  const pr = priceOf(draft), mg = (draft.margin || SET().margin) / 100;
+  const pr = priceOf(draft), mg = marginOf(draft) / 100;
   $('#subRows').innerHTML = (draft.subs || []).map((s, k) => `<div class="subrow">
     <span class="grp">청약 ${s.base && pr ? `<span class="mut">· 일반 최고 ${won(s.base)}주 = ${man(s.base * pr)}원, 증거금 ${man(s.base * pr * mg)}원</span>` : ''}</span>
     <label>증권사<input list="brokerList" data-s="${k}:broker" value="${esc(s.broker || '')}"></label>
@@ -628,7 +632,7 @@ function findStock(name) {
 }
 const r2 = n => Math.round(n * 100) / 100;
 /** 환불금액에서 공모가 찾기: 환불금 = 증거금(청약 주수 × 공모가 × 증거금률) − 배정 주수 × 공모가 */
-function refundPrice(d, g) { const n = num(g.shares) * (d?.margin || SET().margin) / 100 - num(g.alloc), p = g.refundAmt && g.alloc != null && n > 0 ? g.refundAmt / n : 0; return p >= 500 && p % 10 === 0 ? p : 0; }
+function refundPrice(d, g) { const n = num(g.shares) * marginOf(d) / 100 - num(g.alloc), p = g.refundAmt && g.alloc != null && n > 0 ? g.refundAmt / n : 0; return p >= 500 && p % 10 === 0 ? p : 0; }
 /** 읽은 한 건을 종목에 반영 (저장은 따로) */
 function applyRec(d, g) {
   d.subs ||= []; const br = g.broker ? normB(g.broker) : '';
@@ -692,7 +696,7 @@ const RF = { sub: [['shares', '청약 주수'], ['dep', '증거금'], ['fee', '�
 /** 빠진 숫자 유추: 공모가(내 기록 → 상장 목록 → 환불금액), 판 주수(산 금액 ÷ 공모가 → 배정 주수) */
 function fillIn(g) {
   const i = g.id && IP().find(x => x.id === g.id), k = nk(g.name), f = DIR.find(x => x.k === k), A = g.recs.filter(r => r.stage === 'alloc' && r.alloc != null);
-  g.price = i?.price || f?.p || A.map(r => refundPrice(i, r)).find(Boolean) || 0; g.listing = i?.listing || f?.d || A.find(r => r.listDate)?.listDate || '';
+  g.price = i?.price || f?.p || A.map(r => refundPrice(i || { name: g.name }, r)).find(Boolean) || 0; g.listing = i?.listing || f?.d || A.find(r => r.listDate)?.listDate || '';
   g.dir = f; if (!g.id && f) g.name = f.name;
   const have = A[0]?.alloc || (i ? mySubs(i).reduce((a, x) => a + num(x.s.alloc), 0) : 0);
   for (const r of g.recs) if (r.stage === 'sell') {
