@@ -3,7 +3,7 @@
 // - 그 밖(GitHub Pages 등)에서 firebase-config.js가 채워져 있으면: Firebase Firestore (users/<uid>/<이름>/<문서 id>), 구글 로그인
 // - 공모주 일정은 shared/ipo/feed (모두 함께 봄), 쏠쏠은 공유 중이면 books/<코드>/
 // - 둘 다 아니면: 이 브라우저(localStorage)
-import { firebaseConfig } from './firebase-config.js?v=202612240300';
+import { firebaseConfig } from './firebase-config.js?v=202612240400';
 export const LISTS = ['accounts', 'history', 'settings', 'yenLots', 'yenRates', 'usdLots', 'usdRates', 'ipos', 'ipoFeed', 'loans', 'brokers', 'solEntries', 'solMembers', 'solInbox', 'book', 'prices'];
 
 const LS = 'asset-dashboard-v2';
@@ -84,13 +84,13 @@ export async function stockList() {
   }
   return (c?.data || '').split('\n').map(l => l.split('|')).filter(x => x.length >= 2 && x[0]);
 }
-/** 이미 상장한 공모주 목록 [이름, 공모가, 상장일] (tools/ipodir.py가 shared/ipo/dir/all 에 넣어 둬요). 하루 동안 기기에 보관 */
+/** 이미 상장한 공모주 목록 [이름, 공모가, 상장일, 주관사, 청약 시작, 청약 마감, 환불일] (tools/ipodir.py가 shared/ipo/dir/all 에 넣어 둬요). 하루 동안 기기에 보관 */
 export async function ipoDir() {
-  let c = null; try { c = JSON.parse(localStorage.getItem('ipodir') || 'null'); } catch { }
+  let c = null; try { c = JSON.parse(localStorage.getItem('ipodir2') || 'null'); } catch { }
   if (cloudName === 'Firebase' && (!c || Date.now() - c.got > 864e5)) {
-    try { const s = await F.getDoc(F.doc(FS, 'shared', 'ipo', 'dir', 'all')); if (s.exists()) { c = { got: Date.now(), data: s.data().data || '' }; localStorage.setItem('ipodir', JSON.stringify(c)); } } catch (e) { console.error(e); }
+    try { const s = await F.getDoc(F.doc(FS, 'shared', 'ipo', 'dir', 'all')); if (s.exists()) { c = { got: Date.now(), data: s.data().data || '' }; localStorage.setItem('ipodir2', JSON.stringify(c)); } } catch (e) { console.error(e); }
   }
-  return (c?.data || '').split('\n').map(l => l.split('|')).filter(x => x.length === 3);
+  return (c?.data || '').split('\n').map(l => l.split('|')).filter(x => x.length >= 3);
 }
 export async function wantPrice(code, market) {
   if (cloudName !== 'Firebase' || !/^[0-9A-Z가-힣.&\-]{1,12}$/.test(code)) return;
@@ -98,7 +98,7 @@ export async function wantPrice(code, market) {
 }
 async function connectFirebase(onStatus) {
   try {
-    F = await import('./fb.js?v=202612240300');
+    F = await import('./fb.js?v=202612240400');
     const app = F.initializeApp(firebaseConfig);
     fbAuth = F.getAuth(app);
     FS = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
