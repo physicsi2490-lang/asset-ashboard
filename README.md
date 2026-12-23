@@ -94,5 +94,6 @@ js/app.js             홈·자산·설정, 화면 전환, 월별 순자산 기�
 - 단계는 `phase(i)`가 정해요: next → sub → done(배정 대기) → wait(상장 대기) → list(오늘 상장) → hold → late(정산 필요) → end. 상태는 저장할 때 숫자에 맞춰 자동(`autoStatus`): 배정 0주면 미배정, 다 팔면 매도완료.
 - 최종 수익 = 판 금액 − 공모가로 산 돈 − 매도 수수료·세금 − 청약 수수료 − 환불일까지 대출 이자. 미배정이면 이자만(직접 넣은 수수료가 있으면 그것도) 빠져요.
 - 캡처: `takeClaude(items)`가 여러 건을 종목별로 묶어 확인 화면을 띄우고, 나눠 판 것은 `joinSells`로 합쳐요.
+- 공모주만: `notIpo`가 일반 주식 매도(청약 기록이 없는 종목, 청약 마감 전 매도, 매입 단가가 공모가와 다른 것, 미배정 종목)를 골라 체크를 빼요. 매수는 다루지 않아요. 배정보다 많이 판 것은 배정 주수만 계산하고, 이미 저장한 매도(`sellLog`)는 다시 더하지 않아요.
 - 공용 일정 `shared/ipo/feed` 추가 항목: `underwriters[].base`(일반 최대 주수) / `limits [{grade, max}]`, `minShares`, `outlook {at, mood 좋음|보통|주의, lo, hi, text, points[]}`(상장일 클로드 예상).
 - 상장일 아침 알림: 앱이 `settings/push`(알림 열쇠·폰 주소)와 `settings/ipoNext`(손익분기 요약)를 올리고, 평일 아침 예약 작업이 `tools/ipopush.py check` → 필요하면 일정·예상 갱신 → `send --at 08:00`.
