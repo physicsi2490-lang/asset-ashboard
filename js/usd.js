@@ -222,12 +222,12 @@ function drawChart(el, s, st) {
   const X = t => L + (t - t0) / (t1 - t0) * (R - L), Y = r => B - (r - lo) / (hi - lo) * (B - T);
   const p10 = 10 ** Math.floor(Math.log10((hi - lo) / 4)), n = (hi - lo) / 4 / p10, step = (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p10;
   let g = '';
-  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) g += `<line x1="${L}" x2="${R}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.06)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" fill="#8d96a5" font-size="11">${v.toFixed(0)}</text>`;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) g += `<line x1="${L}" x2="${R}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgb(var(--fg)/.06)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" fill="var(--mut)" font-size="11">${v.toFixed(0)}</text>`;
   const nx = Math.max(2, Math.min(6, Math.floor((R - L) / 90)));
-  for (let i = 0; i <= nx; i++) { const t = t0 + (t1 - t0) * i / nx, d = new Date(t); g += `<text x="${X(t)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === nx ? 'end' : 'middle'}" fill="#8d96a5" font-size="11">${d.getMonth() + 1}/${d.getDate()}</text>`; }
-  for (const v of targets) g += `<line x1="${L}" x2="${R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#d9b46c" stroke-dasharray="5 4" stroke-width="1.2"/><text x="${R - 4}" y="${Y(v) - 5}" text-anchor="end" fill="#f3d79b" font-size="11">목표 ${r2(v)}</text>`;
-  g += `<path d="${ser.map((p, i) => (i ? 'L' : 'M') + X(p.t).toFixed(1) + ' ' + Y(p.r).toFixed(1)).join('')}" fill="none" stroke="#eef1f6" stroke-width="2" stroke-linejoin="round"/>`;
-  g += vm.map((m, i) => `<circle data-tip data-m="${i}" cx="${X(m.t)}" cy="${Y(m.r)}" r="6" fill="${m.c}" stroke="#141821" stroke-width="2"/>`).join('');
+  for (let i = 0; i <= nx; i++) { const t = t0 + (t1 - t0) * i / nx, d = new Date(t); g += `<text x="${X(t)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === nx ? 'end' : 'middle'}" fill="var(--mut)" font-size="11">${d.getMonth() + 1}/${d.getDate()}</text>`; }
+  for (const v of targets) g += `<line x1="${L}" x2="${R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--gold)" stroke-dasharray="5 4" stroke-width="1.2"/><text x="${R - 4}" y="${Y(v) - 5}" text-anchor="end" fill="var(--gold2)" font-size="11">목표 ${r2(v)}</text>`;
+  g += `<path d="${ser.map((p, i) => (i ? 'L' : 'M') + X(p.t).toFixed(1) + ' ' + Y(p.r).toFixed(1)).join('')}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`;
+  g += vm.map((m, i) => `<circle data-tip data-m="${i}" cx="${X(m.t)}" cy="${Y(m.r)}" r="6" fill="${m.c}" stroke="var(--surface)" stroke-width="2"/>`).join('');
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="달러 환율 추이">${g}</svg>`;
   const svg = el.querySelector('svg');
   const move = e => { const c = e.target.closest('circle[data-m]'); if (!c) { hideTip(); return; } const m = vm[+c.dataset.m]; showTip(`${m.k} ${esc(m.d)}<br><b>${r2(m.r)}원</b> · ${usdF(m.y)}`, e.clientX, e.clientY); };
