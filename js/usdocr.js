@@ -1,6 +1,6 @@
 // 토스 달러 캡처에서 읽은 글 → 환전 거래(매수/매도)와 현재 환율. 기기 안에서 규칙으로만 정리해요 (무료, AI 없음).
 // 환율은 모두 1달러당 원. 엔화용(yenocr.js)과 같은 순서로 읽어요.
-import { dateOf } from './quick.js?v=202612240500';
+import { dateOf } from './quick.js?v=202612240600';
 
 const N = s => +String(s).replace(/[^\d.]/g, '') || 0;
 const C = '(달러|USD|외화|미국\\s*달러|\\$)';
