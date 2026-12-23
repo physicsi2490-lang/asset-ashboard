@@ -14,3 +14,6 @@ self.addEventListener('fetch', e => {
     return Response.redirect(new URL('./?shared=1#book', self.registration.scope).href, 303);
   })());
 });
+// 상장일 아침 알림 (tools/ipopush.py 가 보내요). 누르면 공모주 탭을 열어요.
+self.addEventListener('push', e => { let d = {}; try { d = e.data.json(); } catch { } e.waitUntil(self.registration.showNotification(d.title || '굴려굴려', { body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: d.tag || 'ipo', data: d.url || './#ipo' })); });
+self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil((async () => { const u = new URL(e.notification.data || './#ipo', self.registration.scope).href, w = (await self.clients.matchAll({ type: 'window' }))[0]; if (w) { await w.focus(); try { await w.navigate(u); } catch { } } else await self.clients.openWindow(u); })()); });
