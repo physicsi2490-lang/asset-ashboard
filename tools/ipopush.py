@@ -85,6 +85,9 @@ def main():
         lim = lambda n: (now().date() + D.timedelta(days=n)).isoformat()
         soon = [f for f in F if today <= (f.get('subStart') or '') <= lim(3) and f.get('status') not in ('철회', '연기') and (not f.get('price') or not any(u.get('base') or u.get('limits') for u in f.get('underwriters') or []))]
         wait = [f for f in F if not f.get('listing') and lim(-14) <= (f.get('refund') or '') <= today and f.get('status') not in ('철회', '연기')]
+        try: # 새로 상장한 종목을 공모주 목록에 더해 둬요 (캡처 짝짓기용)
+            import ipodir; ipodir.update()
+        except Exception as e: print('상장 목록은 다음에 갱신:', e, file=sys.stderr)
         print('일정 갱신:', '필요' if last <= lim(-2) or soon or wait else '필요 없음', f'(마지막 {last}' + ''.join(f", {n}: {'/'.join(f['name'] for f in L)}" for n, L in (('청약 임박 정보 부족', soon), ('상장일 미정', wait)) if L) + ')')
     elif cmd == 'send':
         if '--at' in sys.argv:
