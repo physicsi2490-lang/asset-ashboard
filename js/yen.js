@@ -1,10 +1,11 @@
 // 엔화 환테크: 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 100엔당 원.
-import * as db from './db.js?v=202612230210';
-import { esc, today, uid, num } from './util.js?v=202612230210';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612230210';
-import { showTip, hideTip } from './charts.js?v=202612230210';
-import { readTexts } from './quick.js?v=202612230210';
-import { parseToss } from './yenocr.js?v=202612230210';
+import * as db from './db.js?v=202612232320';
+import { esc, today, uid, num } from './util.js?v=202612232320';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612232320';
+import { showTip, hideTip } from './charts.js?v=202612232320';
+import { readTexts } from './quick.js?v=202612232320';
+import * as cc from './claudecap.js?v=202612232320';
+import { parseToss } from './yenocr.js?v=202612232320';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
@@ -163,8 +164,8 @@ export function render(el) {
   const ml = Object.entries(s.done.reduce((m, l) => { const k = l.sellDate.slice(0, 7); (m[k] ??= { p: 0, n: 0 }).p += proceeds(l) - cost(l); m[k].n++; return m; }, {})).sort((a, b) => b[0].localeCompare(a[0]));
   const mx = Math.max(1, ...ml.map(x => Math.abs(x[1].p)));
   el.innerHTML = `<div id="yenLive">${liveCard(s, st, sig)}</div>${fixCard()}
-  <div class="chead"><h1>엔화 환테크</h1><div class="row tight"><label class="btn pri file">📷 토스 캡처 올리기<input type="file" id="yenFile" accept="image/*" multiple hidden></label><button data-act="yenTrade">+ 직접 입력</button></div></div>
-  <p class="mut sm" id="yenOcr">${esc(ocrMsg || '딱 떨어지는 원화로 싸게 사서, 2원쯤 오르면 산 엔화 그대로 팔아요. 환율은 모두 100엔당 원이에요. 토스에서 산 화면이든 판 화면이든 캡처를 올리면 휴대폰 안에서 읽어 매수·매도를 골라 넣어 드려요.')}</p>
+  <div class="chead"><h1>엔화 환테크</h1><div class="row tight">${cc.button('yen', 'yenFile', '📷 토스 캡처 읽기')}<button data-act="yenTrade">+ 직접 입력</button></div></div>
+  <p class="mut sm" id="yenOcr">${esc(ocrMsg || '딱 떨어지는 원화로 싸게 사서, 2원쯤 오르면 산 엔화 그대로 팔아요. 환율은 모두 100엔당 원이에요. 토스에서 산 화면이든 판 화면이든 캡처를 올리면 ' + (cc.on() ? 'Claude가 거래만 골라 읽어' : '휴대폰 안에서 읽어') + ' 매수·매도를 골라 넣어 드려요.')}</p>
   <div id="yenReview"></div>
   <div class="kpis">
     ${kpi('실현 수익', `<span class="${pn(s.realized)}">${signedWon(s.realized)}</span>`, `이번 달 ${signedWon(s.monthReal)} · 매도 ${s.done.length}건`, 'gold')}
@@ -304,6 +305,11 @@ async function readLocal(files) {
     for (const x of r.list) { const k = [x.type, x.date, x.time, x.yen].join('|'); if (seen.has(k)) continue; seen.add(k); all.push(x); }
   }
   await finishRead(all, cur, fail, true);
+}
+/** Claude가 읽어 보낸 거래({t buy|sell, d 날짜, h 시각, f 엔화, k 원화, r 환율}) → 확인 카드. 현재 환율·잔액은 받지 않아요 */
+export async function takeClaude(items) {
+  await finishRead(items.map(o => ({ type: o.t, date: o.d, time: o.h, yen: +o.f, krw: +o.k || 0, rate: +o.r })).filter(t => t.yen > 0 && t.rate > 0), null, 0);
+  $('#yenReview')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 async function finishRead(all, cur, fail, local) {
   const st = $('#yenOcr');

@@ -1,11 +1,12 @@
 // 쏠쏠: 가족 N잡 부수입 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612230210';
-import { esc, num, uid, today } from './util.js?v=202612230210';
-import { yenGain } from './yen.js?v=202612230210';
-import { usdGain } from './usd.js?v=202612230210';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612230210';
-import { bars } from './charts.js?v=202612230210';
-import * as cap from './capture.js?v=202612230210';
+import * as db from './db.js?v=202612232320';
+import { esc, num, uid, today } from './util.js?v=202612232320';
+import { yenGain } from './yen.js?v=202612232320';
+import { usdGain } from './usd.js?v=202612232320';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612232320';
+import { bars } from './charts.js?v=202612232320';
+import * as cap from './capture.js?v=202612232320';
+import * as cc from './claudecap.js?v=202612232320';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 export const CATS_OUT = ['기프티콘·상품 구매', '리셀 상품 구매', '공모주·투자 비용', '환전·송금 수수료', '통신비·가입비', '카드 실적용 결제', '배송·교통비', '생활 소비', '기타 지출'];
@@ -117,8 +118,8 @@ export function render(el) {
       <div class="delta">${psum ? `지난달보다 ${won(sum - psum)} ${sum >= psum ? '더 벌었어요' : '적어요'} · ` : ''}${y}년 누적 ${sgn(ysum)}</div>
       <div class="split3 two"><div><small>수입</small><b class="num pos">${won(inc)}</b></div><div><small>지출</small><b class="num neg">${won(exp)}</b></div></div></div>
     <div class="card"><div class="chead"><h2>기록하기</h2><div class="row tight"><label class="btn file ai">캡처 첨부<input type="file" id="solFile" accept="image/*" multiple hidden></label><button class="ai" data-act="solAdd">직접 추가</button></div></div>
-      <div class="qbtns noai-only"><label class="btn pri file">📷 캡처 사진<input type="file" id="solPics" accept="image/*" multiple hidden></label><button type="button" data-act="solMic">🎤 말하기</button><button type="button" data-act="solAdd">✏️ 직접</button></div>
-      <p class="mut sm noai-only">캡처를 올리면 필요한 부분만 잘라 앱 안에서 바로 읽고, 수입/지출·분류·금액·내용을 정리해 줘요. 확인하고 「넣기」 한 번이면 저장 끝! <span class="sub2">쏠쏠에게 묻기(Claude 웹)를 쓸 때만 <button class="txt" data-act="solBookCopy">📋 장부 복사</button> → <a href="${AI_URL}" target="_blank" rel="noopener">열기 ›</a></span></p>
+      <div class="qbtns noai-only">${cc.button('sol', 'solPics', '📷 캡처 읽기')}<button type="button" data-act="solMic">🎤 말하기</button><button type="button" data-act="solAdd">✏️ 직접</button></div>
+      <p class="mut sm noai-only">${cc.on() ? '「캡처 읽기」를 누르면 Claude가 사진을 읽고' : '캡처를 올리면 필요한 부분만 잘라 앱 안에서 바로 읽고'}, 수입/지출·분류·금액·내용을 정리해 줘요. 확인하고 「넣기」 한 번이면 저장 끝! <span class="sub2">쏠쏠에게 묻기(Claude 웹)를 쓸 때만 <button class="txt" data-act="solBookCopy">📋 장부 복사</button> → <a href="${AI_URL}" target="_blank" rel="noopener">열기 ›</a></span></p>
       <textarea id="solMemo" class="ai" placeholder="캡처를 올리거나 적어 주세요.&#10;예) 기프티콘 3,800원에 사서 4,300원에 팔았음">${esc(memoText)}</textarea>
       <div class="thumbs">${imgs.map((f, i) => `<span><img src="${f.url}" alt="첨부 ${i + 1}"><button type="button" data-act="solImgRm" data-i="${i}" aria-label="빼기">×</button></span>`).join('')}</div>
       <div class="row ai"><button class="pri grow" data-act="solAi">AI로 정리하기</button></div><p class="mut sm" id="solStatus"></p>
@@ -262,6 +263,7 @@ JSON 배열만 출력: [{"kind":"in","date":"YYYY-MM-DD","cat":"분류","source"
 const SOLK_IN = [['기프티콘 판매', /기프티콘|니콘내콘|팔라고|기프팅|상품권\s*판매|판매\s*완료|정산/], ['증권사 이벤트', /증권|이벤트|지원금|축하금|리워드\s*지급/], ['배당', /배당/], ['공모주', /공모주|청약/], ['강사비·강의', /강사|강의|강연|원고료/], ['환테크(엔화 등)', /엔화|환전|달러|외화|환테크/], ['리셀·카드적립', /리셀|크림|KREAM|적립/i], ['통신사 사은품', /통신사|사은품|번호이동/], ['앱테크·포인트', /앱테크|포인트|캐시워크|만보|토스\s*행운|출석/], ['캐시백·리워드', /캐시백|리워드|페이백/]];
 const SOLK_OUT = [['기프티콘·상품 구매', /기프티콘|상품권|쿠폰/], ['리셀 상품 구매', /리셀|크림|KREAM/i], ['공모주·투자 비용', /공모주|청약|수수료|이자/], ['환전·송금 수수료', /환전|송금/], ['통신비·가입비', /통신|가입비|요금/], ['카드 실적용 결제', /실적/], ['배송·교통비', /배송|택배|교통|택시|버스/], ['생활 소비', /식비|마트|편의점|카페/]];
 const CAP = {
+  k: 'sol',
   title: '쏠쏠 부수입 기록', hint: '예) 기프티콘 3800원 사서 4300원에 팔았음',
   cats: k => k === 'out' ? CATS_OUT : CATS_IN,
   // 쏠쏠은 대부분 수입: 사거나 낸 돈이라는 말이 있을 때만 지출
@@ -278,6 +280,7 @@ const CAP = {
   manual: () => entrySheet({ who: view === 'all' ? S().me : view, kind: 'in', cat: '기타' }),
 };
 export const openCapture = () => cap.open(CAP);
+export const takeClaude = items => cap.takeClaude(CAP, items);
 
 /* ---------- 이벤트 ---------- */
 const rerender = () => render($('section[data-v=sol]'));

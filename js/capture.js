@@ -3,9 +3,10 @@
 //   🎤 말하기 → 받아 적은 글 확인 → 정리 → ✓ 넣기
 //   ✏️ 직접 적기 / 글·카드 문자 붙여넣기
 // 다른 웹페이지로 가거나 복사·붙여넣기를 오갈 필요가 없어요. 유료 AI·API 키를 쓰지 않아요.
-import { esc, num, today } from './util.js?v=202612230210';
-import { $, toast, openSheet, closeSheet } from './ui.js?v=202612230210';
-import * as qk from './quick.js?v=202612230210';
+import { esc, num, today } from './util.js?v=202612232320';
+import { $, toast, openSheet, closeSheet } from './ui.js?v=202612232320';
+import * as qk from './quick.js?v=202612232320';
+import * as cc from './claudecap.js?v=202612232320';
 
 /* cfg = {
      title, hint,
@@ -21,12 +22,13 @@ export function open(c) {
   cfg = c;
   openSheet(`<h2>${esc(c.title || '기록하기')}</h2>
     <div class="capgrid">
-      <label class="captile big"><input type="file" id="capPics" accept="image/*" multiple hidden><span class="ci">📷</span><b>캡처 사진 올리기</b><small>결제·은행·판매 화면, 카드 문자 캡처</small></label>
+      ${cc.on() && c.k ? `<a class="captile big" data-act="close" href="${cc.pageUrl(c.k)}" target="_blank" rel="noopener"><span class="ci">📷</span><b>캡처를 Claude로 읽기</b><small>읽고 나면 이 앱의 확인 화면으로 돌아와요</small></a>`
+        : '<label class="captile big"><input type="file" id="capPics" accept="image/*" multiple hidden><span class="ci">📷</span><b>캡처 사진 올리기</b><small>결제·은행·판매 화면, 카드 문자 캡처</small></label>'}
       <button type="button" class="captile" data-act="capMic"><span class="ci">🎤</span><b>말로 하기</b><small>“점심 김밥 4500원”</small></button>
       <button type="button" class="captile" data-act="capManual"><span class="ci">✏️</span><b>직접 적기</b><small>칸에 하나씩</small></button>
     </div>
     <div class="qrow"><input id="capIn" name="capIn" autocomplete="off" enterkeyhint="done" placeholder="${esc(c.hint || '예) 점심 김밥 4500, 어제 관리비 23만')}"><button class="pri">정리</button></div>
-    <p class="mut sm">카드 문자·은행 알림을 복사했다면 위 칸을 길게 눌러 붙여 넣고 「정리」를 누르세요. 사진은 이 폰 안에서만 읽어요.</p>`,
+    <p class="mut sm">카드 문자·은행 알림을 복사했다면 위 칸을 길게 눌러 붙여 넣고 「정리」를 누르세요.${cc.on() ? '' : ' 사진은 이 폰 안에서만 읽어요.'}</p>`,
     fd => { const t = String(fd.get('capIn') || ''); if (!t.trim()) return $('#capIn')?.focus(); review(qk.parseText(t), 'text'); });
   setTimeout(() => document.activeElement?.blur?.(), 90);
 }
@@ -107,7 +109,7 @@ function stop() { try { rec?.stop(); } catch { } rec = null; }
 export function review(found, src, c) {
   if (c) cfg = c; stop();
   if (!found.length) { toast(src === 'pic' ? '사진에서 금액을 찾지 못했어요. 금액 부분을 크게 잘라 다시 해 보거나 글로 적어 주세요' : '금액을 찾지 못했어요. 예) 김밥 4500'); if (src === 'pic') open(cfg); return; }
-  const rows = found.map(o => { const t = o.memo + ' ' + (o.raw || ''), kind = cfg.kind ? cfg.kind(t, o.kind) : o.kind, cat = cfg.guess(t, kind); const r = { ...o, kind, cat }; r.dup = !!cfg.dup?.(r); return r; });
+  const rows = found.map(o => { const t = o.memo + ' ' + (o.raw || ''), kind = o.ai ? o.kind : cfg.kind ? cfg.kind(t, o.kind) : o.kind, cat = o.ai && cfg.cats(kind).includes(o.cat) && !/^기타/.test(o.cat) ? o.cat : cfg.guess(t, kind); const r = { ...o, kind, cat }; r.dup = !!cfg.dup?.(r); return r; });
   const opts = sel => ['out', 'in'].map(k => `<optgroup label="${k === 'out' ? '지출' : '수입'}">${cfg.cats(k).map(x => `<option value="${k}:${esc(x)}"${sel === k + ':' + x ? ' selected' : ''}>${cfg.icon?.(x) || '🏷'} ${esc(x)}</option>`).join('')}</optgroup>`).join('');
   const pics = src === 'pic' && thumbs.length ? `<div class="capthumbs">${thumbs.map((u, i) => `<img src="${u}" alt="읽은 사진 ${i + 1}">`).join('')}</div>` : '';
   openSheet(`<h2>${rows.length}건을 정리했어요</h2>${pics}<p class="mut sm">틀린 곳만 눌러 고치고 「넣기」를 누르세요. 체크를 끄면 빠져요.</p>
@@ -140,6 +142,13 @@ export function review(found, src, c) {
   // 분류를 지출↔수입으로 고르면 버튼도 맞춰요
   f.onchange = e => { cnt(); const m = e.target.name?.match(/^cat(\d+)$/); if (!m) return; const k = e.target.value.split(':')[0]; f.querySelectorAll(`[data-qk^="${m[1]}:"]`).forEach(x => x.setAttribute('aria-pressed', x.dataset.qk.endsWith(':' + k))); };
   cnt();
+}
+
+/** Claude가 읽어 보낸 값({d 날짜, k in|out, a 금액, m 내용, c 분류}) → 확인 화면 */
+export function takeClaude(c, items) {
+  const rows = items.map(o => ({ date: /^20\d\d-\d\d-\d\d$/.test(o.d) ? o.d : today(), kind: o.k === 'in' ? 'in' : 'out', amount: Math.abs(Math.round(+o.a || 0)), memo: String(o.m || '').slice(0, 60), cat: String(o.c || ''), raw: '', ai: true })).filter(r => r.amount);
+  if (!rows.length) return toast('넣을 내용이 없어요. 캡처를 다시 읽어 주세요');
+  review(rows, 'claude', c);
 }
 
 /* ---------- 버튼 연결 ---------- */

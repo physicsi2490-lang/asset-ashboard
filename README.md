@@ -83,3 +83,9 @@ js/app.js             홈·자산·설정, 화면 전환, 월별 순자산 기�
 - 기록을 고칠 때도 「📌 매달 고정」을 켜고 끌 수 있어요 (켜면 이 달은 건너뛰고 다음 달부터, 끄면 다음 달부터 멈춤). 「어디에 썼나」 도넛에 분류별 %와 금액 표.
 - ⚡ 빠른 입력 (js/quick.js): 📷 캡처 사진은 기기 안에서 글자 읽기(Tesseract.js 5.1.1, `vendor/ocr/`, 한국어 fast + 영어 best_int, Apache-2.0), 📋 카드 문자·🎤 말·글은 규칙으로 금액·날짜·가게·분류를 추측 → 확인 화면에서 「넣기」 한 번. 서버·AI·복사 없이 무료.
   - 설치한 앱(홈 화면)에서는 갤러리 「공유 → 굴려굴려」로 사진을 보내면 바로 읽어요 (manifest share_target → sw.js가 `gul-share` 캐시에 잠깐 보관 → `?shared=1#book`).
+
+## 캡처를 Claude로 읽기 (추가 요금 없음)
+- 📷 버튼 → Claude 페이지 「굴려굴려 캡처 읽기」(https://claude.ai/artifact/CX3dBKPJHqdwuxrEbMyb7U, 소스는 `claude-pages/capture.html`)에서 사진·부분을 고르고 「읽기」 → 읽은 값만 앱 주소 `#cap=…`로 돌아와 탭별 확인 화면에 떠요. 저장은 확인한 뒤에만 돼요.
+- 받는 쪽은 `js/claudecap.js`, 탭마다 `takeClaude(items)`. 엔화·달러는 실제 환전 거래만 받고 현재 환율·잔액은 받지 않아요.
+- 페이지는 주인만 열 수 있어서 다른 가입자는 기본이 「이 폰에서 읽기」(기존 방식)예요. 설정 → 「캡처 읽는 방법」에서 바꿀 수 있어요.
+- `claude-pages/capture.html`을 고치면 Claude 페이지도 같이 새로 올려야 해요.

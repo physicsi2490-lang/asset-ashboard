@@ -1,11 +1,12 @@
 // 가계부(자산 증식): 매일 수입·지출을 적고, 일·월·년 합계와 자산이 얼마나 늘었는지 그래프로 봅니다.
 // 소비 패턴과 절약 팁은 앱이 직접 계산해요 (AI 없이). Claude가 써 준 팁이 있으면 settings/bookTips 에서 함께 보여요.
-import * as db from './db.js?v=202612230210';
-import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612230210';
-import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612230210';
-import { bars, area, donut } from './charts.js?v=202612230210';
-import * as qk from './quick.js?v=202612230210';
-import * as cap from './capture.js?v=202612230210';
+import * as db from './db.js?v=202612232320';
+import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612232320';
+import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612232320';
+import { bars, area, donut } from './charts.js?v=202612232320';
+import * as qk from './quick.js?v=202612232320';
+import * as cap from './capture.js?v=202612232320';
+import * as cc from './claudecap.js?v=202612232320';
 
 export const IN = ['월급', '부수입', '용돈', '이자·배당', '환급·지원금', '기타 수입'];
 export const OUT = ['식비', '카페·간식', '장보기', '교통·차량', '주거·관리비', '통신', '쇼핑', '의료·건강', '교육', '경조사·선물', '여가·여행', '보험', '구독', '기타 지출'];
@@ -155,9 +156,9 @@ function catDonut(kind, l, cats) {
 }
 export const BOOK_AI_URL = 'https://claude.ai/artifact/WVMJwzsK4rrbxeGMyUbKc1';
 const aiCard = () => `<div class="card quick"><h2>⚡ 빠른 입력</h2>
-    <div class="qbtns"><label class="btn pri file">📷 캡처 사진<input type="file" id="bkPics" accept="image/*" multiple hidden></label><button data-act="bkQMic">🎤 말하기</button><button data-act="bkQPaste">📋 붙여넣기</button></div>
+    <div class="qbtns">${cc.button('book', 'bkPics', '📷 캡처 읽기')}<button data-act="bkQMic">🎤 말하기</button><button data-act="bkQPaste">📋 붙여넣기</button></div>
     <form class="qrow" id="bkQForm"><input id="bkQIn" autocomplete="off" enterkeyhint="done" placeholder="예) 점심 김밥 4500, 어제 관리비 23만 공동"><button class="pri">넣기</button></form>
-    <p class="mut sm">사진을 올리면 필요한 부분만 잘라 앱 안에서 바로 읽어요. 정리된 내용을 확인하고 「넣기」 한 번이면 끝! 아래 「＋ 기록」도 같은 창이 열려요.</p></div>`;
+    <p class="mut sm">${cc.on() ? '「캡처 읽기」를 누르면 Claude가 사진을 읽어 이 앱으로 보내 줘요.' : '사진을 올리면 필요한 부분만 잘라 앱 안에서 바로 읽어요.'} 정리된 내용을 확인하고 「넣기」 한 번이면 끝! 아래 「＋ 기록」도 같은 창이 열려요.</p></div>`;
 const pnav = (k, t) => `<div class="pnav bkswipe"><button data-act="bkPrev${k}" aria-label="이전">‹</button><b>${t}</b><button data-act="bkNext${k}" aria-label="다음">›</button></div>`;
 function list(l, withDate) {
   let last = '', h = '';
@@ -289,6 +290,7 @@ async function copyLedger() {
 
 /* ---------- ⚡ 기록 창: 사진(자르기)·말·글 → 확인 한 번 → 저장 (js/capture.js) ---------- */
 const CAP = {
+  k: 'book',
   title: '가계부 기록', hint: '예) 점심 김밥 4500, 어제 관리비 23만 공동',
   cats: catsOf, icon: c => ICON[c] || '🏷', guess: (t, k) => qk.guessCat(t, k, catsOf(k)),
   extra: (r, i) => `<select name="sc${i}" aria-label="개인 또는 공동"><option value="me">👤 개인</option><option value="joint"${r.joint ? ' selected' : ''}>👫 공동</option></select>`,
@@ -303,6 +305,7 @@ const CAP = {
   manual: () => sheet({ kind: 'out', date: mode === 'd' ? day : today() }),
 };
 const review = (found, src) => cap.review(found, src, CAP);
+export const takeClaude = items => cap.takeClaude(CAP, items);
 const quickPics = files => cap.pics(CAP, files);
 async function quickPaste() {
   let t = ''; try { t = await navigator.clipboard.readText(); } catch { }

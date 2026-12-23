@@ -1,14 +1,15 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612230210';
-import * as db from './db.js?v=202612230210';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612230210';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612230210';
-import * as yen from './yen.js?v=202612230210';
-import * as usd from './usd.js?v=202612230210';
-import * as ipo from './ipo.js?v=202612230210';
-import * as sol from './sol.js?v=202612230210';
-import * as book from './book.js?v=202612230210';
-import * as stk from './stocks.js?v=202612230210';
-import * as reorder from './reorder.js?v=202612230210';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612232320';
+import * as db from './db.js?v=202612232320';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612232320';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612232320';
+import * as yen from './yen.js?v=202612232320';
+import * as usd from './usd.js?v=202612232320';
+import * as ipo from './ipo.js?v=202612232320';
+import * as sol from './sol.js?v=202612232320';
+import * as book from './book.js?v=202612232320';
+import * as stk from './stocks.js?v=202612232320';
+import * as reorder from './reorder.js?v=202612232320';
+import * as cc from './claudecap.js?v=202612232320';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -47,6 +48,7 @@ let view = 'home';
 function route() {
   if (location.hash.startsWith('#homejoin=')) { sessionStorage.setItem('homeJoin', location.hash.slice(10)); history.replaceState(null, '', '#book'); }
   if (location.hash.startsWith('#join=')) { sessionStorage.setItem('joinCode', location.hash.slice(6)); history.replaceState(null, '', '#sol'); }
+  if (location.hash.startsWith('#cap=')) { const ok = cc.stash(location.hash); history.replaceState(null, '', '#home'); if (!ok) toast('캡처 내용이 온전히 오지 않았어요. 다시 읽어 주세요'); else if (stored) takeCap(); }
   view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   $$('section[data-v]').forEach(s => s.classList.toggle('on', s.dataset.v === view));
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === view));
@@ -55,6 +57,15 @@ function route() {
   if (view === 'usd') usd.refreshLive(); // 달러도 같은 방식
 }
 addEventListener('hashchange', route);
+/* Claude가 읽은 캡처 값: 내 기록을 다 불러온 뒤 그 탭으로 옮겨 확인 화면을 띄워요 (저장은 확인한 다음에만) */
+let stored = false;
+async function takeCap() {
+  const g = await cc.take(); if (!g) return;
+  if (g.bad) return toast('캡처 내용이 온전히 오지 않았어요. 다시 읽어 주세요');
+  if (!(g.kind === 'ipo' && !$('#sheet').hidden)) closeSheet();
+  history.replaceState(null, '', '#' + g.kind); route();
+  ({ book: book.takeClaude, sol: sol.takeClaude, yen: yen.takeClaude, usd: usd.takeClaude, ipo: ipo.takeClaude })[g.kind](g.items);
+}
 
 /* ---------- 아래 탭: 보이기/숨기기, 길게 눌러 자리 바꾸기 (계정마다 settings/ui 에 저장) ---------- */
 // 기본 순서 (사용자 요청 2026-12-17): 홈/가계부/쏠쏠/엔화/달러/공모주/자산
@@ -256,6 +267,8 @@ function renderSettings(el) {
     ${H.map(h => `<div class="ev"><b>${h.id.replace('-', '년 ')}월</b><span class="mut sm">${h.manual ? '직접 입력' : '자동'}</span><span class="when num">${won(h.net)}</span>${h.manual ? `<button class="txt dan" data-act="delHist" data-id="${h.id}">삭제</button>` : ''}</div>`).join('') || '<div class="none">아직 기록이 없어요.</div>'}</div>
   <div class="card"><h2>아래 탭 고르기</h2><p class="mut sm">자주 쓰는 탭만 켜 두세요. 꺼도 기록은 그대로 남아요. 아래 탭을 <b>길게 누르고 옆으로 끌면</b> 자리를 바꿀 수 있어요.</p>
     ${tabOrder().map(t => { const n = TABS.find(x => x[0] === t)[1]; return t === 'home' ? `<label class="item chk"><input type="checkbox" checked disabled><span class="t"><b>${n}</b><small>홈은 항상 보여요</small></span></label>` : `<label class="item chk"><input type="checkbox" data-tab="${t}" ${(uiSet().hide || []).includes(t) ? '' : 'checked'}><span class="t"><b>${n}</b></span></label>`; }).join('')}</div>
+  <div class="card"><h2>캡처 읽는 방법</h2><p class="mut sm">Claude로 읽으면 훨씬 정확해요. 이 폰에서 읽으면 Claude 없이도 되지만 고칠 곳이 많을 수 있어요.</p>
+    <div class="seg" role="group" aria-label="캡처 읽는 방법">${[['claude', 'Claude로 읽기'], ['phone', '이 폰에서 읽기']].map(([v, t]) => `<button type="button" data-capby="${v}" aria-pressed="${(v === 'claude') === cc.on()}">${t}</button>`).join('')}</div></div>
   <div class="card"><h2>백업</h2><p class="mut sm">전체 데이터를 글로 복사해 보관하거나, 붙여넣어 가져올 수 있어요.</p>
     <div class="row"><button data-act="exportCopy">전체 데이터 복사</button></div>
     <textarea id="importText" placeholder="백업한 글을 여기에 붙여넣기"></textarea><div class="row"><button data-act="importDo">가져오기</button></div></div>`;
@@ -264,6 +277,7 @@ function renderSettings(el) {
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click', async e => {
   const w = e.target.closest('[data-who]'); if (w) { who = w.dataset.who; localStorage.setItem('assetWho', who); render(true); return; }
+  const cb = e.target.closest('[data-capby]'); if (cb) { await db.put('settings', { ...uiSet(), id: 'ui', capBy: cb.dataset.capby }); render(true); return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, id = b.dataset.id;
   if (a === 'moveCopy') { const t = JSON.stringify(db.exportAll()); try { await navigator.clipboard.writeText(t); mv.out = ''; mv.msg = '✓ 복사했어요. 이제 GitHub 앱 홈에서 「붙여넣고 가져오기」를 누르세요.'; toast('복사했어요'); } catch { mv.out = t; mv.msg = '자동 복사가 막혔어요. 위 칸을 길게 눌러 「모두 선택」 → 「복사」를 해 주세요.'; } render(); const o = $('#moveOut'); if (o) { o.focus(); o.select(); } }
@@ -300,6 +314,7 @@ applyNav();
 route();
 db.connect(st => {
   const n = $('#syncNote');
+  if (st === 'cloud' || st === 'local' || st === 'error') { stored = true; setTimeout(takeCap, 300); }
   if (st === 'cloud') { cloudReady = true; n.hidden = true; syncLater(); snapshot(); }
   else if (st === 'slow') { n.hidden = false; n.textContent = '저장소 연결이 늦어지고 있어요. 잠시만 기다려 주세요.'; }
   else if (st === 'login') { n.hidden = false; n.innerHTML = '폰·태블릿에서 같은 데이터를 보려면 구글 계정으로 로그인하세요. <button data-act="login">구글로 로그인</button>'; }
