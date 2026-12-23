@@ -442,3 +442,16 @@ ol.steps{margin:6px 0 10px;padding-left:20px;line-height:1.6}
 #ipoBody>div>.card,#ipoBody>div>.kpis{margin-bottom:10px}#sPush{margin-top:12px}
 .rtot{background:rgba(217,180,108,.12);border:1px solid rgba(217,180,108,.3);border-radius:14px;padding:12px 14px}.rno{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:12px 14px}.rno summary{cursor:pointer;font-weight:600;min-height:28px}
 .hchk{display:flex;align-items:center;gap:10px;margin:12px 0;min-height:44px;cursor:pointer}.hchk input{width:24px;min-height:24px;flex:none}.todo .two{display:grid;gap:6px}
+/* 가계부 「투자」 ↔ 자산 */
+.seg.three{grid-template-columns:repeat(3,1fr)}
+.isinv .noinv,.isinv .addc{display:none}
+.invbox{display:grid;gap:10px}.invbox:empty{display:none}.invbox [hidden]{display:none}
+.invbox .hrow{align-items:end}.invbox .hrow p{flex-basis:100%;margin:0}
+.invbox .fxchk{background:rgba(217,180,108,.08);border:1px solid rgba(217,180,108,.22);border-radius:12px;padding:10px 12px}
+.invprev{margin:0;padding-left:10px;border-left:3px solid var(--gold);line-height:1.6}.invprev:empty{display:none}
+.invhist{display:grid;gap:6px;background:rgba(0,0,0,.2);border-radius:12px;padding:12px}.invhist div{display:grid;grid-template-columns:auto 1fr auto;gap:10px;font-size:14px}
+.bkd small.gold{color:var(--gold2)}
+.qr .qm [name^=ac]{display:none}
+.qr:has([data-qk$=":inv"][aria-pressed=true]) .qm [name^=ac]{display:block}
+.qr:has([data-qk$=":inv"][aria-pressed=true]) .qm [name^=sc]{display:none}
+#bkInv a.item{text-decoration:none}

@@ -3,7 +3,7 @@
 // - 그 밖(GitHub Pages 등)에서 firebase-config.js가 채워져 있으면: Firebase Firestore (users/<uid>/<이름>/<문서 id>), 구글 로그인
 // - 공모주 일정은 shared/ipo/feed (모두 함께 봄), 부수입은 공유 중이면 books/<코드>/
 // - 둘 다 아니면: 이 브라우저(localStorage)
-import { firebaseConfig } from './firebase-config.js?v=202612240900';
+import { firebaseConfig } from './firebase-config.js?v=202612241000';
 export const LISTS = ['accounts', 'history', 'settings', 'yenLots', 'yenRates', 'usdLots', 'usdRates', 'ipos', 'ipoFeed', 'loans', 'brokers', 'solEntries', 'solMembers', 'solInbox', 'book', 'prices'];
 
 const LS = 'asset-dashboard-v2';
@@ -40,6 +40,28 @@ export async function del(n, id) {
   if (cloud) { if (!READONLY(n)) await cloud.del(n, id); }
   else saveLocal();
   return old;
+}
+/** 여러 문서를 한 번에 저장: [[목록, id, 값 또는 null(지우기)], …]. Firebase에서는 모두 저장되거나 모두 안 되거나 둘 중 하나예요 */
+export async function putAll(items) {
+  for (const [n, id, o] of items) o ? data[n].set(id, o) : data[n].delete(id);
+  for (const n of new Set(items.map(x => x[0]))) emit(n);
+  if (!cloud) return saveLocal();
+  const body = o => { const { id, ...rest } = o; return clean(rest); };
+  if (cloudName !== 'Firebase') { for (const [n, id, o] of items) await (o ? cloud.set(n, id, body(o)) : cloud.del(n, id)); return; }
+  const b = F.writeBatch(FS);
+  for (const [n, id, o] of items) { const r = F.doc(FS, ...fbPath(n), id); o ? b.set(r, body(o)) : b.delete(r); }
+  await b.commit();
+}
+/** 서버의 최신 값을 읽어 make(get)이 돌려준 것만 저장. 인터넷이 끊겨 최신 값을 모르면 저장하지 않고 false */
+export async function freshSave(refs, make) {
+  let read = get;
+  if (cloudName === 'Firebase') {
+    const m = new Map();
+    for (const [n, id] of refs) { const s = await F.getDoc(F.doc(FS, ...fbPath(n), id)); if (s.metadata.fromCache) return false; if (s.exists()) m.set(n + '/' + id, { ...s.data(), id }); }
+    read = (n, id) => m.get(n + '/' + id);
+  }
+  const items = make(read); if (!items) return false;
+  await putAll(items); return true;
 }
 export async function putMany(n, list) { for (const o of list) await put(n, o); }
 
@@ -98,7 +120,7 @@ export async function wantPrice(code, market) {
 }
 async function connectFirebase(onStatus) {
   try {
-    F = await import('./fb.js?v=202612240900');
+    F = await import('./fb.js?v=202612241000');
     const app = F.initializeApp(firebaseConfig);
     fbAuth = F.getAuth(app);
     FS = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });

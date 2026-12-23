@@ -20,7 +20,7 @@ def fs(*a):
 
 def rows(uid):
     """앱(js/book.js)과 같은 방식: 가계부 + 내 부수입(설정에서 뺐으면 제외)"""
-    out = [{**r, 'kind': 'in' if r.get('kind') == 'in' else 'out', 'amount': abs(r.get('amount') or 0) if r.get('kind') != 'in' else (r.get('amount') or 0)} for r in json.loads(fs('list', uid, 'book')) if r.get('date')]
+    out = [{**r, 'kind': r.get('kind') if r.get('kind') in ('in', 'inv') else 'out', 'amount': abs(r.get('amount') or 0) if r.get('kind') != 'in' else (r.get('amount') or 0)} for r in json.loads(fs('list', uid, 'book')) if r.get('date')]
     if (json.loads(fs('get', uid, 'settings/book')) or {}).get('withSol', True):
         me = (json.loads(fs('get', uid, 'settings/sol')) or {}).get('me', 'me')
         for r in json.loads(fs('list', uid, 'solEntries')):
@@ -35,6 +35,7 @@ def summary(l):
     for r in o: cats[r.get('cat') or '기타 지출'][0] += r['amount']; cats[r.get('cat') or '기타 지출'][1] += 1
     return {'수입': inc, '지출': exp, '지출건수': len(o), '저축률%': round((inc - exp) / inc * 100) if inc > 0 else None,
             '분류별지출': {c: {'금액': v, '건수': n, '비중%': round(v / exp * 100) if exp else 0} for c, (v, n) in sorted(cats.items(), key=lambda x: -x[1][0])},
+            '투자(예금·적금·주식으로 옮긴 돈, 지출 아님)': sum(r['amount'] for r in l if r['kind'] == 'inv' and not r.get('own')),
             '공동지출': sum(r['amount'] for r in o if r.get('scope') == 'joint'), '고정비': sum(r['amount'] for r in o if r.get('cat') in FIXED)}
 
 def stats(uid):

@@ -1,11 +1,11 @@
 // 달러 환테크: 엔화 탭과 같은 방식. 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 1달러당 원.
-import * as db from './db.js?v=202612240900';
-import { esc, today, uid, num } from './util.js?v=202612240900';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612240900';
-import { showTip, hideTip } from './charts.js?v=202612240900';
-import { readTexts } from './quick.js?v=202612240900';
-import * as cc from './claudecap.js?v=202612240900';
-import { parseToss } from './usdocr.js?v=202612240900';
+import * as db from './db.js?v=202612241000';
+import { esc, today, uid, num } from './util.js?v=202612241000';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612241000';
+import { showTip, hideTip } from './charts.js?v=202612241000';
+import { readTexts } from './quick.js?v=202612241000';
+import * as cc from './claudecap.js?v=202612241000';
+import { parseToss } from './usdocr.js?v=202612241000';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
