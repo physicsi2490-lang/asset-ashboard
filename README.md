@@ -99,6 +99,6 @@ js/app.js             홈·자산·설정, 화면 전환, 월별 순자산 기�
 - 보유 중: 직접 체크하면 `holding`이 붙고 단계가 held가 돼 따로 모여요. 매도 캡처를 올리거나 다 팔면 저절로 풀려요.
 - 이자: 자동 계산(`plan0().autoInt`)이 기본이고, 직접 넣은 `intActual`이 있으면 손익분기·정산·합계 모두 그 값을 써요. 비우면 자동으로 돌아가요.
 - 유추: `fillIn`이 빠진 숫자를 채워요. 공모가(내 기록 → 상장 목록 → 환불금액), 판 주수(산 금액 ÷ 공모가 → 배정 주수). 팔았으면 배정 주수를 모두 판 것으로 계산하고, 판 날짜가 없으면 비워 두고 조회 기간(`sellFrom`)으로 연도만 가려요.
-- 상장 목록 `shared/ipo/dir/all`(이름|공모가|상장일): `tools/ipodir.py`가 만들고, 평일 아침 `ipopush.py check` 때 새 종목을 더해요. 목록에 있고 산 금액이 공모가와 맞으면 등록 안 한 종목도 공모주로 받아요.
+- 상장 목록 `shared/ipo/dir/all`(이름|공모가|상장일|주관사:역할|청약 시작|마감|환불일): `tools/ipodir.py`가 만들고, 평일 아침 `ipopush.py check` 때 새 종목을 더해요. 목록에 있고 산 금액이 공모가와 맞으면 등록 안 한 종목도 공모주로 받아요.
 - 공용 일정 `shared/ipo/feed` 추가 항목: `underwriters[].base`(일반 최대 주수) / `limits [{grade, max}]`, `minShares`, `outlook {at, mood 좋음|보통|주의, lo, hi, text, points[]}`(상장일 클로드 예상).
 - 상장일 아침 알림: 앱이 `settings/push`(알림 열쇠·폰 주소)와 `settings/ipoNext`(손익분기 요약)를 올리고, 평일 아침 예약 작업이 `tools/ipopush.py check` → 필요하면 일정·예상 갱신 → `send --at 08:00`.
