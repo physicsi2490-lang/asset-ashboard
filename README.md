@@ -101,7 +101,7 @@ js/app.js             홈·자산·설정, 화면 전환, 월별 순자산 기�
 - `claude-pages/capture.html`을 고치면 Claude 페이지도 같이 새로 올려야 해요.
 
 ## 공모주 (js/ipo.js)
-- 누구 계좌: `ipos`·`loans`·`brokers` 문서의 `owner`('mom'|'dad', 없으면 나). 같은 종목도 사람마다 한 건씩 따로예요. `IP(w)`가 그 사람의 목록, `IP('all')`은 전체, id로 찾을 때는 `byId`. 홈·부수입(`summary`, `upcoming`)은 항상 내 것만 써요.
+- 누구 계좌: `ipos`·`loans`·`brokers` 문서의 `owner`('mom'|'dad', 없으면 나). 같은 종목도 사람마다 한 건씩 따로예요. `IP(w)`가 그 사람의 목록, `IP('all')`은 전체, id로 찾을 때는 `byId`. 홈의 공모주 카드와 일정(`summary`, `upcoming`)은 내 것만 써요. 부수입에는 `soldAll()`로 세 사람 것이 모두 가고, `sol.autoSync`가 이름이 엄마·아빠인 가족(`solMembers`)을 찾아(없으면 만들어) 그 사람 기록으로 넣어요.
 - 부모님 청약 이자: 기본은 부모님 돈(자금을 등록하지 않으면 0원), ⚙에서 「내 자금을 빌려서」를 고르면(`settings/ipo.pool`) 내 자금원에서 겹치는 청약까지 함께 계산해요.
 - 단계는 `phase(i)`가 정해요: next → sub → done(배정 대기) → wait(상장 대기) → list(오늘 상장) → hold → late(정산 필요) → end. 상태는 저장할 때 숫자에 맞춰 자동(`autoStatus`): 배정 0주면 미배정, 다 팔면 매도완료.
 - 최종 수익 = 판 금액 − 공모가로 산 돈 − 매도 수수료·세금 − 청약 수수료 − 환불일까지 대출 이자. 미배정이면 이자만(직접 넣은 수수료가 있으면 그것도) 빠져요.

@@ -1,14 +1,14 @@
 // 가계부(자산 증식): 매일 수입·지출을 적고, 일·월·년 합계와 자산이 얼마나 늘었는지 그래프로 봅니다.
 // 소비 패턴과 조언: 매주 월요일 Claude가 쓴 리포트(settings/bookTips)를 보여 주고, 없으면 앱이 직접 계산해요.
-import * as db from './db.js?v=202612250130';
-import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612250130';
-import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612250130';
-import { bars, area, donut } from './charts.js?v=202612250130';
-import * as qk from './quick.js?v=202612250130';
-import * as cap from './capture.js?v=202612250130';
-import * as stk from './stocks.js?v=202612250130';
-import * as inv from './invest.js?v=202612250130';
-import * as cc from './claudecap.js?v=202612250130';
+import * as db from './db.js?v=202612250150';
+import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612250150';
+import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612250150';
+import { bars, area, donut } from './charts.js?v=202612250150';
+import * as qk from './quick.js?v=202612250150';
+import * as cap from './capture.js?v=202612250150';
+import * as stk from './stocks.js?v=202612250150';
+import * as inv from './invest.js?v=202612250150';
+import * as cc from './claudecap.js?v=202612250150';
 
 export const IN = ['월급', '부수입', '용돈', '이자·배당', '환급·지원금', '기타 수입'];
 export const OUT = ['식비', '카페·간식', '장보기', '교통·차량', '주거·관리비', '통신', '쇼핑', '의료·건강', '교육', '경조사·선물', '여가·여행', '보험', '구독', '기타 지출'];

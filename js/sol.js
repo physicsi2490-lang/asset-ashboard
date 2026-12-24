@@ -1,12 +1,12 @@
 // 부수입: 가족 N잡 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612250130';
-import { esc, num, uid, today } from './util.js?v=202612250130';
-import { yenGain } from './yen.js?v=202612250130';
-import { usdGain } from './usd.js?v=202612250130';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612250130';
-import { bars } from './charts.js?v=202612250130';
-import * as cap from './capture.js?v=202612250130';
-import * as cc from './claudecap.js?v=202612250130';
+import * as db from './db.js?v=202612250150';
+import { esc, num, uid, today } from './util.js?v=202612250150';
+import { yenGain } from './yen.js?v=202612250150';
+import { usdGain } from './usd.js?v=202612250150';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612250150';
+import { bars } from './charts.js?v=202612250150';
+import * as cap from './capture.js?v=202612250150';
+import * as cc from './claudecap.js?v=202612250150';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 export const CATS_OUT = ['기프티콘·상품 구매', '리셀 상품 구매', '공모주·투자 비용', '환전·송금 수수료', '통신비·가입비', '카드 실적용 결제', '배송·교통비', '생활 소비', '기타 지출'];
@@ -55,6 +55,14 @@ export function summary() {
 }
 
 /* ---------- 자동 연동: 엔화 매도, 공모주 매도 → 부수입 ---------- */
+/** 공모주 주인(나·엄마·아빠)에 맞는 가족. 이름으로 찾고, 없으면 새로 만들어요 */
+const KIN = { mom: ['엄마', /엄마|어머니|모친|^mom$/i], dad: ['아빠', /아빠|아버지|부친|^dad$/i] };
+async function kinOf(owner) {
+  const k = KIN[owner]; if (!k) return S().me;
+  const L = members().filter(m => m.id !== S().me), m = L.find(m => String(m.label || '').trim() === k[0]) || L.find(m => k[1].test(String(m.label || '').trim()));
+  if (m) return m.id;
+  const id = 'm-' + owner; await db.put('solMembers', { id, label: k[0], managed: true, order: members().length }); return id;
+}
 export async function autoSync(ipoSold) {
   if (db.storeMode() === 'local' && !db.all('solEntries').length && !db.all('yenLots').length && !db.all('usdLots').length) return;
   const me = S().me, have = new Set(entries().map(e => e.id));
@@ -82,17 +90,15 @@ export async function autoSync(ipoSold) {
     }
     await db.put('solEntries', { id, who: me, date: l.sellDate, kind: 'in', cat: '환테크(엔화 등)', source: `토스 달러 매도 · 1달러당 ${(+l.sellRate).toFixed(2)}원`, amount: amt, memo: `$${(+l.usd).toFixed(2)} · 매수 ${l.buyRate} → 매도 ${l.sellRate} · 자동 연동`, created: Date.now(), auto: 'usd' });
   }
-  // 부모님 계좌로 옮긴 공모주의 자동 수입은 내 부수입에서 빼요 (직접 고친 건 그대로)
-  const parents = new Set(db.all('ipos').filter(p => p.owner && p.owner !== 'me').map(p => 'ipo-' + p.id));
-  for (const o of entries().filter(e => e.auto === 'ipo' && e.who === me && !e.edited && parents.has(e.id))) await db.del('solEntries', o.id);
   for (const { i, r } of ipoSold || []) {
     const id = 'ipo-' + i.id; if (i.virtual || !r.sh) continue;
+    const who = await kinOf(i.owner);
     if (have.has(id)) { // 이미 넣은 것: 공모주 쪽에서 숫자를 고치면 따라 고쳐요 (부수입에서 직접 고친 건 그대로)
       const o = entries().find(e => e.id === id);
-      if (o && o.auto === 'ipo' && !o.edited && (o.amount !== Math.round(r.net) || o.date !== (r.date || o.date))) await db.put('solEntries', { ...o, amount: Math.round(r.net), date: r.date || o.date });
+      if (o && o.auto === 'ipo' && !o.edited && (o.who !== who || o.amount !== Math.round(r.net) || o.date !== (r.date || o.date))) await db.put('solEntries', { ...o, who, amount: Math.round(r.net), date: r.date || o.date });
       continue;
     }
-    await db.put('solEntries', { id, who: me, date: r.date || today(), kind: 'in', cat: '공모주', source: `${i.name} 공모주 매도`, amount: Math.round(r.net), memo: `배정 ${r.sh}주 · 이자 ${Math.round(r.interest).toLocaleString('ko-KR')}원·수수료 ${Math.round(r.fees).toLocaleString('ko-KR')}원 차감 · 자동 연동`, created: Date.now(), auto: 'ipo' });
+    await db.put('solEntries', { id, who, date: r.date || today(), kind: 'in', cat: '공모주', source: `${i.name} 공모주 매도`, amount: Math.round(r.net), memo: `배정 ${r.sh}주 · 이자 ${Math.round(r.interest).toLocaleString('ko-KR')}원·수수료 ${Math.round(r.fees).toLocaleString('ko-KR')}원 차감 · 자동 연동`, created: Date.now(), auto: 'ipo' });
   }
 }
 
