@@ -1,8 +1,8 @@
 // 증권사 이벤트: 주식 옮기기(타사대체)·매주/매달 거래 미션·현금 넣기·그 밖의 이벤트. 할 일과 날짜, 대출 이자, 남는 돈을 계산해요.
-import * as db from './db.js?v=202612250430';
-import { esc, num, uid, today, addDays, won, man } from './util.js?v=202612250430';
-import { $, kpi, pn, signedWon, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250430';
-import * as ipo from './ipo.js?v=202612250430';
+import * as db from './db.js?v=202612250500';
+import { esc, num, uid, today, addDays, won, man } from './util.js?v=202612250500';
+import { $, kpi, pn, signedWon, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250500';
+import * as ipo from './ipo.js?v=202612250500';
 
 const { isBiz, bizAdd, bizBack, diff, dd, OWNERS } = ipo;
 const OWN = Object.fromEntries(OWNERS), ownOf = e => OWN[e?.owner] ? e.owner : 'me';
@@ -215,8 +215,8 @@ const pill = (t, c = '') => `<span class="pill ${c}">${t}</span>`;
 const ownPill = e => ownOf(e) === 'me' ? '' : `<span class="pill own ${ownOf(e)}">${OWN[ownOf(e)]}</span> `;
 export function render(el) {
   el.innerHTML = `<div class="chead"><h1>이벤트</h1><button class="pri" data-act="evNew">＋ 이벤트</button></div>
-    <div class="subtabs three" role="tablist">${[['now', '진행'], ['cal', '일정'], ['end', '결산']].map(([k, t]) => `<button role="tab" data-evtab="${k}" aria-selected="${k === tab}">${t}</button>`).join('')}</div><div id="evBody"></div>`;
-  ({ now: rNow, cal: rCal, end: rEnd })[tab]($('#evBody'));
+    <div class="subtabs evtabs" role="tablist">${[['now', '진행'], ['cal', '일정'], ['find', '찾기'], ['end', '결산']].map(([k, t]) => `<button role="tab" data-evtab="${k}" aria-selected="${k === tab}">${t}</button>`).join('')}</div><div id="evBody"></div>`;
+  ({ now: rNow, cal: rCal, find: rFind, end: rEnd })[tab]($('#evBody'));
 }
 const rerender = () => { const s = $('section[data-v=event]'); if (s) render(s); };
 const stepRow = (e, s) => `<button class="evstep ${s.done ? 'did' : s.d && s.d <= today() ? 'due' : ''}" data-act="evStep" data-id="${esc(e.id)}" data-k="${s.k}"${s.no ? ' disabled' : ''}><i style="--c:${COL[kd(s.k)]}">${s.done ? '✓' : ''}</i><span class="grow"><b>${s.t}</b>${s.s ? `<small>${s.s}</small>` : ''}</span><span class="when">${dd(s.done || s.d)}<small>${s.done ? kd(s.k) === 'h' ? '지남' : '했어요' : s.missed ? '기록 없음' : dday(s.d)}</small></span></button>`;
@@ -258,7 +258,7 @@ const bkOf = e => ipo.normB(e.broker) || '증권사 미정';
 const byBroker = L => { const m = new Map(); for (const x of L) { const k = bkOf(x.e || x); m.has(k) ? m.get(k).push(x) : m.set(k, [x]); } return [...m]; };
 function rNow(el) {
   const A = all().filter(e => !closed(e)).sort((a, b) => (nextOf(a)?.d || '9').localeCompare(nextOf(b)?.d || '9'));
-  if (!A.length) { el.innerHTML = `<div class="card empty"><h3>참여할 증권사 이벤트를 넣어 보세요</h3><p class="mut"><b>주식 옮기기</b>: 옮기고 갚고 다시 넣는<br>날짜와 대출 이자, 남는 돈을 계산해요.<br><b>매주·매달</b>: 거래 금액과 유지할 자산을<br>빠뜨리지 않게 회차마다 챙겨 드려요.</p><button class="pri" data-act="evNew">＋ 첫 이벤트 넣기</button></div>`; return; }
+  if (!A.length) { el.innerHTML = `<div class="card empty"><h3>참여할 증권사 이벤트를 넣어 보세요</h3><p class="mut"><b>주식 옮기기</b>: 옮기고 갚고 다시 넣는<br>날짜와 대출 이자, 남는 돈을 계산해요.<br><b>매주·매달</b>: 거래 금액과 유지할 자산을<br>빠뜨리지 않게 회차마다 챙겨 드려요.</p><div class="row center"><button class="pri" data-act="evNew">＋ 첫 이벤트 넣기</button><button data-evtab="find">열린 이벤트 찾아보기</button></div></div>`; return; }
   const E = A.map(e => calc(e)), sum = f => E.reduce((s, c) => s + f(c), 0), net = sum(c => c.net);
   el.innerHTML = `<div class="card hero sm"><span class="lab">진행 중인 이벤트 ${A.length}개에서 남는 돈</span><div class="fig num">${won(net)}</div><div class="delta">받을 상금 ${won(sum(c => c.get))} · 대출 이자 ${won(sum(c => c.int))}</div></div>${twoWeeks()}${pushAsk()}` + brokerList(A);
 }
@@ -289,6 +289,36 @@ function rCal(el) {
   el.innerHTML = `<div class="card"><div class="chead"><h2>${y}년 ${m}월</h2><div class="row tight"><button data-evm="-1" aria-label="이전 달">‹</button><button data-evm="0">이번 달</button><button data-evm="1" aria-label="다음 달">›</button></div></div>${grid(first, last, ev, new Date(y, m - 1, 1).getDay())}
     ${calD ? `<div class="dayl"><b>${dd(calD)}</b>${ev.filter(x => x.d === calD).map(jobRow).join('') || '<div class="none">할 일이 없어요.</div>'}</div>` : ''}</div>
     <h3 class="isec">${m}월 할 일 <span>${ev.length}</span></h3><div>${ev.map(jobRow).join('') || '<div class="none">이 달에는 할 일이 없어요.</div>'}</div>`;
+}
+/* ---------- 찾기: 지금 열린 증권사 이벤트. 클로드가 확인해서 shared/event/feed 에 넣어 둬요 (tools/eventfeed.py) ---------- */
+const FIT = { loan: ['대출로 옮기기 후보', 'green'], cash: ['여윳돈으로 해 볼 만해요', 'gold'], lock: ['돈이 오래 묶여요', ''] };
+let fit = '';
+const feedList = () => db.all('eventFeed').filter(f => f.title && f.broker && f.evEnd >= today()).sort((a, b) => (b.fit === 'loan') - (a.fit === 'loan') || a.evEnd.localeCompare(b.evEnd));
+/** 금액 구간이 공개된 이벤트: 내 대출 한도 안에서 이자를 빼고 가장 많이 남는 금액 */
+function bestTier(f) {
+  if (!f.tiers?.length || !['move', 'cash'].includes(f.type) || !f.holdTo) return null;
+  const L = ipo.loans('me'), room = Math.max(0, ...L.filter(l => l.kind !== '현금' && l.mode !== 'fixed').map(ipo.availOf)); let best = null;
+  for (const t of f.tiers) {
+    if (!t.amt || t.amt > room) continue; const l = L.filter(l => l.kind !== '현금' && l.mode !== 'fixed' && ipo.availOf(l) >= t.amt).sort((a, b) => lrate(a) - lrate(b))[0]; if (!l) continue;
+    const e = { type: f.type, rule: f.rule || '', amount: t.amt, reward: t.won, loan: l.id, tax: '', evStart: f.evStart, evEnd: f.evEnd, holdTo: f.holdTo }; e.d = fill(e); const c = calc(e); if (c.net > (best?.net ?? 0)) best = { ...t, net: c.net, int: c.int };
+  }
+  return best;
+}
+function findCard(f) {
+  const n = diff(today(), f.evEnd), mine = all().find(e => e.feed === f.id), [ft, fc] = FIT[f.fit] || FIT.cash, b = bestTier(f), late = f.type === 'move' && bizAdd(nextBiz(today()), 2) > f.evEnd, not = f.evStart > today();
+  return `<div class="card ipc"><div class="ihead"><div><b class="nm">${esc(f.title)}</b><small>${f.evStart ? dd(f.evStart) + '~' + dd(f.evEnd) : dd(f.evEnd) + '까지'}${f.evEndNote ? ' ' + esc(f.evEndNote) : ''}</small></div>${pill(not ? dd(f.evStart) + ' 시작' : n === 0 ? '오늘 마감' : 'D-' + n, !not && n <= 7 ? 'red' : '')}</div>
+    <div class="evfit">${pill(ft, fc)}${f.only ? pill(esc(f.only)) : ''}</div><p class="evrew">${esc(f.reward || '')}</p>
+    ${f.cond ? `<p class="sm">${esc(f.cond)}</p>` : ''}${f.holdTo || f.pay ? `<p class="mut sm">${[f.holdTo ? `${dd(f.holdTo)}까지 유지` : '', f.pay ? `상금 ${esc(f.pay)}` : ''].filter(Boolean).join(' · ')}</p>` : ''}
+    ${b ? `<p class="note">${man(b.amt)}원을 대출로 옮기면 이자 ${won(b.int)}과 세금을 빼고 약 <b>${won(b.net)}</b>이 남아요.${f.rule ? '' : ' 중간에 갚고 마지막 날만 다시 넣어도 될 때의 계산이에요.'}</p>` : ''}${late ? '<p class="note evw">오늘 주식을 사면 마감 전에 옮기기 어려워요. 이미 가진 주식만 가능해요.</p>' : ''}${f.note ? `<p class="note evw">${esc(f.note)}</p>` : ''}
+    <p class="mut sm">출처 ${(f.sources || []).filter(u => /^https:\/\//.test(u.url || '')).map(u => `<a href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.name || '기사')}</a>`).join(', ')}${f.checkedAt ? ` · ${dd(f.checkedAt)} 확인` : ''}</p>
+    <div class="ibtn">${mine ? `<button class="grow" data-evtab="now">참여 중이에요 ›</button>` : `<button class="pri" data-act="evJoin" data-id="${esc(f.id)}">참여할래요</button>`}</div></div>`;
+}
+function rFind(el) {
+  const L = feedList(), N = db.get('eventFeed', 'notice'), at = L.reduce((m, f) => (f.checkedAt || '') > m ? f.checkedAt : m, ''), X = L.filter(f => !fit || f.fit === fit);
+  el.innerHTML = `${N?.text && !(N.until < today()) ? `<div class="card warn"><b>${esc(N.title || '알아 두세요')}</b><p class="sm" style="margin-bottom:0">${esc(N.text)}${/^https:\/\//.test(N.url || '') ? ` <a href="${esc(N.url)}" target="_blank" rel="noopener">기사 보기 ›</a>` : ''}</p></div>` : ''}
+    ${L.length ? `<div class="chips">${[['', '전체'], ['loan', '대출로 옮기기'], ['cash', '여윳돈'], ['lock', '연금·ISA']].map(([k, t]) => [k, t, L.filter(f => !k || f.fit === k).length]).filter(x => x[2]).map(([k, t, n]) => `<button data-evfit="${k}" aria-pressed="${k === fit}">${t} ${n}</button>`).join('')}</div>` : ''}
+    ${byBroker(X).map(([b, G]) => `<div class="evbk"><b>${esc(b)}</b><small>${G.length}개</small></div>${G.map(findCard).join('')}`).join('') || '<div class="none">지금 소개할 이벤트가 없어요. 새로 확인되면 여기에 보여요.</div>'}
+    <p class="mut sm">클로드가 기사나 증권사 공지에서 기간과 혜택을 확인한 이벤트만 보여요.${at ? ` 마지막 확인 ${dd(at)}.` : ''} 조건이 바뀌거나 일찍 끝날 수 있으니 신청 전에 증권사 앱 공지를 꼭 확인해 주세요.</p>`;
 }
 function rEnd(el) {
   const P = paidAll(), ys = [...new Set([today().slice(0, 4), ...P.map(x => x.date.slice(0, 4))])].sort().reverse(); if (!ys.includes(yr)) yr = ys[0];
@@ -336,8 +366,8 @@ function getSheet(id) {
 
 /* ---------- 넣기·고치기 ---------- */
 const DL = { apply: '신청하는 날', buy: '사는 날(대출 시작)', move: '옮기는 날', sell: '파는 날', repay: '대출 갚는 날', redep: '다시 넣는 날(대출 시작)', out: '다시 빼서 갚는 날', do: '조건 채우는 날', fund: '돈 넣는 날' };
-function editSheet(id) {
-  const o = id && db.get('events', id), e = o ? JSON.parse(JSON.stringify(o)) : { id: uid(), type: 'move', rule: '', loan: '', tax: '', createdAt: Date.now() };
+function editSheet(id, pre) {
+  const o = id && db.get('events', id), e = o ? JSON.parse(JSON.stringify(o)) : { id: uid(), type: 'move', rule: '', loan: '', tax: '', createdAt: Date.now(), ...pre };
   const brokers = [...new Set([...db.all('brokers').map(b => b.name), ...ipo.DEF_BROKERS, ...all().map(x => x.broker)].filter(Boolean))];
   const last = all().filter(x => x.from).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0]; if (!o && last) { e.from = last.from; e.item = last.item; }
   const m = (n, l, ph = '') => moneyIn(n, l, num(e[n]), ph), mz = (n, l, ph = '') => `<label>${l}<input name="${n}" data-money inputmode="numeric" value="${has(e[n]) ? num(e[n]).toLocaleString('ko-KR') : ''}" placeholder="${ph}"></label>`; // mz: 0도 값으로 봐요
@@ -411,10 +441,15 @@ document.addEventListener('click', async ev => {
   if (t) { tab = t.dataset.evtab; return rerender(); }
   if (d) { calD = d.dataset.evday; return rerender(); }
   if (m) { const k = +m.dataset.evm, [a, b] = (calM || today().slice(0, 7)).split('-').map(Number), x = new Date(a, b - 1 + k, 1); calM = k ? `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}` : today().slice(0, 7); calD = ''; return rerender(); }
+  const ft = q('[data-evfit]'); if (ft) { fit = ft.dataset.evfit; return rerender(); }
   const bb = q('[data-evbk]'); if (bb) { bk = bb.dataset.evbk; return rerender(); }
   if (y) { yr = y.dataset.evyr; return rerender(); }
   const b = q('[data-act]'); if (!b) return; const { act: a, id, k } = b.dataset;
   if (a === 'evNew') editSheet();
+  else if (a === 'evJoin') { // 소개한 이벤트의 날짜·조건을 채운 채로 넣기 창을 열어요. 금액과 상금은 내 것에 맞게 적어요
+    const f = db.get('eventFeed', id); if (!f) return; const u = (f.sources || []).map(s => s.url).find(u => /^https:\/\//.test(u || '')) || '';
+    editSheet(null, { feed: f.id, type: typeOf(f), broker: f.broker, title: String(f.title).slice(0, 40), evStart: f.evStart || '', evEnd: f.evEnd, holdTo: f.holdTo || '', rule: ['last', 'all'].includes(f.rule) ? f.rule : '', every: f.every || 'week', memo: [f.reward, f.cond].filter(Boolean).join(' / ').slice(0, 200), link: u });
+  }
   else if (a === 'evEdit') editSheet(id);
   else if (a === 'evOpen') { open.has(id) ? open.delete(id) : open.add(id); rerender(); }
   else if (a === 'evStep') stepSheet(id, k);
