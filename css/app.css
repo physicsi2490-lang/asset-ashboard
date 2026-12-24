@@ -367,6 +367,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .card.home .ev .pri,.card.home .ev button{min-height:38px;padding:0 12px}
 .chips .addc{border-style:dashed;color:var(--gold2)}
 .newcat{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}.newcat .mut{grid-column:1/-1}.newcat .txt{min-height:30px;font-size:13px}
+#bkNote{margin-top:16px;padding:12px 14px 14px;border-radius:14px;background:rgb(var(--acc)/.07);border:1px solid rgb(var(--acc)/.2)}#bkNote .hnote{margin:0}#bkNote .hnote .sub{margin:0;color:var(--ink);font-size:15px}
 .jbox{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.jbox div{background:rgb(var(--well)/calc(.22*var(--wk)));border-radius:12px;padding:10px 12px;display:grid}.jbox small{color:var(--mut);font-size:12.5px}.jbox b{font-size:17px}
 .fxrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:rgb(var(--acc)/.08);border:1px solid rgb(var(--acc)/.22);border-radius:12px;padding:10px 12px}
 .fxchk{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:14px}.fxchk input{width:22px;min-height:22px;flex:none}.fxchk span{display:grid}.fxchk small{color:var(--mut);font-size:12px}

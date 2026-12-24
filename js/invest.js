@@ -4,9 +4,9 @@
 //   ap = { ac 넣은 계좌, amount, fr 나간 통장(선택), code·name·qty·unit 산 종목(선택) }
 //   - 예금·적금: 계좌 금액 +  · 주식: 종목을 적으면 보유 수량·평균단가 +, 안 적으면 예수금 +
 //   - 주식 평가금액은 「수량 × 종가」로 계산되므로 산 금액을 따로 더하지 않아요 (두 번 더해지지 않게).
-import * as db from './db.js?v=202612250630';
-import * as stk from './stocks.js?v=202612250630';
-import { esc, num, today, won, man } from './util.js?v=202612250630';
+import * as db from './db.js?v=202612250730';
+import * as stk from './stocks.js?v=202612250730';
+import { esc, num, today, won, man } from './util.js?v=202612250730';
 
 export const TYPES = ['예금', '적금', '주식'];
 const OWN = { mom: '엄마', dad: '아빠' };
