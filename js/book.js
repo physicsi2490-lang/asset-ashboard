@@ -1,14 +1,14 @@
 // 가계부(자산 증식): 매일 수입·지출을 적고, 일·월·년 합계와 자산이 얼마나 늘었는지 그래프로 봅니다.
 // 소비 패턴과 조언: 매주 월요일 Claude가 쓴 리포트(settings/bookTips)를 보여 주고, 없으면 앱이 직접 계산해요.
-import * as db from './db.js?v=202612250500';
-import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612250500';
-import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612250500';
-import { bars, area, donut } from './charts.js?v=202612250500';
-import * as qk from './quick.js?v=202612250500';
-import * as cap from './capture.js?v=202612250500';
-import * as stk from './stocks.js?v=202612250500';
-import * as inv from './invest.js?v=202612250500';
-import * as cc from './claudecap.js?v=202612250500';
+import * as db from './db.js?v=202612250600';
+import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612250600';
+import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612250600';
+import { bars, area, donut } from './charts.js?v=202612250600';
+import * as qk from './quick.js?v=202612250600';
+import * as cap from './capture.js?v=202612250600';
+import * as stk from './stocks.js?v=202612250600';
+import * as inv from './invest.js?v=202612250600';
+import * as cc from './claudecap.js?v=202612250600';
 
 export const IN = ['월급', '부수입', '용돈', '이자·배당', '환급·지원금', '기타 수입'];
 export const OUT = ['식비', '카페·간식', '장보기', '교통·차량', '주거·관리비', '통신', '쇼핑', '의료·건강', '교육', '경조사·선물', '여가·여행', '보험', '구독', '기타 지출'];
@@ -111,7 +111,7 @@ export function render(el) {
       <span class="lab">이번 달 늘어난 자산 (수입 − 지출)</span><div class="fig num ${pn(net)}">${signed(net)}</div>
       <div class="delta">${pl.length ? `지난달보다 ${man(Math.abs(net - pnet))}원 ${net >= pnet ? '더 모았어요' : '덜 모았어요'}` : ''}</div>
       <div class="split3"><div><small>수입</small><b class="num pos">${won(inc(l))}</b></div><div><small>지출</small><b class="num neg">${won(exp(l))}</b></div><div><small>투자</small><b class="num gold">${won(inv.total(l))}</b></div></div></div>
-      <div class="card"><h2>달력</h2>${cal(E)}</div>${inv.card(l, inc(l))}${fixedCard()}
+      <div class="tcal"><div class="card"><h2>달력</h2>${cal(E)}</div><div class="tside">${inv.card(l, inc(l))}${fixedCard()}</div></div>
       <div class="grid2"><div class="card"><h2>어디에 썼나</h2><div class="donutWrap"><div id="bkDonut-out" class="donut"></div><div id="bkLegend-out" class="legend"></div></div>${cats.length ? '<p class="mut sm bkhint">분류를 누르면 어디에 썼는지 하나하나 보여요.</p><div id="bkCatDetail-out"></div>' : '<div class="none">지출 기록이 아직 없어요.</div>'}</div>
       <div class="card"><h2>소비 패턴</h2>${patternBody(E)}</div></div>
       <div class="card"><h2>어디서 벌었나</h2>${icats.length ? `<div class="delta mut sm">${pl.length ? `지난달보다 수입이 ${won(Math.abs(ninc - pinc))} ${ninc >= pinc ? '많아요' : '적어요'}` : ''}</div><div class="donutWrap"><div id="bkDonut-in" class="donut"></div><div id="bkLegend-in" class="legend"></div></div><p class="mut sm bkhint">분류를 누르면 어디서 들어왔는지 하나하나 보여요.</p><div id="bkCatDetail-in"></div>` : '<div class="none">이 달의 수입 기록이 아직 없어요. 「＋ 기록」에서 「수입」을 골라 적어 보세요.</div>'}</div>`;
@@ -177,10 +177,10 @@ const KC = { in: 'pos', out: '', inv: 'gold' }, KS = { in: '+', out: '−', inv:
 function list(l, withDate) {
   let last = '', h = '';
   for (const e of l.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0))) {
-    if (withDate && e.date !== last) { last = e.date; h += `<div class="day">${+e.date.slice(5, 7)}월 ${+e.date.slice(8)}일 ${wd(e.date)}요일</div>`; }
+    if (withDate && e.date !== last) { h += `${last ? '</div>' : ''}<div class="dayb"><div class="day">${+e.date.slice(5, 7)}월 ${+e.date.slice(8)}일 ${wd(e.date)}요일</div>`; last = e.date; }
     h += `<button class="item" data-bk="${esc(e.id)}"${e.sol ? ' data-solrow="1"' : ''}><span class="ic">${ICON[e.cat] || '🏷'}</span><span class="t"><b>${esc(e.memo || e.cat)}</b><small>${kindOf(e) === 'inv' ? inv.where(e) : esc(e.cat)}${isJoint(e) ? ' · 👫 공동' : ''}${e.sol ? ' · 부수입 탭에서' : ''}</small></span><span class="v num ${KC[kindOf(e)]}">${KS[kindOf(e)]}${won(Math.abs(e.amount))}</span></button>`;
   }
-  return h;
+  return last ? h + '</div>' : h;
 }
 function cal(E) {
   const [y, m] = cur.split('-').map(Number), first = new Date(y, m - 1, 1).getDay(), n = new Date(y, m, 0).getDate();

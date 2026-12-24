@@ -1,12 +1,12 @@
 // 부수입: 가족 N잡 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612250500';
-import { esc, num, uid, today } from './util.js?v=202612250500';
-import { yenGain } from './yen.js?v=202612250500';
-import { usdGain } from './usd.js?v=202612250500';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612250500';
-import { bars } from './charts.js?v=202612250500';
-import * as cap from './capture.js?v=202612250500';
-import * as cc from './claudecap.js?v=202612250500';
+import * as db from './db.js?v=202612250600';
+import { esc, num, uid, today } from './util.js?v=202612250600';
+import { yenGain } from './yen.js?v=202612250600';
+import { usdGain } from './usd.js?v=202612250600';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612250600';
+import { bars } from './charts.js?v=202612250600';
+import * as cap from './capture.js?v=202612250600';
+import * as cc from './claudecap.js?v=202612250600';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 // 부수입은 번 돈만 적어요. 지출 분류는 예전에 지출로 적어 둔 기록을 보고 고칠 때만 써요
@@ -173,7 +173,8 @@ export function render(el) {
   const ci = catOf('in');
   const people = ms.map(m => [m, yr.filter(e => e.who === m.id).reduce((s, e) => s + sv(e), 0)]).filter(([, v]) => v);
   let list = '', last = '';
-  for (const e of rows) { if (e.date !== last) { last = e.date; list += `<div class="day">${md(e.date)} ${wd(e.date)}요일</div>`; } list += row(e); }
+  for (const e of rows) { if (e.date !== last) { list += `${last ? '</div>' : ''}<div class="dayb"><div class="day">${md(e.date)} ${wd(e.date)}요일</div>`; last = e.date; } list += row(e); }
+  if (last) list += '</div>';
   const found = fq ? entries().filter(e => [e.source, e.memo, e.cat, label(e.who)].join(' ').toLowerCase().includes(fq.toLowerCase())).sort((a, b) => b.date.localeCompare(a.date)) : [];
   const inbox = inboxPending(); tidyInbox();
   el.innerHTML = `<div class="chead"><h1>부수입</h1><div class="row tight"><button data-act="solPrev" aria-label="이전 달">‹</button><b class="num">${y}년 ${cur.getMonth() + 1}월</b><button data-act="solNext" aria-label="다음 달">›</button></div></div>

@@ -1,11 +1,11 @@
 // 엔화 환테크: 매수 건별로 사서, 목표가에 같은 수량을 판다. 환율은 100엔당 원.
-import * as db from './db.js?v=202612250500';
-import { esc, today, uid, num } from './util.js?v=202612250500';
-import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612250500';
-import { showTip, hideTip } from './charts.js?v=202612250500';
-import { readTexts } from './quick.js?v=202612250500';
-import * as cc from './claudecap.js?v=202612250500';
-import { parseToss } from './yenocr.js?v=202612250500';
+import * as db from './db.js?v=202612250600';
+import { esc, today, uid, num } from './util.js?v=202612250600';
+import { $, kpi, signedWon, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions, shrink } from './ui.js?v=202612250600';
+import { showTip, hideTip } from './charts.js?v=202612250600';
+import { readTexts } from './quick.js?v=202612250600';
+import * as cc from './claudecap.js?v=202612250600';
+import { parseToss } from './yenocr.js?v=202612250600';
 
 const r2 = n => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const won = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
@@ -165,7 +165,7 @@ export function render(el) {
   const mx = Math.max(1, ...ml.map(x => Math.abs(x[1].p)));
   el.innerHTML = `<div id="yenLive">${liveCard(s, st, sig)}</div>${fixCard()}
   <div class="chead"><h1>엔화 환테크</h1><div class="row tight">${cc.button('yen', 'yenFile', '📷 토스 캡처 읽기')}<button data-act="yenTrade">+ 직접 입력</button></div></div>
-  <p class="mut sm" id="yenOcr">${esc(ocrMsg || '딱 떨어지는 원화로 싸게 사서, 2원쯤 오르면 산 엔화 그대로 팔아요. 환율은 모두 100엔당 원이에요. 토스에서 산 화면이든 판 화면이든 캡처를 올리면 ' + (cc.on() ? 'Claude가 거래만 골라 읽어' : '휴대폰 안에서 읽어') + ' 매수·매도를 골라 넣어 드려요.')}</p>
+  <p class="mut sm" id="yenOcr">${esc(ocrMsg || '딱 떨어지는 원화로 싸게 사서, 2원쯤 오르면 산 엔화 그대로 팔아요. 환율은 모두 100엔당 원이에요. 토스에서 산 화면이든 판 화면이든 캡처를 올리면 ' + (cc.on() ? 'Claude가 거래만 골라 읽어' : '기기 안에서 읽어') + ' 매수·매도를 골라 넣어 드려요.')}</p>
   <div id="yenReview"></div>
   <div class="kpis">
     ${kpi('실현 수익', `<span class="${pn(s.realized)}">${signedWon(s.realized)}</span>`, `이번 달 ${signedWon(s.monthReal)} · 매도 ${s.done.length}건`, 'gold')}
