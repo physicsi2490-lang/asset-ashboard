@@ -1,12 +1,12 @@
 // 공모주: 일정(청약·환불·상장), 주관사별 청약, 대출 조달과 이자, 손익분기, 수익
-import * as db from './db.js?v=202612250500';
-import { esc, num, uid, today, addDays } from './util.js?v=202612250500';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250500';
-import { bars } from './charts.js?v=202612250500';
-import { readTexts } from './quick.js?v=202612250500';
-import { parseIpo, stockOf } from './ipoocr.js?v=202612250500';
-import * as cc from './claudecap.js?v=202612250500';
-import { cropImages } from './cropper.js?v=202612250500';
+import * as db from './db.js?v=202612250600';
+import { esc, num, uid, today, addDays } from './util.js?v=202612250600';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250600';
+import { bars } from './charts.js?v=202612250600';
+import { readTexts } from './quick.js?v=202612250600';
+import { parseIpo, stockOf } from './ipoocr.js?v=202612250600';
+import * as cc from './claudecap.js?v=202612250600';
+import { cropImages } from './cropper.js?v=202612250600';
 
 const won = n => Math.round(n || 0).toLocaleString('ko-KR');
 const man = n => { n = Math.round(n || 0); const a = Math.abs(n); if (a >= 1e8) { const e = n / 1e8; return (Math.abs(e) >= 10 ? e.toFixed(1) : e.toFixed(2)).replace(/\.?0+$/, '') + '억'; } if (a >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만'; return n.toLocaleString('ko-KR'); };
@@ -300,9 +300,10 @@ function rNow(el) {
   sec('상장 기다리는 중', g('wait').sort(asc('listing')), waitCard);
   const next = (W === 'all' ? merged().filter(i => i.group.some(x => phase(x) === 'next')) : g('next')).filter(i => i.subStart <= addDays(today(), 45)).sort(asc('subStart'));
   if (!S.length) S.push(card(`<h2>오늘은 청약도 상장도 없어요</h2><p class="mut" style="margin-bottom:0">${next[0] ? `다음 청약은 <b>${esc(next[0].name)}</b>, ${dd(next[0].subStart)}이에요.` : '새 일정이 잡히면 여기에 떠요.'}</p>`));
-  el.innerHTML = pushBanner() + S.join('')
+  // 태블릿을 가로로 두면 왼쪽은 오늘 할 일, 오른쪽은 다가오는 청약 (폰에서는 위아래로)
+  el.innerHTML = '<div class="icols"><div>' + pushBanner() + S.join('')
     + (late.length ? `<button class="item" data-ipotab="settle"><span class="t"><b>정산이 안 된 지난 종목 ${late.length}개</b><small>배정 주수와 판 가격을 넣으면 올해 수익이 완성돼요</small></span><span class="a">›</span></button>` : '')
-    + `<h3 class="isec">다가오는 청약 <span>${next.length}</span></h3>` + (next.map(nextCard).join('') || '<div class="none">한 달 반 안에 잡힌 청약이 없어요.</div>');
+    + `</div><div><h3 class="isec">다가오는 청약 <span>${next.length}</span></h3><div class="pair">` + (next.map(nextCard).join('') || '<div class="none">한 달 반 안에 잡힌 청약이 없어요.</div>') + '</div></div></div>';
 }
 /** 전체 보기의 청약 중 종목: 누구 계좌로 넣을지 고르면 그 사람 화면으로 가요 */
 function pickCard(i) {
@@ -414,9 +415,9 @@ function rCal(el) {
   const ML = list.filter(i => i.subStart && i.status !== '포기' && i.status !== '철회' && ((i.subEnd || i.subStart) >= ms && i.subStart <= me || (i.listing >= ms && i.listing <= me))).sort((a, b) => a.subStart.localeCompare(b.subStart));
   const WD0 = list.filter(i => i.status === '철회' && i.subStart >= ms && i.subStart <= me);
   el.innerHTML = card(`<div class="chead"><h2>${y}년 ${mo + 1}월</h2><div class="row tight"><button data-act="calPrev" aria-label="이전 달">‹</button><button data-act="calToday">이번 달</button><button data-act="calNext" aria-label="다음 달">›</button></div></div>
-    <div class="cal2">${[...'월화수목금'].map(w => `<div class="hd">${w}</div>`).join('')}${weeks.flat().map(cell).join('')}</div>
-    ${calD ? `<div class="dayl"><b>${dd(calD)}${holSet().has(calD) ? ' 휴장일' : ''}</b>${E.length ? E.map(e => `<button class="ev" data-act="ipoEdit" data-id="${esc(e.i.id)}"><span class="pill" style="background:${e.c};color:#fff">${e.t}</span><span class="grow"><b>${esc(e.i.name)}</b></span>${appl(e.i)}</button>`).join('') : '<div class="none">일정이 없어요.</div>'}</div>` : ''}`)
-    + `<h3 class="isec">${mo + 1}월 종목 <span>${ML.length}</span></h3>${ML.map(i => `<button class="card inext" data-act="ipoEdit" data-id="${esc(i.id)}">${head(i, appl(i) || pill(td > (i.subEnd || i.subStart) ? '지남' : dday(i.subStart)))}${track(i)}<small class="mut">${brokersOf(i).map(esc).join(' · ') || '주관사 모름'}</small></button>`).join('') || '<div class="none">이 달에는 종목이 없어요.</div>'}
+    <div class="calx${calD ? '' : ' one'}"><div class="cal2">${[...'월화수목금'].map(w => `<div class="hd">${w}</div>`).join('')}${weeks.flat().map(cell).join('')}</div>
+    ${calD ? `<div class="dayl"><b>${dd(calD)}${holSet().has(calD) ? ' 휴장일' : ''}</b>${E.length ? E.map(e => `<button class="ev" data-act="ipoEdit" data-id="${esc(e.i.id)}"><span class="pill" style="background:${e.c};color:#fff">${e.t}</span><span class="grow"><b>${esc(e.i.name)}</b></span>${appl(e.i)}</button>`).join('') : '<div class="none">일정이 없어요.</div>'}</div>` : ''}</div>`)
+    + `<h3 class="isec">${mo + 1}월 종목 <span>${ML.length}</span></h3><div class="pair">${ML.map(i => `<button class="card inext" data-act="ipoEdit" data-id="${esc(i.id)}">${head(i, appl(i) || pill(td > (i.subEnd || i.subStart) ? '지남' : dday(i.subStart)))}${track(i)}<small class="mut">${brokersOf(i).map(esc).join(' · ') || '주관사 모름'}</small></button>`).join('') || '<div class="none">이 달에는 종목이 없어요.</div>'}</div>
     ${WD0.length ? `<p class="mut sm">철회된 종목: ${WD0.map(i => esc(i.name)).join(', ')}</p>` : ''}<p class="mut sm">${feedAt()}</p>`;
 }
 const feedAt = () => { const f = db.all('ipoFeed').reduce((m, f) => (f.updatedAt || '') > m ? f.updatedAt : m, ''); return f ? '일정은 클로드가 찾아서 넣어요. 마지막 확인 ' + esc(f) : ''; };
@@ -448,9 +449,9 @@ function rSettle(el) {
       ${tint ? `<p class="mut sm">숫자를 안 넣은 종목의 대출 이자 약 ${won(tint)}원은 아직 빠져 있어요.</p>` : ''}`, 'hero')}
     ${card(`<h2>캡처로 한 번에 정리하기</h2><p class="mut sm">증권사 앱의 청약 내역, 배정 결과, 매도 내역을 캡처해서 여러 장 올리세요. 종목마다 나눠서 넣고 이자까지 계산해요.${all ? ' 누구 계좌인지는 확인 화면에서 골라요.' : W === 'me' ? '' : ` ${OWN[W]} 계좌 기록으로 들어가요.`}</p><button class="pri wide" data-act="ipoCap">📷 ${py}년 내역 캡처 올리기</button>`)}
     ${H.length ? `<h3 class="isec">보유 중인 종목 <span>${H.length}</span></h3>${H.map(heldCard).join('')}` : ''}
-    ${todo.length ? `<h3 class="isec">숫자가 필요한 종목 <span>${todo.length}</span></h3>${todo.slice(0, lim).map(({ i, r }) => `<div class="todo"><button class="grow" data-act="settleOpen" data-id="${esc(i.id)}"><b>${tagOf(i)}${esc(i.name)}</b><small>${dd(i.subEnd)} · ${mineTxt(i)}</small><small class="gold">${!allocKnown(i) ? '배정 주수와 판 가격' : r.sh ? `남은 ${won(r.held)}주의 판 가격` : '판 가격'}을 넣어 주세요</small></button><span class="two"><button data-act="hold" data-id="${esc(i.id)}">보유 중</button>${allocKnown(i) ? '' : `<button data-act="noAlloc" data-id="${esc(i.id)}">미배정</button>`}</span></div>`).join('')}${todo.length > lim ? `<button class="wide" data-act="moreTodo">나머지 ${todo.length - lim}개 더 보기</button>` : ''}` : ''}
-    ${C.length ? card(`<h2>월별 최종 수익</h2><div id="ipoBars" class="chart"></div>`) + card(`<h2>증권사별</h2><table class="tbl"><thead><tr><th>증권사</th><th>종목</th><th>배정</th><th>최종 수익</th></tr></thead><tbody>${Object.entries(by).sort((a, b) => b[1].net - a[1].net).map(([b, o]) => `<tr><td>${esc(b)}</td><td>${o.n}</td><td>${won(o.sh)}주</td><td class="${pn(o.net)}">${won(o.net)}원</td></tr>`).join('')}</tbody></table>`)
-      + `<h3 class="isec">정산한 종목 <span>${C.length}</span></h3><p class="mut sm">종목을 누르면 이자와 판 가격을 고칠 수 있어요.</p>` + C.map(({ i, r, p }) => `<button class="item" data-act="settleOpen" data-id="${esc(i.id)}"><span class="t"><b>${tagOf(i)}${esc(i.name)}</b><small>${r.sh && !i.sellDate ? '판 날짜 모름' : dd(r.date)} · ${r.alloc ? `${won(r.alloc)}주 · 평균 ${won(r.sellAmt / r.sh)}원` : '미배정'} · 이자 ${p.days ? p.days + '일 ' : ''}${won(r.interest)}원${hasInt(i) ? '(직접 입력)' : ''}${r.held ? ` · ${won(r.held)}주 남음` : ''}</small><small>${mgrTxt(i)}</small></span><span class="a num ${pn(r.net)}">${won(r.net)}원</span></button>`).join('') : ''}
+    ${todo.length ? `<h3 class="isec">숫자가 필요한 종목 <span>${todo.length}</span></h3><div class="pair">${todo.slice(0, lim).map(({ i, r }) => `<div class="todo"><button class="grow" data-act="settleOpen" data-id="${esc(i.id)}"><b>${tagOf(i)}${esc(i.name)}</b><small>${dd(i.subEnd)} · ${mineTxt(i)}</small><small class="gold">${!allocKnown(i) ? '배정 주수와 판 가격' : r.sh ? `남은 ${won(r.held)}주의 판 가격` : '판 가격'}을 넣어 주세요</small></button><span class="two"><button data-act="hold" data-id="${esc(i.id)}">보유 중</button>${allocKnown(i) ? '' : `<button data-act="noAlloc" data-id="${esc(i.id)}">미배정</button>`}</span></div>`).join('')}</div>${todo.length > lim ? `<button class="wide" data-act="moreTodo">나머지 ${todo.length - lim}개 더 보기</button>` : ''}` : ''}
+    ${C.length ? '<div class="pair">' + card(`<h2>월별 최종 수익</h2><div id="ipoBars" class="chart"></div>`) + card(`<h2>증권사별</h2><table class="tbl"><thead><tr><th>증권사</th><th>종목</th><th>배정</th><th>최종 수익</th></tr></thead><tbody>${Object.entries(by).sort((a, b) => b[1].net - a[1].net).map(([b, o]) => `<tr><td>${esc(b)}</td><td>${o.n}</td><td>${won(o.sh)}주</td><td class="${pn(o.net)}">${won(o.net)}원</td></tr>`).join('')}</tbody></table>`)
+      + `</div><h3 class="isec">정산한 종목 <span>${C.length}</span></h3><p class="mut sm">종목을 누르면 이자와 판 가격을 고칠 수 있어요.</p><div class="pair">` + C.map(({ i, r, p }) => `<button class="item" data-act="settleOpen" data-id="${esc(i.id)}"><span class="t"><b>${tagOf(i)}${esc(i.name)}</b><small>${r.sh && !i.sellDate ? '판 날짜 모름' : dd(r.date)} · ${r.alloc ? `${won(r.alloc)}주 · 평균 ${won(r.sellAmt / r.sh)}원` : '미배정'} · 이자 ${p.days ? p.days + '일 ' : ''}${won(r.interest)}원${hasInt(i) ? '(직접 입력)' : ''}${r.held ? ` · ${won(r.held)}주 남음` : ''}</small><small>${mgrTxt(i)}</small></span><span class="a num ${pn(r.net)}">${won(r.net)}원</span></button>`).join('') + '</div>' : ''}
     <p class="mut sm">정산한 수익은 부수입${W === 'me' ? '' : all ? '의 각자 영역' : `의 「${OWN[W]}」 영역`}에도 자동으로 들어가요.</p>`;
   if (C.length) bars($('#ipoBars'), M.map(m => ({ label: m.label, y: m.y, title: m.ym })), { pos: '#00a888' });
 }

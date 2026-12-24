@@ -1,8 +1,8 @@
 // 증권사 이벤트: 주식 옮기기(타사대체)·매주/매달 거래 미션·현금 넣기·그 밖의 이벤트. 할 일과 날짜, 대출 이자, 남는 돈을 계산해요.
-import * as db from './db.js?v=202612250500';
-import { esc, num, uid, today, addDays, won, man } from './util.js?v=202612250500';
-import { $, kpi, pn, signedWon, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250500';
-import * as ipo from './ipo.js?v=202612250500';
+import * as db from './db.js?v=202612250600';
+import { esc, num, uid, today, addDays, won, man } from './util.js?v=202612250600';
+import { $, kpi, pn, signedWon, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250600';
+import * as ipo from './ipo.js?v=202612250600';
 
 const { isBiz, bizAdd, bizBack, diff, dd, OWNERS } = ipo;
 const OWN = Object.fromEntries(OWNERS), ownOf = e => OWN[e?.owner] ? e.owner : 'me';

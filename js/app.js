@@ -1,18 +1,18 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612250500';
-import * as db from './db.js?v=202612250500';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250500';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612250500';
-import * as yen from './yen.js?v=202612250500';
-import * as usd from './usd.js?v=202612250500';
-import * as ipo from './ipo.js?v=202612250500';
-import * as event from './event.js?v=202612250500';
-import * as sol from './sol.js?v=202612250500';
-import * as book from './book.js?v=202612250500';
-import * as stk from './stocks.js?v=202612250500';
-import * as reorder from './reorder.js?v=202612250500';
-import * as inv from './invest.js?v=202612250500';
-import * as theme from './theme.js?v=202612250500';
-import * as cc from './claudecap.js?v=202612250500';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612250600';
+import * as db from './db.js?v=202612250600';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250600';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612250600';
+import * as yen from './yen.js?v=202612250600';
+import * as usd from './usd.js?v=202612250600';
+import * as ipo from './ipo.js?v=202612250600';
+import * as event from './event.js?v=202612250600';
+import * as sol from './sol.js?v=202612250600';
+import * as book from './book.js?v=202612250600';
+import * as stk from './stocks.js?v=202612250600';
+import * as reorder from './reorder.js?v=202612250600';
+import * as inv from './invest.js?v=202612250600';
+import * as theme from './theme.js?v=202612250600';
+import * as cc from './claudecap.js?v=202612250600';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -87,6 +87,7 @@ function applyNav() {
 }
 reorder.enable($('#nav'), ids => db.put('settings', { ...uiSet(), id: 'ui', tabs: ids, tabsV: TABS_V }), { sel: '#nav a[data-sort]', axis: () => matchMedia('(min-width: 900px)').matches ? 'y' : 'x' });
 function render(force) {
+  if (!force && document.body.classList.contains('sorting')) return later(); // 끌어서 옮기는 중에는 놓은 다음에 다시 그려요
   if (!force && !$('#sheet').hidden) return; // 입력 중에는 화면을 다시 그리지 않음
   if (!force && document.activeElement?.matches?.('section input, section textarea, section select')) { pendingRender = true; return; }
   $('#todayLabel').textContent = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
@@ -107,7 +108,7 @@ const HOME_CARDS = ['ipo', 'sol', 'yen', 'usd', 'event'];
 function homeOrder() { const o = (uiSet().home || []).filter(k => HOME_CARDS.includes(k)); return [...o, ...HOME_CARDS.filter(k => !o.includes(k))]; }
 let homeSortOn = false;
 function renderHome(el) {
-  if (!homeSortOn) { homeSortOn = true; reorder.enable(el, ids => db.put('settings', { ...uiSet(), id: 'ui', home: ids }), { sel: '#homeMods > a[data-sort]', axis: c => getComputedStyle(c.parentElement).gridTemplateColumns.split(' ').length > 1 ? 'x' : 'y' }); }
+  if (!homeSortOn) { homeSortOn = true; reorder.enable(el, ids => db.put('settings', { ...uiSet(), id: 'ui', home: ids }), { sel: '#homeMods > a[data-sort]', axis: c => getComputedStyle(c.parentElement).gridTemplateColumns.split(' ').length > 1 ? 'xy' : 'y' }); }
   const n = netWorth(), hist = db.all('history').sort((a, b) => a.id.localeCompare(b.id)).map(h => ({ ym: h.id, y: h.net }));
   const y = yen.calc(), u = usd.calc(), I = ipo.summary(), Sl = sol.summary(), Ev = event.summary(), up = ipo.upcoming(10).slice(0, 5);
   const prev = hist.length > 1 ? hist[hist.length - 2] : null;
@@ -181,9 +182,9 @@ function renderAssets(el) {
   <div class="kpis">${kpi((who === 'me' ? '' : who === 'all' ? '가족 ' : oname(who) + ' ') + '총자산', man(n.assets) + '원')}${kpi('부채', man(n.debt) + '원')}${kpi('순자산', man(n.net) + '원', '', 'gold')}</div>
   ${allocCard(n)}
   <p class="mut sm">은행·증권·연금·부동산·대출을 계좌 단위로 적어 두세요. 금액을 고치면 이번 달 기록이 함께 갱신돼요. 엔화·달러는 각 탭의 보유분이 자동으로 들어가고, 주식 계좌에 종목을 넣으면 시세가 자동으로 반영돼요. 가계부에서 「투자」로 적은 예금·적금·주식도 여기에 바로 더해져요. 계좌를 길게 누르거나 오른쪽 ⠿를 잡고 끌면 순서를 바꿀 수 있어요.</p>
-  ${groups.map(({ c, list }) => `<div class="group" id="grp-${c.id}"><h3><span>${esc(c.label)}</span><span class="num">${man(list.reduce((s, a) => s + stk.acctValue(a), 0))}원</span></h3>${list.map(a => `<div class="acct" data-sort="${esc(a.id)}"><button class="item" data-act="${stk.isStockAcct(a) ? 'toggleHold' : 'editAcct'}" data-id="${esc(a.id)}"${stk.isStockAcct(a) ? ` aria-expanded="${stk.open.has(a.id)}"` : ''}><span class="dot" style="background:${c.hex}"></span><span class="t"><b>${who === 'all' && ownerOf(a) !== 'me' ? `<span class="otag">${oname(ownerOf(a))}</span>` : ''}${esc(a.name)}</b><small>${stk.isStockAcct(a) ? `${a.holdings.length}종목 · ${stk.open.has(a.id) ? '접기 ▲' : '눌러서 자세히 ▼'}${a.memo ? ' · ' + esc(a.memo) : ''}` : esc(a.memo || '') + (a.updatedAt ? (a.memo ? ' · ' : '') + md(a.updatedAt) + ' 갱신' : '')}${(t => t ? ` · <span class="gold">${t}</span>` : '')(inv.monthNote(a.id))}</small></span><span class="a num ${c.id === 'debt' ? 'neg' : ''}">${c.id === 'debt' ? '−' : ''}${won(stk.acctValue(a))}</span></button>${list.length > 1 ? '<span class="grip" aria-label="끌어서 순서 바꾸기">⠿</span>' : ''}${stk.isStockAcct(a) ? stk.holdingsHtml(a) : ''}</div>`).join('')}</div>`).join('')}
+  <div class="acols">${groups.map(({ c, list }) => `<div class="group" id="grp-${c.id}"><h3><span>${esc(c.label)}</span><span class="num">${man(list.reduce((s, a) => s + stk.acctValue(a), 0))}원</span></h3>${list.map(a => `<div class="acct" data-sort="${esc(a.id)}"><button class="item" data-act="${stk.isStockAcct(a) ? 'toggleHold' : 'editAcct'}" data-id="${esc(a.id)}"${stk.isStockAcct(a) ? ` aria-expanded="${stk.open.has(a.id)}"` : ''}><span class="dot" style="background:${c.hex}"></span><span class="t"><b>${who === 'all' && ownerOf(a) !== 'me' ? `<span class="otag">${oname(ownerOf(a))}</span>` : ''}${esc(a.name)}</b><small>${stk.isStockAcct(a) ? `${a.holdings.length}종목 · ${stk.open.has(a.id) ? '접기 ▲' : '눌러서 자세히 ▼'}${a.memo ? ' · ' + esc(a.memo) : ''}` : esc(a.memo || '') + (a.updatedAt ? (a.memo ? ' · ' : '') + md(a.updatedAt) + ' 갱신' : '')}${(t => t ? ` · <span class="gold">${t}</span>` : '')(inv.monthNote(a.id))}</small></span><span class="a num ${c.id === 'debt' ? 'neg' : ''}">${c.id === 'debt' ? '−' : ''}${won(stk.acctValue(a))}</span></button>${list.length > 1 ? '<span class="grip" aria-label="끌어서 순서 바꾸기">⠿</span>' : ''}${stk.isStockAcct(a) ? stk.holdingsHtml(a) : ''}</div>`).join('')}</div>`).join('')}
   ${showYen && y.openYen > 0 ? `<div class="group" id="grp-yen"><h3><span>엔화 (자동)</span><span class="num">${man(y.value)}원</span></h3><a class="item" href="#yen"><span class="dot" style="background:#00a888"></span><span class="t"><b>엔화 보유분</b><small>¥${Math.round(y.openYen).toLocaleString()} × ${y.cr ? y.cr.rate : '매수가'}원/100엔</small></span><span class="a num">${won(y.value)}</span></a></div>` : ''}
-  ${showYen && u.openUsd > 0 ? `<div class="group" id="grp-usd"><h3><span>달러 (자동)</span><span class="num">${man(u.value)}원</span></h3><a class="item" href="#usd"><span class="dot" style="background:#5f7fd6"></span><span class="t"><b>달러 보유분</b><small>$${u.openUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} × ${u.cr ? u.cr.rate : '매수가'}원/달러</small></span><span class="a num">${won(u.value)}</span></a></div>` : ''}
+  ${showYen && u.openUsd > 0 ? `<div class="group" id="grp-usd"><h3><span>달러 (자동)</span><span class="num">${man(u.value)}원</span></h3><a class="item" href="#usd"><span class="dot" style="background:#5f7fd6"></span><span class="t"><b>달러 보유분</b><small>$${u.openUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} × ${u.cr ? u.cr.rate : '매수가'}원/달러</small></span><span class="a num">${won(u.value)}</span></a></div>` : ''}</div>
   ${!groups.length ? `<div class="card empty"><h3>${who === 'mom' || who === 'dad' ? oname(who) + ' 계좌를 추가해 보세요' : '계좌를 추가해 보세요'}</h3><p class="mut">예: 주거래 통장, 증권 계좌, 연금저축, 주택담보대출</p><button class="pri" data-act="addAcct">+ 첫 계좌 추가</button></div>` : ''}`;
   drawAlloc(n);
 }
@@ -267,17 +268,17 @@ function renderSettings(el) {
   const H = db.all('history').sort((a, b) => b.id.localeCompare(a.id)), mode = db.storeMode();
   el.innerHTML = `<h1>설정</h1>
   ${theme.card()}
-  <div class="card"><h2>저장 위치</h2><p class="${mode === 'cloud' ? 'pos' : 'mut'}">${mode !== 'cloud' ? '지금은 이 브라우저에만 저장돼요.' : db.provider() === 'Firebase' ? `구글 계정(${esc(db.fbUser()?.email || '')})으로 Firebase에 저장돼요. 폰·태블릿 어디서 열어도 같은 데이터가 보여요.` : '내 Claude 계정에 저장돼요. 폰·태블릿 어디서 열어도 같은 데이터가 보여요.'}</p>${db.provider() === 'Firebase' ? '<div class="row"><button data-act="logout">로그아웃</button></div>' : ''}</div>
+  <div class="scols"><div class="card"><h2>저장 위치</h2><p class="${mode === 'cloud' ? 'pos' : 'mut'}">${mode !== 'cloud' ? '지금은 이 브라우저에만 저장돼요.' : db.provider() === 'Firebase' ? `구글 계정(${esc(db.fbUser()?.email || '')})으로 Firebase에 저장돼요. 폰·태블릿 어디서 열어도 같은 데이터가 보여요.` : '내 Claude 계정에 저장돼요. 폰·태블릿 어디서 열어도 같은 데이터가 보여요.'}</p>${db.provider() === 'Firebase' ? '<div class="row"><button data-act="logout">로그아웃</button></div>' : ''}</div>
   <div class="card"><h2>월별 순자산 기록</h2><p class="mut sm">순자산은 매달 자동으로 기록돼요. 앱을 쓰기 전 달의 금액을 넣으면 추이 그래프에 함께 보여요.</p>
     <form class="row" id="histForm"><label>월<input name="ym" type="month"></label>${moneyIn('net', '순자산(원)', '')}<button>추가</button></form>
     ${H.map(h => `<div class="ev"><b>${h.id.replace('-', '년 ')}월</b><span class="mut sm">${h.manual ? '직접 입력' : '자동'}</span><span class="when num">${won(h.net)}</span>${h.manual ? `<button class="txt dan" data-act="delHist" data-id="${h.id}">삭제</button>` : ''}</div>`).join('') || '<div class="none">아직 기록이 없어요.</div>'}</div>
-  <div class="card"><h2>아래 탭 고르기</h2><p class="mut sm">자주 쓰는 탭만 켜 두세요. 꺼도 기록은 그대로 남아요. 아래 탭을 <b>길게 누르고 옆으로 끌면</b> 자리를 바꿀 수 있어요.</p>
+  <div class="card"><h2>탭 고르기</h2><p class="mut sm">자주 쓰는 탭만 켜 두세요. 꺼도 기록은 그대로 남아요. 탭을 <b>길게 누르고 끌면</b> 자리를 바꿀 수 있어요. (메뉴가 아래에 있으면 옆으로, 태블릿을 눕혀 오른쪽에 있으면 위아래로)</p>
     ${tabOrder().map(t => { const n = TABS.find(x => x[0] === t)[1]; return t === 'home' ? `<label class="item chk"><input type="checkbox" checked disabled><span class="t"><b>${n}</b><small>홈은 항상 보여요</small></span></label>` : `<label class="item chk"><input type="checkbox" data-tab="${t}" ${(uiSet().hide || []).includes(t) ? '' : 'checked'}><span class="t"><b>${n}</b></span></label>`; }).join('')}</div>
-  <div class="card"><h2>캡처 읽는 방법</h2><p class="mut sm">Claude로 읽으면 훨씬 정확해요. 이 폰에서 읽으면 Claude 없이도 되지만 고칠 곳이 많을 수 있어요.</p>
-    <div class="seg" role="group" aria-label="캡처 읽는 방법">${[['claude', 'Claude로 읽기'], ['phone', '이 폰에서 읽기']].map(([v, t]) => `<button type="button" data-capby="${v}" aria-pressed="${(v === 'claude') === cc.on()}">${t}</button>`).join('')}</div></div>
+  <div class="card"><h2>캡처 읽는 방법</h2><p class="mut sm">Claude로 읽으면 훨씬 정확해요. 이 기기에서 읽으면 Claude 없이도 되지만 고칠 곳이 많을 수 있어요.</p>
+    <div class="seg" role="group" aria-label="캡처 읽는 방법">${[['claude', 'Claude로 읽기'], ['phone', '이 기기에서 읽기']].map(([v, t]) => `<button type="button" data-capby="${v}" aria-pressed="${(v === 'claude') === cc.on()}">${t}</button>`).join('')}</div></div>
   <div class="card"><h2>백업</h2><p class="mut sm">전체 데이터를 글로 복사해 보관하거나, 붙여넣어 가져올 수 있어요.</p>
     <div class="row"><button data-act="exportCopy">전체 데이터 복사</button></div>
-    <textarea id="importText" placeholder="백업한 글을 여기에 붙여넣기"></textarea><div class="row"><button data-act="importDo">가져오기</button></div></div>`;
+    <textarea id="importText" placeholder="백업한 글을 여기에 붙여넣기"></textarea><div class="row"><button data-act="importDo">가져오기</button></div></div></div>`;
 }
 
 /** 고른 테마를 계정에 저장. 기록을 다 불러오기 전에 골랐으면 불러온 뒤에 저장해요 */
