@@ -516,3 +516,12 @@ html:not([data-theme=gold]) .hero::after{right:0;top:0;width:220px;height:170px;
 .qr:has([data-qk$=":inv"][aria-pressed=true]) .qm [name^=ac]{display:block}
 .qr:has([data-qk$=":inv"][aria-pressed=true]) .qm [name^=sc]{display:none}
 #bkInv a.item{text-decoration:none}
+
+/* 공모주: 누구 계좌 (나·엄마·아빠·전체) */
+.whoSeg.three{grid-template-columns:repeat(3,1fr)}
+.pill.own{background:rgb(var(--acc)/.16);color:var(--ink)}.pill.own.mom{background:var(--s5);color:#fff}.pill.own.dad{background:var(--s1);color:#fff}
+.whoPick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.whoPick button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px;padding:8px 4px}
+.whoPick small{color:var(--mut);font-size:12px}
+.rown{display:grid;gap:8px;margin:12px 0}
+.whoSeg+.subtabs{margin-top:0}
