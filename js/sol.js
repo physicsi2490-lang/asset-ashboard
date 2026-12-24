@@ -1,14 +1,15 @@
 // 부수입: 가족 N잡 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612250200';
-import { esc, num, uid, today } from './util.js?v=202612250200';
-import { yenGain } from './yen.js?v=202612250200';
-import { usdGain } from './usd.js?v=202612250200';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612250200';
-import { bars } from './charts.js?v=202612250200';
-import * as cap from './capture.js?v=202612250200';
-import * as cc from './claudecap.js?v=202612250200';
+import * as db from './db.js?v=202612250300';
+import { esc, num, uid, today } from './util.js?v=202612250300';
+import { yenGain } from './yen.js?v=202612250300';
+import { usdGain } from './usd.js?v=202612250300';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612250300';
+import { bars } from './charts.js?v=202612250300';
+import * as cap from './capture.js?v=202612250300';
+import * as cc from './claudecap.js?v=202612250300';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
+// 부수입은 번 돈만 적어요. 지출 분류는 예전에 지출로 적어 둔 기록을 보고 고칠 때만 써요
 export const CATS_OUT = ['기프티콘·상품 구매', '리셀 상품 구매', '공모주·투자 비용', '환전·송금 수수료', '통신비·가입비', '카드 실적용 결제', '배송·교통비', '생활 소비', '기타 지출'];
 const PAL = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef'];
 const won = n => Math.round(Math.abs(n || 0)).toLocaleString('ko-KR') + '원';
@@ -148,12 +149,12 @@ export function render(el) {
   const ms = members(), scope = view === 'all' ? entries() : entries().filter(e => e.who === view);
   const key = ymOf(cur), pm = new Date(cur); pm.setMonth(pm.getMonth() - 1);
   const rows = scope.filter(e => (e.date || '').startsWith(key)).sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0));
-  const sum = rows.reduce((s, e) => s + sv(e), 0), inc = rows.filter(e => kindOf(e) === 'in').reduce((s, e) => s + sv(e), 0), exp = -rows.filter(e => kindOf(e) === 'out').reduce((s, e) => s + sv(e), 0);
+  const sum = rows.reduce((s, e) => s + sv(e), 0), exp = -rows.filter(e => kindOf(e) === 'out').reduce((s, e) => s + sv(e), 0);
   const psum = scope.filter(e => (e.date || '').startsWith(ymOf(pm))).reduce((s, e) => s + sv(e), 0);
   const y = cur.getFullYear(), yr = scope.filter(e => (e.date || '').startsWith(y + '-')), ysum = yr.reduce((s, e) => s + sv(e), 0);
   const catOf = k => { const by = {}; rows.filter(e => kindOf(e) === k).forEach(e => by[e.cat] = (by[e.cat] || 0) + Math.abs(sv(e))); return Object.entries(by).sort((a, b) => b[1] - a[1]); };
   const barl = (list, c) => { const mx = Math.max(1, ...list.map(x => x[1])); return list.map(([k, v]) => `<div class="catbar"><span>${esc(k)}</span><i><em style="width:${Math.max(3, v / mx * 100)}%;background:${c}"></em></i><b class="num">${won(v)}</b></div>`).join(''); };
-  const ci = catOf('in'), co = catOf('out');
+  const ci = catOf('in');
   const people = ms.map(m => [m, yr.filter(e => e.who === m.id).reduce((s, e) => s + sv(e), 0)]).filter(([, v]) => v);
   let list = '', last = '';
   for (const e of rows) { if (e.date !== last) { last = e.date; list += `<div class="day">${md(e.date)} ${wd(e.date)}요일</div>`; } list += row(e); }
@@ -167,11 +168,11 @@ export function render(el) {
   <div class="grid2 wide-left">
     <div class="card hero sm"><span class="lab">${view === 'all' ? '가족 전체 · ' : esc(label(view)) + ' · '}${cur.getMonth() + 1}월 순수익</span><div class="fig num">${sgn(sum)}</div>
       <div class="delta">${psum ? `지난달보다 ${won(sum - psum)} ${sum >= psum ? '더 벌었어요' : '적어요'} · ` : ''}${y}년 누적 ${sgn(ysum)}</div>
-      <div class="split3 two"><div><small>수입</small><b class="num pos">${won(inc)}</b></div><div><small>지출</small><b class="num neg">${won(exp)}</b></div></div></div>
+      ${exp ? `<p class="mut sm">예전에 지출로 적은 ${won(exp)}을 뺀 금액이에요.</p>` : ''}</div>
     <div class="card"><div class="chead"><h2>기록하기</h2><div class="row tight"><label class="btn file ai">캡처 첨부<input type="file" id="solFile" accept="image/*" multiple hidden></label><button class="ai" data-act="solAdd">직접 추가</button></div></div>
       <div class="qbtns noai-only">${cc.button('sol', 'solPics', '📷 캡처 읽기')}<button type="button" data-act="solMic">🎤 말하기</button><button type="button" data-act="solAdd">✏️ 직접</button></div>
-      <p class="mut sm noai-only">${cc.on() ? '「캡처 읽기」를 누르면 Claude가 사진을 읽고' : '캡처를 올리면 필요한 부분만 잘라 앱 안에서 바로 읽고'}, 수입/지출·분류·금액·내용을 정리해 줘요. 확인하고 「넣기」 한 번이면 저장 끝! <span class="sub2">부수입 AI에게 묻기(Claude 웹)를 쓸 때만 <button class="txt" data-act="solBookCopy">📋 장부 복사</button> → <a href="${AI_URL}" target="_blank" rel="noopener">열기 ›</a></span></p>
-      <textarea id="solMemo" class="ai" placeholder="캡처를 올리거나 적어 주세요.&#10;예) 기프티콘 3,800원에 사서 4,300원에 팔았음">${esc(memoText)}</textarea>
+      <p class="mut sm noai-only">${cc.on() ? '「캡처 읽기」를 누르면 Claude가 사진을 읽고' : '캡처를 올리면 필요한 부분만 잘라 앱 안에서 바로 읽고'}, 분류·금액·내용을 정리해 줘요. 확인하고 「넣기」 한 번이면 저장 끝! <span class="sub2">부수입 AI에게 묻기(Claude 웹)를 쓸 때만 <button class="txt" data-act="solBookCopy">📋 장부 복사</button> → <a href="${AI_URL}" target="_blank" rel="noopener">열기 ›</a></span></p>
+      <textarea id="solMemo" class="ai" placeholder="캡처를 올리거나 적어 주세요.&#10;예) 니콘내콘 기프티콘 판매 4,300원">${esc(memoText)}</textarea>
       <div class="thumbs">${imgs.map((f, i) => `<span><img src="${f.url}" alt="첨부 ${i + 1}"><button type="button" data-act="solImgRm" data-i="${i}" aria-label="빼기">×</button></span>`).join('')}</div>
       <div class="row ai"><button class="pri grow" data-act="solAi">AI로 정리하기</button></div><p class="mut sm" id="solStatus"></p>
       ${cands.length ? `<div class="cands">${cands.map((c, i) => `<div class="cand"><b>${i + 1}. ${kindOf(c) === 'out' ? '지출' : '수입'} ${won(c.amount)} · ${esc(c.cat)}</b><small>${esc(c.date)} · ${esc(label(c.who))} · ${esc(c.source)}${c.memo ? ' · ' + esc(c.memo) : ''}${c._dup ? ' · <span class="neg">같은 기록이 이미 있어요</span>' : ''}</small><div class="row tight"><button type="button" class="txt" data-act="candEdit" data-i="${i}">고치기</button><button type="button" class="txt dan" data-act="candRm" data-i="${i}">빼기</button></div></div>`).join('')}</div><div class="row"><button class="pri" data-act="candSave">모두 저장</button><button data-act="candClear">취소</button></div>` : ''}
@@ -179,7 +180,7 @@ export function render(el) {
   </div>
   <div class="grid2">
     <div class="card"><h2>분류별</h2>${people.length > 1 && view === 'all' ? `<p class="sub">사람별 ${y}년 순수익</p>${people.map(([m, v]) => `<div class="catbar"><span><i class="dot" style="background:${colorOf(m.id)}"></i>${esc(m.label)}</span><i><em style="width:${Math.max(3, Math.abs(v) / Math.max(...people.map(p => Math.abs(p[1]))) * 100)}%;background:${colorOf(m.id)}"></em></i><b class="num ${pn(v)}">${sgn(v)}</b></div>`).join('')}` : ''}
-      ${ci.length ? `<p class="sub">어디서 벌었나</p>${barl(ci, 'var(--s3)')}` : ''}${co.length ? `<p class="sub">어디에 썼나</p>${barl(co, 'var(--neg)')}` : ''}${!ci.length && !co.length ? '<div class="none">이 달의 기록이 아직 없어요.</div>' : ''}</div>
+      ${ci.length ? `<p class="sub">어디서 벌었나</p>${barl(ci, 'var(--s3)')}` : ''}${!ci.length ? '<div class="none">이 달에 번 기록이 아직 없어요.</div>' : ''}</div>
     <div class="card"><h2>${y}년 월별 순수익</h2><div id="solBars" class="chart"></div></div>
   </div>
   <div class="card"><div class="chead"><h2>내역</h2><div class="row tight"><input id="solQ" type="search" placeholder="기록 찾기 (예: 공모주, 니콘내콘)" value="${esc(fq)}"><button class="txt" data-act="solCsv">CSV 복사</button></div></div>
@@ -196,7 +197,7 @@ function row(e, withDate) {
 function entrySheet(e, onSave) {
   const k0 = kindOf(e), ms = members();
   openSheet(`<h2>${onSave ? '항목 고치기' : e.created ? '기록 수정' : '기록 추가'}</h2>
-    <div class="seg" role="group"><button type="button" data-kind="in" aria-pressed="${k0 === 'in'}">수입</button><button type="button" data-kind="out" aria-pressed="${k0 === 'out'}">지출</button></div><input type="hidden" name="kind" value="${k0}">
+    ${k0 === 'out' ? `<p class="mut sm">예전에 지출로 적은 기록이에요. 번 돈이면 「수입」으로 바꿔 주세요.</p><div class="seg" role="group"><button type="button" data-kind="in" aria-pressed="false">수입</button><button type="button" data-kind="out" aria-pressed="true">지출</button></div>` : ''}<input type="hidden" name="kind" value="${k0}">
     <div class="form" style="margin-top:12px">${select('who', '누구', e.who || S().me, ms.map(m => [m.id, m.label]))}${field('date', '날짜', e.date || today(), 'date')}${moneyIn('amount', '금액(원)', Math.abs(e.amount || 0))}
       <label>분류<select name="cat" id="solCat">${(k0 === 'out' ? CATS_OUT : CATS_IN).map(c => `<option${c === e.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
       ${field('source', '내용', e.source, 'text', 'maxlength="120" placeholder="예) 니콘내콘 · 스타벅스 아메리카노 판매"')}${field('memo', '메모', e.memo, 'text', 'maxlength="200"')}</div>
@@ -292,9 +293,9 @@ async function aiRead() {
   const sample = await db.sampleApi(); if (!sample) { st.textContent = 'AI 정리는 Claude 안에서 열었을 때만 돼요. “직접 추가”를 써 주세요.'; return; }
   st.textContent = '정리하는 중…';
   const prompt = `너는 한국인 사용자의 '부수입 가계부' 정리 도우미다. 오늘은 ${today()}이다.
-아래 메모와 첨부 캡처(앱 알림, 거래내역, 판매완료 화면, 문자 등)에서 사용자의 수입과 지출을 항목별로 모두 뽑아라. kind는 수입 "in", 지출 "out".
-수입 분류(cat): ${CATS_IN.join(', ')}. 지출 분류(cat): ${CATS_OUT.join(', ')}.
-규칙: amount는 원화 양수 정수(수입 손실만 음수). 공모주·환테크는 매도금액이 아니라 차익만. 외화는 환율이 있으면 원화로, 없으면 memo에 '환산 필요'. 포인트 1점=1원. 날짜는 YYYY-MM-DD, 모르면 오늘. 배당금은 '배당', 기프티콘·상품권 판매는 '기프티콘 판매', 증권사 이벤트 지원금은 '증권사 이벤트'. 내 계좌끼리 이체, 광고, 잔액은 제외. source는 어디서 무엇으로 번 돈/쓴 돈인지 짧게.
+아래 메모와 첨부 캡처(앱 알림, 거래내역, 판매완료 화면, 문자 등)에서 사용자가 번 돈(수입)만 항목별로 모두 뽑아라. 사거나 낸 돈은 넣지 마라. kind는 언제나 "in".
+분류(cat): ${CATS_IN.join(', ')}.
+규칙: amount는 원화 양수 정수(수입 손실만 음수). 공모주·환테크는 매도금액이 아니라 차익만. 같은 물건을 산 값과 판 값이 함께 있으면 그 차액만. 외화는 환율이 있으면 원화로, 없으면 memo에 '환산 필요'. 포인트 1점=1원. 날짜는 YYYY-MM-DD, 모르면 오늘. 배당금은 '배당', 기프티콘·상품권 판매는 '기프티콘 판매', 증권사 이벤트 지원금은 '증권사 이벤트'. 내 계좌끼리 이체, 광고, 잔액은 제외. source는 어디서 무엇으로 번 돈인지 짧게.
 JSON 배열만 출력: [{"kind":"in","date":"YYYY-MM-DD","cat":"분류","source":"...","amount":0,"memo":"..."}]. 없으면 [].
 사용자 메모:
 """${text || '(없음, 첨부 캡처만 분석)'}"""`;
@@ -302,9 +303,9 @@ JSON 배열만 출력: [{"kind":"in","date":"YYYY-MM-DD","cat":"분류","source"
     const opts = {}; if (imgs.length) opts.images = await Promise.all(imgs.slice(0, 6).map(f => shrink(f.blob, 1600)));
     let out = await sample.json(prompt, opts); if (out && !Array.isArray(out)) out = out.items || out.entries || [];
     const who = view === 'all' ? S().me : view;
-    const got = (out || []).map(o => { const k = o.kind === 'out' ? 'out' : 'in'; return { id: uid(), who, date: /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : today(), kind: k, cat: fixCat(k, o.cat), source: String(o.source || ''), amount: Math.abs(Math.round(+o.amount || 0)), memo: String(o.memo || '') }; }).filter(g => g.amount);
+    const got = (out || []).filter(o => o && o.kind !== 'out').map(o => ({ id: uid(), who, date: /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : today(), kind: 'in', cat: fixCat('in', o.cat), source: String(o.source || ''), amount: Math.abs(Math.round(+o.amount || 0)), memo: String(o.memo || '') })).filter(g => g.amount);
     for (const g of got) g._dup = entries().some(e => e.date === g.date && kindOf(e) === g.kind && Math.abs(+e.amount) === g.amount);
-    cands = cands.concat(got); st.textContent = got.length ? `${got.length}건을 찾았어요. 확인 후 저장하세요.` : '수입·지출 항목을 찾지 못했어요.';
+    cands = cands.concat(got); st.textContent = got.length ? `${got.length}건을 찾았어요. 확인 후 저장하세요.` : '번 돈 항목을 찾지 못했어요.';
     rerender();
   } catch (e) { st.textContent = e?.code === 'not_granted' ? 'AI 사용이 허용되지 않았어요.' : e?.code === 'rate_limited' ? '잠시 후 다시 시도해 주세요.' : '정리하지 못했어요.'; }
 }
@@ -312,14 +313,14 @@ JSON 배열만 출력: [{"kind":"in","date":"YYYY-MM-DD","cat":"분류","source"
 
 /* ---------- ⚡ 기록 창: 사진(자르기)·말·글 → 확인 → 바로 저장 (js/capture.js) ---------- */
 const SOLK_IN = [['기프티콘 판매', /기프티콘|니콘내콘|팔라고|기프팅|상품권\s*판매|판매\s*완료|정산/], ['증권사 이벤트', /증권|이벤트|지원금|축하금|리워드\s*지급/], ['배당', /배당/], ['공모주', /공모주|청약/], ['강사비·강의', /강사|강의|강연|원고료/], ['환테크(엔화 등)', /엔화|환전|달러|외화|환테크/], ['리셀·카드적립', /리셀|크림|KREAM|적립/i], ['통신사 사은품', /통신사|사은품|번호이동/], ['앱테크·포인트', /앱테크|포인트|캐시워크|만보|토스\s*행운|출석/], ['캐시백·리워드', /캐시백|리워드|페이백/]];
-const SOLK_OUT = [['기프티콘·상품 구매', /기프티콘|상품권|쿠폰/], ['리셀 상품 구매', /리셀|크림|KREAM/i], ['공모주·투자 비용', /공모주|청약|수수료|이자/], ['환전·송금 수수료', /환전|송금/], ['통신비·가입비', /통신|가입비|요금/], ['카드 실적용 결제', /실적/], ['배송·교통비', /배송|택배|교통|택시|버스/], ['생활 소비', /식비|마트|편의점|카페/]];
 const CAP = {
   k: 'sol',
-  title: '부수입 기록', hint: '예) 기프티콘 3800원 사서 4300원에 팔았음',
-  cats: k => k === 'out' ? CATS_OUT : CATS_IN,
-  // 부수입은 대부분 수입: 사거나 낸 돈이라는 말이 있을 때만 지출
-  kind: (t, k) => /판매|팔았|팔아|수익|입금|받|지급|정산|당첨|배당|캐시백|적립|환급/.test(t) ? 'in' : /구매|샀|사서|결제|수수료|택배|배송|가입비|요금|출금|이체/.test(t) ? 'out' : k === 'out' && /승인|일시불/.test(t) ? 'out' : 'in',
-  guess: (t, k) => { for (const [c, re] of k === 'out' ? SOLK_OUT : SOLK_IN) if (re.test(t)) return c; return k === 'out' ? '기타 지출' : '기타'; },
+  title: '부수입 기록', hint: '예) 니콘내콘 기프티콘 판매 4300원',
+  kinds: [['in', '수입']], cats: () => CATS_IN,
+  // 번 돈만 적어요: 사거나 낸 돈 같은 줄은 체크를 꺼서 보여 주고, 체크하면 수입으로 들어가요
+  cost: (t, k) => /판매|팔았|팔아|수익|입금|받|지급|정산|당첨|배당|캐시백|적립|환급/.test(t) ? false : /구매|샀|사서|결제|수수료|택배|배송|가입비|요금|출금|이체/.test(t) || (k === 'out' && /승인|일시불/.test(t)),
+  kind: () => 'in',
+  guess: t => { for (const [c, re] of SOLK_IN) if (re.test(t)) return c; return '기타'; },
   extra: (r, i) => { const ms = members(), w = view === 'all' ? S().me : view; return ms.length > 1 ? `<select name="who${i}" aria-label="누구">${ms.map(m => `<option value="${esc(m.id)}"${m.id === w ? ' selected' : ''}>${esc(m.label)}</option>`).join('')}</select>` : ''; },
   dup: r => entries().some(e => e.date === r.date && kindOf(e) === r.kind && Math.abs(+e.amount) === r.amount),
   save: async list => {
