@@ -94,7 +94,7 @@ p{margin:6px 0 10px}
 .mut{color:var(--mut)}.sm{font-size:13.5px}.neg{color:var(--neg)}.pos{color:var(--pos)}
 [hidden]{display:none!important}
 
-/* layout: 폰은 아래 탭바, 넓은 화면은 오른쪽 메뉴 */
+/* layout: 폰은 아래 탭바, 넓은 화면은 왼쪽 메뉴 */
 .shell{position:relative;z-index:1}
 .main{max-width:1180px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .top{display:flex;align-items:center;justify-content:space-between;padding:4px 2px 16px}
@@ -115,12 +115,12 @@ section[data-v].on{display:grid;gap:14px}
 .nav a.on .ic{text-shadow:0 0 14px rgb(var(--acc2)/.6)}
 .only-wide{display:none!important}
 @media(min-width:900px){
-  .shell{display:grid;grid-template-columns:minmax(0,1fr) var(--navw)}
+  .shell{display:grid;grid-template-columns:var(--navw) minmax(0,1fr)}.nav{order:-1}
   .main{padding:28px 28px 48px 32px;width:100%}
   .top{display:none}
   .only-narrow{display:none!important}
   .only-wide{display:flex!important}
-  .nav{position:sticky;top:0;height:100dvh;flex-direction:column;justify-content:flex-start;gap:4px;border-top:0;border-left:1px solid var(--line);padding:24px 14px;background:rgb(var(--navc)/.6)}
+  .nav{position:sticky;top:0;height:100dvh;flex-direction:column;justify-content:flex-start;gap:4px;border-top:0;border-right:1px solid var(--line);padding:24px 14px;background:rgb(var(--navc)/.6)}
   .nav a{flex:none;flex-direction:row;gap:12px;padding:0 16px;min-height:50px;font-size:16px}
   .nav a .ic{width:24px;text-align:center}
   .nav a.on{background:linear-gradient(90deg,rgb(var(--acc)/.18),rgb(var(--acc)/.04));box-shadow:inset 0 0 0 1px rgb(var(--acc)/.25)}
@@ -233,7 +233,7 @@ label{display:grid;gap:4px;font-size:13px;color:var(--sub)}
 
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:14px;font-size:14px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:90vw}
 .toast.on{opacity:1}
-@media(min-width:900px){.toast{bottom:28px;left:calc(50% - var(--navw)/2)}}
+@media(min-width:900px){.toast{bottom:28px;left:calc(50% + var(--navw)/2)}}
 .file{position:relative}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -333,7 +333,7 @@ html:not(.noai) .noai-only{display:none!important}
 .item .ic{width:36px;height:36px;border-radius:12px;background:var(--card2);display:grid;place-items:center;flex:none;font-size:17px}
 .item .v{font-weight:700;text-align:right;white-space:nowrap}
 .fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9;min-height:52px;padding:0 20px;border-radius:99px;box-shadow:0 8px 24px rgb(var(--shade)/calc(.4*var(--sk)));font-size:16px}
-@media(min-width:900px){.fab{bottom:28px;right:calc(var(--navw) + 28px)}}
+@media(min-width:900px){.fab{bottom:28px;right:max(28px,env(safe-area-inset-right))}}
 .ins{margin:6px 0 0;padding-left:18px;font-size:14.5px;line-height:1.7}.ins li{margin:2px 0}
 .ins.tips li::marker{content:'💡 '}
 .pnav{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:6px;margin:4px 0 10px;touch-action:pan-y}
@@ -604,7 +604,7 @@ html:not([data-theme=gold]) .hero::after{right:0;top:0;width:220px;height:170px;
 
 /* ==== 태블릿 ====
    600 이상: 아래 탭과 글자를 크게 · 760 이상(세로로 든 태블릿): 목록과 카드를 두 줄로
-   900 이상(가로로 눕힌 태블릿): 오른쪽 메뉴, 달력 옆에 내용 · 1100 이상(큰 태블릿): 긴 목록도 두 줄로 · 1400 이상(PC): 메뉴 글자를 옆으로 넓게 */
+   900 이상(가로로 눕힌 태블릿): 왼쪽 메뉴(오른손으로 화면을 가리지 않게), 달력 옆에 내용 · 1100 이상(큰 태블릿): 긴 목록도 두 줄로 · 1400 이상(PC): 메뉴 글자를 옆으로 넓게 */
 .tcal,.tside,.scols,.acols{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .icols .card{margin-bottom:10px}.icols>:first-child>:first-child{margin-top:0}
 a.item{text-decoration:none}
@@ -644,8 +644,8 @@ a.item{text-decoration:none}
 }
 @media(min-width:760px) and (max-width:899px){.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2.wide-left{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
 @media(min-width:900px){
-  .main{padding:max(24px,env(safe-area-inset-top)) 28px 100px max(28px,env(safe-area-inset-left))}
-  .nav{overflow-y:auto;scrollbar-width:none;padding-right:max(14px,env(safe-area-inset-right))}.nav::-webkit-scrollbar{display:none}.nav a{touch-action:pan-y}
+  .main{padding:max(24px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) 100px 28px}
+  .nav{overflow-y:auto;scrollbar-width:none;padding-left:max(14px,env(safe-area-inset-left))}.nav::-webkit-scrollbar{display:none}.nav a{touch-action:pan-y}
   .tcal{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}.tside{align-content:start}
   .icols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}.icols>*>.isec:first-child{margin-top:0}.icols .pair{grid-template-columns:minmax(0,1fr)}
   .calx:not(.one){display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:22px;align-items:start}.calx .dayl{margin-top:4px}
@@ -662,7 +662,7 @@ a.item{text-decoration:none}
 }
 @media(min-width:900px) and (max-width:1399px){
   :root{--navw:108px}
-  .nav{padding:16px 10px;padding-right:max(10px,env(safe-area-inset-right))}
+  .nav{padding:16px 10px;padding-left:max(10px,env(safe-area-inset-left))}
   .nav a{flex-direction:column;justify-content:center;gap:2px;padding:4px 0;min-height:60px;font-size:14px}.nav a .ic{width:auto;font-size:22px}
   .navbrand{justify-content:center;padding:0 0 10px}.navbrand b{display:none}
 }
