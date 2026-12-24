@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """상장일 아침 폰 알림(웹 푸시)과, 아침 작업이 오늘 할 일이 있는지 확인하는 도구.
 
-  python3 tools/ipopush.py check        오늘 상장 종목, 일정 갱신이 필요한지 출력 (아무것도 안 바꿈)
+  python3 tools/ipopush.py check        오늘 상장 종목, 일정 갱신이 필요한지 출력. 증권사 이벤트에서 오늘 할 일이 있으면 폰 알림을 보냄 (--dry: 안 보냄)
   python3 tools/ipopush.py send [--at 08:00] [--dry]   오늘 상장하는 내 종목 알림 보내기 (--at: 그 시각까지 기다림, 최대 9분)
 
 앱이 users/<주인>/settings/push {pub, key, subs}, settings/ipoNext {rate, items} 를 올려 두고,
@@ -75,12 +75,23 @@ def message(it, rate, look):
         if a: L.append(f"{it.get('who') or '내'} 수익 약 {sg(f(look['lo']))}~{sg(f(look['hi']))}원")
     return {'title': f"오늘 상장 · {it['name']}" + (f" ({it['who']})" if it.get('who') else ''), 'body': '\n'.join(L), 'tag': 'ipo-' + it['id'] + ('-' + it['who'] if it.get('who') else ''), 'url': './#ipo'}
 
+def events(t, today):
+    """증권사 이벤트에서 오늘 할 일. 앱이 settings/eventNext {items: [{d, t, b, tag}]} 에 날짜별 문구를 만들어 둬요. 내용은 출력하지 않아요"""
+    L = [i for i in get(t, f'users/{OWNER}/settings/eventNext').get('items') or [] if i.get('d') == today]
+    if not L: return '없음'
+    p = get(t, f'users/{OWNER}/settings/push')
+    if not p.get('subs'): return f'{len(L)}건 있지만 앱 알림이 꺼져 있음'
+    if '--dry' in sys.argv: return f'{len(L)}건 (보내지 않음)'
+    return f"{len(L)}건, 기기에 {sum(push(p, {'title': i['t'], 'body': i['b'], 'tag': i['tag'], 'url': './#event'}) for i in L)}번 보냄"
+
 def main():
     cmd, today = (sys.argv[1:] or ['check'])[0], now().date().isoformat()
     t = fs.token(); F = feed(t)
     if cmd == 'check':
         lst = [f for f in F if f.get('listing') == today]
         print('오늘 상장:', ', '.join(f"{f['name']}({f['id']})" for f in lst) or '없음')
+        try: print('이벤트 알림:', events(t, today))
+        except Exception as e: print('이벤트 알림 실패:', type(e).__name__, file=sys.stderr)
         last = max([f.get('updatedAt') or '' for f in F] or [''])[:10]
         lim = lambda n: (now().date() + D.timedelta(days=n)).isoformat()
         soon = [f for f in F if today <= (f.get('subStart') or '') <= lim(3) and f.get('status') not in ('철회', '연기') and (not f.get('price') or not any(u.get('base') or u.get('limits') for u in f.get('underwriters') or []))]

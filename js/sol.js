@@ -1,12 +1,12 @@
 // 부수입: 가족 N잡 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612250330';
-import { esc, num, uid, today } from './util.js?v=202612250330';
-import { yenGain } from './yen.js?v=202612250330';
-import { usdGain } from './usd.js?v=202612250330';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612250330';
-import { bars } from './charts.js?v=202612250330';
-import * as cap from './capture.js?v=202612250330';
-import * as cc from './claudecap.js?v=202612250330';
+import * as db from './db.js?v=202612250430';
+import { esc, num, uid, today } from './util.js?v=202612250430';
+import { yenGain } from './yen.js?v=202612250430';
+import { usdGain } from './usd.js?v=202612250430';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612250430';
+import { bars } from './charts.js?v=202612250430';
+import * as cap from './capture.js?v=202612250430';
+import * as cc from './claudecap.js?v=202612250430';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 // 부수입은 번 돈만 적어요. 지출 분류는 예전에 지출로 적어 둔 기록을 보고 고칠 때만 써요
@@ -74,6 +74,9 @@ export function conflicts() {
         const ipoish = m.cat === '공모주' || /공모|청약|상장/.test(text);
         if (named && gap <= 60 && (same ? ipoish || near : near)) p = same ? 3 : 2; // 종목 이름이 같음
         else if (same && ipoish && near && gap <= 10) p = 1; // 이름은 없지만 날짜와 금액이 비슷함
+      } else if (a.auto === 'event') { // 상금을 세금·이자 빼기 전 금액으로 적었을 수도 있어서 증권사 이름이 같으면 금액이 달라도 물어봐요
+        const b = plain(db.get('events', a.ev)?.broker).replace(/증권|투자|금융/g, ''), named = b.length >= 2 && text.includes(b);
+        if (same && m.cat === '증권사 이벤트' && gap <= 10 && (near || named)) p = near && named ? 3 : near ? 2 : 1;
       } else if (same && near && gap <= 3 && (m.cat === '환테크(엔화 등)' || (a.auto === 'yen' ? /엔화|환전|환테크/ : /달러|환전|환테크/).test(text))) p = 1;
       if (p && (!best || p > best.p || (p === best.p && gap < best.gap))) best = { a, m, p, gap };
     }
@@ -105,8 +108,8 @@ async function kinOf(owner) {
   if (m) return m.id;
   const id = 'm-' + owner; await db.put('solMembers', { id, label: k[0], managed: true, order: members().length }); return id;
 }
-export async function autoSync(ipoSold) {
-  if (db.storeMode() === 'local' && !db.all('solEntries').length && !db.all('yenLots').length && !db.all('usdLots').length) return;
+export async function autoSync(ipoSold, events = []) {
+  if (db.storeMode() === 'local' && !db.all('solEntries').length && !db.all('yenLots').length && !db.all('usdLots').length && !events.length) return;
   const me = S().me, have = new Set(entries().map(e => e.id));
   // 매도를 취소했거나 지운 엔화 건의 자동 수입은 지워요 (부수입에서 직접 고친 건 그대로)
   const sold = new Set(db.all('yenLots').filter(l => l.sellDate).map(l => 'yen-' + l.id));
@@ -141,6 +144,19 @@ export async function autoSync(ipoSold) {
       continue;
     }
     await db.put('solEntries', { id, who, date: r.date || today(), kind: 'in', cat: '공모주', source: `${i.name} 공모주 매도`, amount: Math.round(r.net), memo: `배정 ${r.sh}주 · 이자 ${Math.round(r.interest).toLocaleString('ko-KR')}원·수수료 ${Math.round(r.fees).toLocaleString('ko-KR')}원 차감 · 자동 연동`, created: Date.now(), auto: 'ipo' });
+  }
+  await syncEvents(events, have);
+}
+
+/** 증권사 이벤트에서 받은 상금: 이자와 비용을 뺀 금액. 이벤트 쪽에서 취소하면 자동 기록도 지워요 */
+async function syncEvents(events, have) {
+  const ids = new Set(events.map(x => x.id));
+  if (db.all('events').length) for (const o of entries().filter(e => e.auto === 'event' && !e.edited && db.get('events', e.ev) && !ids.has(e.id))) await db.del('solEntries', o.id);
+  const n = v => Math.round(v).toLocaleString('ko-KR') + '원';
+  for (const x of events) {
+    const who = await kinOf(x.owner), v = { who, date: x.date, amount: Math.round(x.net), source: `${x.name} 상금`.slice(0, 80), memo: `받은 상금 ${n(x.get)}${x.int > 0 ? ` · 이자 ${n(x.int)}` : ''}${x.fee > 0 ? ` · 비용 ${n(x.fee)}` : ''}${x.int > 0 || x.fee > 0 ? ' 차감' : ''} · 자동 연동` };
+    if (!have.has(x.id)) { await db.put('solEntries', { id: x.id, kind: 'in', cat: '증권사 이벤트', ...v, created: Date.now(), auto: 'event', ev: x.e.id }); continue; }
+    const o = entries().find(e => e.id === x.id); if (o && o.auto === 'event' && !o.edited && Object.keys(v).some(k => o[k] !== v[k])) await db.put('solEntries', { ...o, ...v });
   }
 }
 

@@ -11,7 +11,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/app.css?v=202612250330">
+<link rel="stylesheet" href="css/app.css?v=202612250430">
 </head>
 <body>
 <div class="glow" aria-hidden="true"></div>
@@ -27,6 +27,7 @@
     <section data-v="yen"></section>
     <section data-v="usd"></section>
     <section data-v="ipo"></section>
+    <section data-v="event"></section>
     <section data-v="sol"></section>
     <section data-v="book"></section>
     <section data-v="settings"></section>
@@ -39,6 +40,7 @@
     <a href="#yen" data-t="yen"><span class="ic">¥</span><span>엔화</span></a>
     <a href="#usd" data-t="usd"><span class="ic">$</span><span>달러</span></a>
     <a href="#ipo" data-t="ipo"><span class="ic">◆</span><span>공모주</span></a>
+    <a href="#event" data-t="event"><span class="ic">★</span><span>이벤트</span></a>
     <a href="#assets" data-t="assets"><span class="ic">▤</span><span>자산</span></a>
     <a href="#settings" data-t="settings" class="only-wide"><span class="ic">⚙</span><span>설정</span></a>
   </nav>
@@ -47,6 +49,6 @@
 <div class="tip" id="tip" role="status"></div>
 <div class="toast" id="toast" role="status"><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>되돌리기</button></div>
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
-<script type="module" src="js/app.js?v=202612250330"></script>
+<script type="module" src="js/app.js?v=202612250430"></script>
 </body>
 </html>
