@@ -1,12 +1,12 @@
 // 부수입: 가족 N잡 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612250150';
-import { esc, num, uid, today } from './util.js?v=202612250150';
-import { yenGain } from './yen.js?v=202612250150';
-import { usdGain } from './usd.js?v=202612250150';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612250150';
-import { bars } from './charts.js?v=202612250150';
-import * as cap from './capture.js?v=202612250150';
-import * as cc from './claudecap.js?v=202612250150';
+import * as db from './db.js?v=202612250200';
+import { esc, num, uid, today } from './util.js?v=202612250200';
+import { yenGain } from './yen.js?v=202612250200';
+import { usdGain } from './usd.js?v=202612250200';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612250200';
+import { bars } from './charts.js?v=202612250200';
+import * as cap from './capture.js?v=202612250200';
+import * as cc from './claudecap.js?v=202612250200';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 export const CATS_OUT = ['기프티콘·상품 구매', '리셀 상품 구매', '공모주·투자 비용', '환전·송금 수수료', '통신비·가입비', '카드 실적용 결제', '배송·교통비', '생활 소비', '기타 지출'];
@@ -55,6 +55,47 @@ export function summary() {
 }
 
 /* ---------- 자동 연동: 엔화 매도, 공모주 매도 → 부수입 ---------- */
+/* ---------- 겹치는 기록: 자동으로 들어온 것 ↔ 직접 적은 것 ----------
+   찾기만 하고 지우지 않아요. 어느 쪽을 남길지는 사용자가 골라요. '다른 기록'이라고 하면 직접 적은 기록의 okWith 에 적어 두고 다시 묻지 않아요. */
+const plain = t => String(t || '').replace(/\(주\)|㈜|주식회사|[^0-9a-zA-Z가-힣]/g, '').toLowerCase();
+const gapDays = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
+export function conflicts() {
+  const A = entries().filter(e => e.auto && e.date && kindOf(e) === 'in'), out = [];
+  if (!A.length) return out;
+  for (const m of entries()) {
+    if (m.auto || !m.date || kindOf(m) !== 'in' || !+m.amount) continue;
+    const text = plain([m.source, m.memo].join(' ')); let best = null;
+    for (const a of A) {
+      if (m.okWith?.includes(a.id)) continue;
+      const gap = gapDays(a.date, m.date), near = Math.abs(sv(a) - sv(m)) <= Math.max(100, Math.abs(sv(a)) * .02), same = a.who === m.who; let p = 0;
+      if (a.auto === 'ipo') {
+        const n = plain(db.get('ipos', a.id.slice(4))?.name || String(a.source).replace(/ 공모주 매도$/, '')), named = n.length >= 2 && (text.includes(n) || (n.length > 4 && !/\d/.test(n) && text.includes(n.slice(0, 4))));
+        const ipoish = m.cat === '공모주' || /공모|청약|상장/.test(text);
+        if (named && gap <= 60 && (same ? ipoish || near : near)) p = same ? 3 : 2; // 종목 이름이 같음
+        else if (same && ipoish && near && gap <= 10) p = 1; // 이름은 없지만 날짜와 금액이 비슷함
+      } else if (same && near && gap <= 3 && (m.cat === '환테크(엔화 등)' || (a.auto === 'yen' ? /엔화|환전|환테크/ : /달러|환전|환테크/).test(text))) p = 1;
+      if (p && (!best || p > best.p || (p === best.p && gap < best.gap))) best = { a, m, p, gap };
+    }
+    if (best) out.push(best);
+  }
+  return out.sort((x, y) => y.m.date.localeCompare(x.m.date));
+}
+function conflictCard() {
+  const C = conflicts(); if (!C.length) return '';
+  const line = (t, e) => `<div class="cfl"><span class="pill${e.auto ? ' gold' : ''}">${t}</span><span class="grow"><b>${esc(e.source || e.cat)}</b><small>${esc(label(e.who))} · ${esc(e.date)}${!e.auto && e.memo ? ' · ' + esc(e.memo) : ''}</small></span><b class="num ${pn(sv(e))}">${sgn(sv(e))}</b></div>`;
+  return `<div class="card warn"><h2>겹치는 것 같은 기록이 ${C.length}건 있어요</h2><p class="mut sm">같은 수익이 두 번 더해졌을 수 있어요. 어느 쪽을 남길지 골라 주세요.</p>
+    ${C.slice(0, 5).map(({ a, m }) => { const d = `data-a="${esc(a.id)}" data-m="${esc(m.id)}"`; return `<div class="cfp">${line('자동', a)}${line('직접', m)}<div class="cfb"><button class="pri" data-act="cfAuto" ${d}>자동 기록만 남기기</button><button data-act="cfMine" ${d}>직접 적은 것만 남기기</button><button class="txt" data-act="cfBoth" ${d}>서로 다른 기록이에요</button></div></div>`; }).join('')}
+    ${C.length > 5 ? `<p class="mut sm">고르면 나머지 ${C.length - 5}건이 이어서 나와요.</p>` : ''}</div>`;
+}
+async function solveConflict(act, a, m) {
+  if (!a || !m) return;
+  if (act === 'cfBoth') { await db.put('solEntries', { ...m, okWith: [...(m.okWith || []), a.id] }); toast('둘 다 그대로 둘게요', () => db.put('solEntries', m)); return; }
+  // 직접 적은 쪽을 남길 때: 자동 기록을 지우면 다음에 다시 생기므로, 그 자리에 직접 적은 내용을 옮기고 '고침' 표시를 해요
+  if (act === 'cfMine') await db.put('solEntries', { ...a, who: m.who, date: m.date, cat: m.cat, source: m.source, amount: m.amount, memo: m.memo || '', edited: true });
+  await db.del('solEntries', m.id);
+  toast(act === 'cfMine' ? '직접 적은 내용만 남겼어요' : '자동 기록만 남겼어요', async () => { await db.put('solEntries', a); await db.put('solEntries', m); });
+}
+
 /** 공모주 주인(나·엄마·아빠)에 맞는 가족. 이름으로 찾고, 없으면 새로 만들어요 */
 const KIN = { mom: ['엄마', /엄마|어머니|모친|^mom$/i], dad: ['아빠', /아빠|아버지|부친|^dad$/i] };
 async function kinOf(owner) {
@@ -120,6 +161,7 @@ export function render(el) {
   const inbox = inboxPending(); tidyInbox();
   el.innerHTML = `<div class="chead"><h1>부수입</h1><div class="row tight"><button data-act="solPrev" aria-label="이전 달">‹</button><b class="num">${y}년 ${cur.getMonth() + 1}월</b><button data-act="solNext" aria-label="다음 달">›</button></div></div>
   <div class="chips">${[['all', '가족 전체'], ...ms.map(m => [m.id, m.label + (m.id === S().me ? ' (나)' : '')])].map(([v, t]) => `<button data-solv="${esc(v)}" aria-pressed="${v === view}">${esc(t)}</button>`).join('')}<button data-act="solMembers" class="ghost">✎ 가족 편집</button>${shareBar()}</div>
+  ${conflictCard()}
   ${inbox.length ? `<div class="card move"><h2>✨ Claude가 정리한 기록 ${inbox.length}건이 왔어요</h2><p class="mut sm">${esc(inbox.map(o => o.source).filter(Boolean).slice(0, 4).join(', '))}</p><div class="row"><button class="pri grow" data-act="inboxLoad">확인하고 저장하기</button></div></div>` : ''}
   ${canShare() && pendingJoin() && !db.shareState().book ? `<div class="card move"><h2>부수입 장부에 초대받았어요</h2><p class="mut sm">참여하면 초대한 사람과 부수입 기록을 함께 보고 적을 수 있어요. 엔화·공모주·자산은 각자 따로예요.</p><div class="row"><button class="pri grow" data-act="solShare">참여하기</button><button data-act="joinDismiss">나중에</button></div></div>` : ''}
   <div class="grid2 wide-left">
@@ -302,6 +344,7 @@ document.addEventListener('click', async e => {
   else if (a === 'solAdd') entrySheet({ who: view === 'all' ? S().me : view, kind: 'in', cat: '기타' });
   else if (a === 'solEdit') { const it = db.get('solEntries', id); if (it) entrySheet(it); }
   else if (a === 'solDel') confirmTwice(b, async () => { closeSheet(); const old = await db.del('solEntries', id); toast('삭제했어요', () => db.put('solEntries', old)); });
+  else if (['cfAuto', 'cfMine', 'cfBoth'].includes(a)) { await solveConflict(a, db.get('solEntries', b.dataset.a), db.get('solEntries', b.dataset.m)); rerender(); }
   else if (a === 'solMembers') membersSheet();
   else if (a === 'solShare') shareSheet();
   else if (a === 'joinDismiss') { sessionStorage.removeItem('joinCode'); rerender(); }

@@ -1,17 +1,17 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612250150';
-import * as db from './db.js?v=202612250150';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250150';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612250150';
-import * as yen from './yen.js?v=202612250150';
-import * as usd from './usd.js?v=202612250150';
-import * as ipo from './ipo.js?v=202612250150';
-import * as sol from './sol.js?v=202612250150';
-import * as book from './book.js?v=202612250150';
-import * as stk from './stocks.js?v=202612250150';
-import * as reorder from './reorder.js?v=202612250150';
-import * as inv from './invest.js?v=202612250150';
-import * as theme from './theme.js?v=202612250150';
-import * as cc from './claudecap.js?v=202612250150';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612250200';
+import * as db from './db.js?v=202612250200';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250200';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612250200';
+import * as yen from './yen.js?v=202612250200';
+import * as usd from './usd.js?v=202612250200';
+import * as ipo from './ipo.js?v=202612250200';
+import * as sol from './sol.js?v=202612250200';
+import * as book from './book.js?v=202612250200';
+import * as stk from './stocks.js?v=202612250200';
+import * as reorder from './reorder.js?v=202612250200';
+import * as inv from './invest.js?v=202612250200';
+import * as theme from './theme.js?v=202612250200';
+import * as cc from './claudecap.js?v=202612250200';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -111,7 +111,8 @@ function renderHome(el) {
   const y = yen.calc(), u = usd.calc(), I = ipo.summary(), Sl = sol.summary(), up = ipo.upcoming(10).slice(0, 5);
   const prev = hist.length > 1 ? hist[hist.length - 2] : null;
   const items = CATS.map(c => ({ label: c.label, value: Math.max(0, n.by[c.id]), color: c.hex })).filter(x => x.value > 0);
-  el.innerHTML = moveCard() + `
+  const cf = sol.conflicts().length;
+  el.innerHTML = moveCard() + (cf ? `<a class="card warn cflink" href="#sol"><span class="grow"><b>부수입에 겹치는 것 같은 기록이 ${cf}건 있어요</b><small class="mut">눌러서 어느 쪽을 남길지 골라 주세요</small></span><span>›</span></a>` : '') + `
   <div class="card hero"><span class="lab">올해 재테크로 번 돈</span><div class="fig num ${pn(Sl.yearNet)}">${signed(Sl.yearNet)}</div>
     <div class="delta">이번 달 <b class="${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b> · 공모주·엔화·달러·부수입을 모두 더한 금액이에요.</div>
     <div class="split3"><div><small>엔화 평가</small><b class="num ${pn(y.unreal)}">${y.openYen ? signed(y.unreal) : '보유 없음'}</b></div><div><small>진행 공모주</small><b class="num">${I.active}종목</b></div><div><small>열흘 안 일정</small><b class="num">${up.length}건</b></div></div></div>
