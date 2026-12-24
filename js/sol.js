@@ -1,12 +1,12 @@
 // 부수입: 가족 N잡 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612250430';
-import { esc, num, uid, today } from './util.js?v=202612250430';
-import { yenGain } from './yen.js?v=202612250430';
-import { usdGain } from './usd.js?v=202612250430';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612250430';
-import { bars } from './charts.js?v=202612250430';
-import * as cap from './capture.js?v=202612250430';
-import * as cc from './claudecap.js?v=202612250430';
+import * as db from './db.js?v=202612250500';
+import { esc, num, uid, today } from './util.js?v=202612250500';
+import { yenGain } from './yen.js?v=202612250500';
+import { usdGain } from './usd.js?v=202612250500';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612250500';
+import { bars } from './charts.js?v=202612250500';
+import * as cap from './capture.js?v=202612250500';
+import * as cc from './claudecap.js?v=202612250500';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 // 부수입은 번 돈만 적어요. 지출 분류는 예전에 지출로 적어 둔 기록을 보고 고칠 때만 써요
