@@ -1,6 +1,7 @@
 // 앱 테마: 색은 css/app.css 의 [data-theme=…] 에 있어요. 이 기기에는 바로 켜지게 localStorage 에, 계정에는 settings/ui.theme 에 저장해요.
 // 첫 화면이 깜빡이지 않게 index.html 머리의 짧은 스크립트가 같은 localStorage 값을 먼저 읽어 입혀요.
-const THEMES = [['gold', '미드나잇 골드'], ['aurora', '오로라 퍼플'], ['forest', '포레스트'], ['sky', '스카이 블루'], ['blossom', '벚꽃 핑크']];
+const THEMES = [['gold', '미드나잇 골드'], ['aurora', '오로라 퍼플'], ['forest', '포레스트'], ['sky', '스카이 블루'], ['blossom', '벚꽃 핑크'],
+  ['spring', '봄 · 튤립'], ['summer', '여름 · 바다'], ['autumn', '가을 · 단풍'], ['winter', '겨울 · 눈꽃']];
 const KEY = 'theme', root = document.documentElement, known = k => THEMES.some(t => t[0] === k);
 let wait = null; // 아직 계정에 저장하지 않은 선택
 

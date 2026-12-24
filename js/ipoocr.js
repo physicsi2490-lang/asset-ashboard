@@ -1,5 +1,5 @@
 // 공모주 캡처(증권사 앱 화면)에서 읽은 글 → 청약 / 배정 / 매도 내용. 기기 안에서 규칙으로만 정리해요 (무료, AI 없음).
-import { dateOf } from './quick.js?v=202612250300';
+import { dateOf } from './quick.js?v=202612250330';
 
 const N = s => +String(s ?? '').replace(/[^\d]/g, '') || 0;
 const nmK = s => String(s || '').replace(/\(주\)|㈜|주식회사|\(.*?\)|[\s·.,\-_]/g, '').toLowerCase();
