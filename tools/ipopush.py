@@ -72,8 +72,8 @@ def message(it, rate, look):
         f = lambda p: a * (p * (1 - rate / 100) - it['price']) - it['cost']
         sg = lambda v: ('+' if v >= 0 else '−') + won(abs(v))
         L.append(f"예상 {won(look['lo'])}~{won(look['hi'])}원" + (f" · 분위기 {look['mood']}" if look.get('mood') else ''))
-        if a: L.append(f"내 수익 약 {sg(f(look['lo']))}~{sg(f(look['hi']))}원")
-    return {'title': f"오늘 상장 · {it['name']}", 'body': '\n'.join(L), 'tag': 'ipo-' + it['id'], 'url': './#ipo'}
+        if a: L.append(f"{it.get('who') or '내'} 수익 약 {sg(f(look['lo']))}~{sg(f(look['hi']))}원")
+    return {'title': f"오늘 상장 · {it['name']}" + (f" ({it['who']})" if it.get('who') else ''), 'body': '\n'.join(L), 'tag': 'ipo-' + it['id'] + ('-' + it['who'] if it.get('who') else ''), 'url': './#ipo'}
 
 def main():
     cmd, today = (sys.argv[1:] or ['check'])[0], now().date().isoformat()

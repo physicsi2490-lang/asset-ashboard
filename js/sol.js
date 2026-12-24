@@ -1,12 +1,12 @@
 // 부수입: 가족 N잡 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612241030';
-import { esc, num, uid, today } from './util.js?v=202612241030';
-import { yenGain } from './yen.js?v=202612241030';
-import { usdGain } from './usd.js?v=202612241030';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612241030';
-import { bars } from './charts.js?v=202612241030';
-import * as cap from './capture.js?v=202612241030';
-import * as cc from './claudecap.js?v=202612241030';
+import * as db from './db.js?v=202612250130';
+import { esc, num, uid, today } from './util.js?v=202612250130';
+import { yenGain } from './yen.js?v=202612250130';
+import { usdGain } from './usd.js?v=202612250130';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612250130';
+import { bars } from './charts.js?v=202612250130';
+import * as cap from './capture.js?v=202612250130';
+import * as cc from './claudecap.js?v=202612250130';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 export const CATS_OUT = ['기프티콘·상품 구매', '리셀 상품 구매', '공모주·투자 비용', '환전·송금 수수료', '통신비·가입비', '카드 실적용 결제', '배송·교통비', '생활 소비', '기타 지출'];
@@ -82,6 +82,9 @@ export async function autoSync(ipoSold) {
     }
     await db.put('solEntries', { id, who: me, date: l.sellDate, kind: 'in', cat: '환테크(엔화 등)', source: `토스 달러 매도 · 1달러당 ${(+l.sellRate).toFixed(2)}원`, amount: amt, memo: `$${(+l.usd).toFixed(2)} · 매수 ${l.buyRate} → 매도 ${l.sellRate} · 자동 연동`, created: Date.now(), auto: 'usd' });
   }
+  // 부모님 계좌로 옮긴 공모주의 자동 수입은 내 부수입에서 빼요 (직접 고친 건 그대로)
+  const parents = new Set(db.all('ipos').filter(p => p.owner && p.owner !== 'me').map(p => 'ipo-' + p.id));
+  for (const o of entries().filter(e => e.auto === 'ipo' && e.who === me && !e.edited && parents.has(e.id))) await db.del('solEntries', o.id);
   for (const { i, r } of ipoSold || []) {
     const id = 'ipo-' + i.id; if (i.virtual || !r.sh) continue;
     if (have.has(id)) { // 이미 넣은 것: 공모주 쪽에서 숫자를 고치면 따라 고쳐요 (부수입에서 직접 고친 건 그대로)
