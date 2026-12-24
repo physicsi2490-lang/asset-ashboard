@@ -67,7 +67,7 @@ service cloud.firestore {
     }
 
     // 가계부 함께 보기: 초대 링크를 받은 사람이 참여 '요청'(pending)만 할 수 있고, 기존 참여자가 승인해야 참여(members).
-    // 공유되는 것은 각자 올린 달·분류별 합계(sums/<uid>)뿐이에요.
+    // 공유되는 것은 각자 올린 주·달·분류별 합계(sums/<uid>)와, 그 합계로 쓴 코멘트(notes)뿐이에요.
     match /homes/{home} {
       function hm() { return get(/databases/$(database)/documents/homes/$(home)).data; }
       allow get: if signedIn();
@@ -87,6 +87,12 @@ service cloud.firestore {
         allow read: if signedIn() && request.auth.uid in hm().members;
         allow write: if signedIn() && request.auth.uid == uid && request.auth.uid in hm().members;
         allow delete: if signedIn() && request.auth.uid == uid;
+        // 매주·매달 코멘트를 쓰도록, 앱 주인이 참여한 가계부의 합계만 자동 작업이 읽기
+        allow read: if isBot() && ownerUid() in hm().members;
+      }
+      match /notes/{note} {
+        allow read: if signedIn() && request.auth.uid in hm().members;
+        allow read, write: if isBot() && ownerUid() in hm().members;
       }
     }
   }

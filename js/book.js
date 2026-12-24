@@ -1,14 +1,15 @@
 // 가계부(자산 증식): 매일 수입·지출을 적고, 일·월·년 합계와 자산이 얼마나 늘었는지 그래프로 봅니다.
 // 소비 패턴과 조언: 매주 월요일 Claude가 쓴 리포트(settings/bookTips)를 보여 주고, 없으면 앱이 직접 계산해요.
-import * as db from './db.js?v=202612250630';
-import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612250630';
-import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612250630';
-import { bars, area, donut } from './charts.js?v=202612250630';
-import * as qk from './quick.js?v=202612250630';
-import * as cap from './capture.js?v=202612250630';
-import * as stk from './stocks.js?v=202612250630';
-import * as inv from './invest.js?v=202612250630';
-import * as cc from './claudecap.js?v=202612250630';
+import * as db from './db.js?v=202612250730';
+import { esc, num, uid, today, won, man, addMonths, addDays } from './util.js?v=202612250730';
+import { $, $$, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, signed, pn } from './ui.js?v=202612250730';
+import { bars, area, donut } from './charts.js?v=202612250730';
+import * as qk from './quick.js?v=202612250730';
+import * as cap from './capture.js?v=202612250730';
+import * as stk from './stocks.js?v=202612250730';
+import * as inv from './invest.js?v=202612250730';
+import * as cc from './claudecap.js?v=202612250730';
+import * as hn from './homenote.js?v=202612250730';
 
 export const IN = ['월급', '부수입', '용돈', '이자·배당', '환급·지원금', '기타 수입'];
 export const OUT = ['식비', '카페·간식', '장보기', '교통·차량', '주거·관리비', '통신', '쇼핑', '의료·건강', '교육', '경조사·선물', '여가·여행', '보험', '구독', '기타 지출'];
@@ -203,11 +204,12 @@ function catTable(l) {
 const H = () => db.homeState();
 const nameOf = (uid, st) => st.sums[uid]?.name || st.info?.names?.[uid] || '참여자';
 const hmd = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${pad(d.getMinutes())}`; };
-/** 내 달·분류별 합계 (다른 사람에게는 이것만 보여요) */
+/** 내 주·달·분류별 합계 (다른 사람에게는 이것만 보여요). 주는 월요일 날짜로, 코멘트에 쓸 최근 것만 */
 function mySums() {
-  const months = {};
-  for (const e of all()) { if (!e.date || kindOf(e) === 'inv') continue; const m = e.date.slice(0, 7), k = kindOf(e), v = Math.abs(+e.amount || 0) * (k === 'in' && +e.amount < 0 ? -1 : 1); const o = months[m] || (months[m] = { i: 0, o: 0, c: {} }); o[k === 'in' ? 'i' : 'o'] += v; const ck = k + ':' + e.cat; o.c[ck] = (o.c[ck] || 0) + v; if (k === 'out' && isJoint(e)) { o.j = (o.j || 0) + v; o.c['j:' + e.cat] = (o.c['j:' + e.cat] || 0) + v; } }
-  return { months };
+  const months = {}, weeks = {}, wk0 = addDays(hn.lastWeek(today()), -35);
+  const add = (box, key, e, k, v) => { const o = box[key] || (box[key] = { i: 0, o: 0, n: 0, c: {} }); o[k === 'in' ? 'i' : 'o'] += v; if (k === 'out') o.n++; const ck = k + ':' + e.cat; o.c[ck] = (o.c[ck] || 0) + v; if (k === 'out' && isJoint(e)) { o.j = (o.j || 0) + v; o.c['j:' + e.cat] = (o.c['j:' + e.cat] || 0) + v; } };
+  for (const e of all()) { if (!e.date || kindOf(e) === 'inv') continue; const k = kindOf(e), v = Math.abs(+e.amount || 0) * (k === 'in' && +e.amount < 0 ? -1 : 1); add(months, e.date.slice(0, 7), e, k, v); if (e.date >= wk0) add(weeks, hn.mondayOf(e.date), e, k, v); }
+  return { months, weeks };
 }
 let pubT; const pubLater = () => { clearTimeout(pubT); pubT = setTimeout(() => db.homePublish(mySums()), 1500); };
 db.onChange(n => { if (['book', 'solEntries', 'settings', 'home'].includes(n)) pubLater(); });
@@ -227,9 +229,27 @@ function joinCard() {
     ${st.home ? '<p class="mut sm">지금 함께 보는 가계부가 있으면 그건 그만두고 새로 참여해요.</p>' : ''}
     <div class="row"><button class="pri" data-act="bkJoinYes">참여 요청 보내기</button><button data-act="bkJoinNo">나중에</button></div></div>`;
 }
+/** 함께 보는 코멘트: 매주(지난주)·매달. Claude가 쓴 글이 있으면 그 글, 없으면 앱이 계산한 글 */
+let noteTab = 'w';
+function noteBody(st, S2) {
+  const me = st.me, t = today(), P = st.info.members.map(u => ({ u, n: nameOf(u, st), s: S2[u], at: S2[u]?.at }));
+  const seg = `<div class="chead hnote"><h3 class="sub">💬 함께 보는 코멘트</h3><div class="seg sm" role="group" aria-label="코멘트 기간">${[['w', '매주'], ['m', '매달']].map(([v, l]) => `<button data-hnote="${v}" aria-pressed="${noteTab === v}">${l}</button>`).join('')}</div></div>`;
+  const names = l => l.map(p => esc(p.n) + '님').join(', ');
+  const none = P.filter(p => !(noteTab === 'w' ? p.s?.weeks : p.s?.months));
+  if (none.length) return seg + `<div class="none">${names(none)}이 앱을 한 번 열면 둘의 숫자를 합쳐 코멘트를 보여 드려요.</div>`;
+  const a = noteTab === 'w' ? hn.week(P, t) : hn.month(P, hn.noteMonth(P, mode === 'y' ? t.slice(0, 7) : period(), t), t);
+  const ai = st.notes[a.id], ok = l => Array.isArray(l) && l.length && l.every(x => typeof x === 'string');
+  const use = ai && ok(ai.points) && ok(ai.tips) ? ai : a;
+  if (!use.points.length) return seg + `<p class="mut sm">${a.title}</p><div class="none">${noteTab === 'w' ? '지난주' : '이 달'} 기록이 없어요. 둘이 가계부를 적으면 코멘트를 보여 드려요.</div>`;
+  const b = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), li = l => l.map(x => `<li>${b(x)}</li>`).join('');
+  const late = P.filter(p => p.u !== me && p.at && p.at < new Date(addDays(a.to, 1) + 'T00:00').getTime());
+  return seg + `<p class="mut sm">${a.title}${use === ai ? ` · Claude가 ${hmd(ai.at)}에 씀` : ''}</p><ul class="ins">${li(use.points)}</ul>
+    <h3 class="sub">함께 자산을 늘리는 팁</h3><ul class="ins tips">${li(use.tips)}</ul>
+    ${late.length ? `<p class="mut sm">${late.map(p => `${esc(p.n)}님 숫자는 ${hmd(p.at)}까지예요.`).join(' ')} ${names(late)}이 앱을 열면 새 숫자로 바뀌어요.</p>` : ''}`;
+}
 function homeCard() {
   const st = H(); if (!st.can) return '';
-  if (!st.home) return `<div class="card home"><h2>👫 함께 쓰는 가계부</h2><p class="sm">배우자·가족과 <b>서로 승인</b>하면, 각자 가계부는 그대로 두고 여기 맨 아래에서 <b>합친 수입·지출</b>과 <b>함께 모은 자산</b>을 볼 수 있어요.</p><p class="mut sm">나누는 건 달·분류별 합계뿐이에요. 하나하나의 내역과 메모는 각자만 봐요.</p><div class="row"><button class="pri" data-act="bkHomeNew">함께 쓰기 시작 (초대 링크 만들기)</button></div></div>`;
+  if (!st.home) return `<div class="card home"><h2>👫 함께 쓰는 가계부</h2><p class="sm">배우자·가족과 <b>서로 승인</b>하면, 각자 가계부는 그대로 두고 여기 맨 아래에서 <b>합친 수입·지출</b>과 <b>함께 모은 자산</b>을 볼 수 있어요.</p><p class="mut sm">나누는 건 주·달·분류별 합계뿐이에요. 매주·매달 함께 보는 코멘트도 이 합계로만 써요. 하나하나의 내역과 메모는 각자만 봐요.</p><div class="row"><button class="pri" data-act="bkHomeNew">함께 쓰기 시작 (초대 링크 만들기)</button></div></div>`;
   const inf = st.info, me = st.me;
   if (!inf) return `<div class="card home"><h2>👫 함께 쓰는 가계부</h2><p class="mut sm">불러오는 중…</p></div>`;
   if (!inf.members?.includes(me)) {
@@ -251,11 +271,12 @@ function homeCard() {
       ${people.length > 1 ? `<div class="hr ht"><span>함께</span><b class="num pos">${man(tot.i)}</b><b class="num neg">${man(tot.o)}</b><b class="num ${pn(tot.i - tot.o)}">${signed(tot.i - tot.o)}</b></div>` : ''}</div>
     <div class="jbox"><div><small>👫 공동 지출</small><b class="num">${won(jt)}</b></div><div><small>👤 개인 지출</small><b class="num">${won(tot.o - jt)}</b></div></div>
     ${people.length > 1 && jt ? `<p class="mut sm">공동 지출 나눔: ${people.map(p => `${esc(p.n)} ${man(p.s.j)}원 (${Math.round(p.s.j / jt * 100)}%)`).join(' · ')}</p>` : ''}
+    ${people.length > 1 ? `<div id="bkNote">${noteBody(st, S2)}</div>` : ''}
     ${jl.length ? `<h3 class="sub">👫 공동으로 쓴 곳</h3>${jl.map(([k, v]) => `<div class="catbar"><span>${ICON[k] || '🏷'} ${esc(k)}</span><i><em style="width:${Math.max(3, v / jmx * 100)}%;background:var(--gold)"></em></i><b class="num">${won(v)}</b></div>`).join('')}` : ''}
     <h3 class="sub">함께 쌓은 자산 (${pre.slice(0, 4)}년, 가계부 누적)</h3><div id="bkHomeArea"></div>
     <h3 class="sub">달마다 함께 남긴 돈</h3><div id="bkHomeBars"></div>
     ${cl.length ? `<h3 class="sub">둘이 합쳐 쓴 곳 (개인+공동, ${label})</h3>${cl.map(([k, v]) => `<div class="catbar"><span>${ICON[k] || '🏷'} ${esc(k)}</span><i><em style="width:${Math.max(3, v / mx * 100)}%;background:var(--neg)"></em></i><b class="num">${won(v)}</b></div>`).join('')}` : ''}
-    <p class="mut sm">각자 올린 달·분류별 합계만 보여요. 상대가 앱을 열면 새 숫자로 바뀌어요.${people.filter(p => p.u !== me && p.at).map(p => ` · ${esc(nameOf(p.u, st))} ${hmd(p.at)} 기준`).join('')}</p>
+    <p class="mut sm">각자 올린 주·달·분류별 합계만 보여요. 상대가 앱을 열면 새 숫자로 바뀌어요.${people.filter(p => p.u !== me && p.at).map(p => ` · ${esc(nameOf(p.u, st))} ${hmd(p.at)} 기준`).join('')}</p>
     <div class="row"><button data-act="bkHomeInvite">초대 링크 보내기</button><button class="txt dan" data-act="bkHomeLeave">그만 함께 보기</button></div></div>`;
 }
 function homeCharts() {
@@ -466,7 +487,8 @@ function readInv(fd, type, amount) {
 
 const rerender = () => render($('section[data-v=book]'));
 document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-bkmode],[data-act^=bk],[data-bk],[data-day]'); if (!b || !b.closest('section[data-v=book],#sForm')) return;
+  const b = e.target.closest('[data-bkmode],[data-hnote],[data-act^=bk],[data-bk],[data-day]'); if (!b || !b.closest('section[data-v=book],#sForm')) return;
+  if (b.dataset.hnote) { noteTab = b.dataset.hnote; return rerender(); }
   if (b.dataset.bkmode) { mode = b.dataset.bkmode; return rerender(); }
   if (b.dataset.day) { day = b.dataset.day; mode = 'd'; return rerender(); }
   if (b.dataset.bk) { if (b.dataset.solrow) return toast('부수입에서 온 기록은 부수입 탭에서 고쳐요'); const it = db.get('book', b.dataset.bk); if (it) sheet(it); return; }

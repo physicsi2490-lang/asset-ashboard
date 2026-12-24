@@ -3,7 +3,7 @@
 // - 그 밖(GitHub Pages 등)에서 firebase-config.js가 채워져 있으면: Firebase Firestore (users/<uid>/<이름>/<문서 id>), 구글 로그인
 // - 공모주 일정은 shared/ipo/feed (모두 함께 봄), 부수입은 공유 중이면 books/<코드>/
 // - 둘 다 아니면: 이 브라우저(localStorage)
-import { firebaseConfig } from './firebase-config.js?v=202612250630';
+import { firebaseConfig } from './firebase-config.js?v=202612250730';
 export const LISTS = ['accounts', 'history', 'settings', 'yenLots', 'yenRates', 'usdLots', 'usdRates', 'ipos', 'ipoFeed', 'loans', 'brokers', 'events', 'eventFeed', 'solEntries', 'solMembers', 'solInbox', 'book', 'prices'];
 
 const LS = 'asset-dashboard-v2';
@@ -121,7 +121,7 @@ export async function wantPrice(code, market) {
 }
 async function connectFirebase(onStatus) {
   try {
-    F = await import('./fb.js?v=202612250630');
+    F = await import('./fb.js?v=202612250730');
     const app = F.initializeApp(firebaseConfig);
     fbAuth = F.getAuth(app);
     FS = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
@@ -216,17 +216,20 @@ export async function leaveBook() {
 }
 
 /* ---------- 가계부 함께 보기 (homes/<id>) ----------
-   서로 승인한 사람끼리(초대 링크 → 참여 요청 → 기존 참여자가 승인) 달·분류별 합계만 나눠 봐요.
+   서로 승인한 사람끼리(초대 링크 → 참여 요청 → 기존 참여자가 승인) 주·달·분류별 합계만 나눠 봐요.
    각자의 자세한 내역(메모 등)은 공유되지 않아요. 내 합계는 homes/<id>/sums/<내 uid> 에 올립니다. */
-let home = null, homeInfo = null, homeUnsub = null, sumsUnsub = null, sums = {};
-export const homeState = () => ({ home, info: homeInfo, me: user?.uid, sums, can: cloudName === 'Firebase' && !!user });
+let home = null, homeInfo = null, homeUnsub = null, sumsUnsub = null, sums = {}, notesUnsub = null, notes = {}; // notes: Claude가 쓴 매주·매달 코멘트
+export const homeState = () => ({ home, info: homeInfo, me: user?.uid, sums, notes, can: cloudName === 'Firebase' && !!user });
 function useHome(h) {
   if (h === home) return;
-  home = h; homeInfo = null; sums = {}; homeUnsub?.(); homeUnsub = null; sumsUnsub?.(); sumsUnsub = null;
+  home = h; homeInfo = null; sums = {}; homeUnsub?.(); homeUnsub = null; sumsUnsub?.(); sumsUnsub = null; notes = {}; notesUnsub?.(); notesUnsub = null;
   if (h) homeUnsub = F.onSnapshot(F.doc(FS, 'homes', h), d => {
     homeInfo = d.exists() ? d.data() : null;
     const member = !!homeInfo?.members?.includes(user.uid);
     if (member && !sumsUnsub) sumsUnsub = F.onSnapshot(F.collection(FS, 'homes', h, 'sums'), s => { sums = Object.fromEntries(s.docs.map(x => [x.id, x.data()])); emit('home'); }, e => { console.error('sums', e); });
+    // 못 읽으면(보안 규칙을 아직 안 바꿨을 때) 앱이 계산한 코멘트를 보여 줘요
+    if (member && !notesUnsub) notesUnsub = F.onSnapshot(F.collection(FS, 'homes', h, 'notes'), s => { notes = Object.fromEntries(s.docs.map(x => [x.id, x.data()])); emit('home'); }, () => { notes = {}; });
+    if (!member && notesUnsub) { notesUnsub(); notesUnsub = null; notes = {}; }
     if (!member && sumsUnsub) { sumsUnsub(); sumsUnsub = null; sums = {}; }
     emit('home');
   }, () => { homeInfo = null; emit('home'); });
