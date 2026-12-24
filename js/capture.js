@@ -3,15 +3,16 @@
 //   🎤 말하기 → 받아 적은 글 확인 → 정리 → ✓ 넣기
 //   ✏️ 직접 적기 / 글·카드 문자 붙여넣기
 // 다른 웹페이지로 가거나 복사·붙여넣기를 오갈 필요가 없어요. 유료 AI·API 키를 쓰지 않아요.
-import { esc, num, today } from './util.js?v=202612250200';
-import { $, toast, openSheet, closeSheet } from './ui.js?v=202612250200';
-import * as qk from './quick.js?v=202612250200';
-import * as cc from './claudecap.js?v=202612250200';
+import { esc, num, today } from './util.js?v=202612250300';
+import { $, toast, openSheet, closeSheet } from './ui.js?v=202612250300';
+import * as qk from './quick.js?v=202612250300';
+import * as cc from './claudecap.js?v=202612250300';
 
 /* cfg = {
      title, hint,
      cats(kind) → 분류 목록, icon(cat) → 이모지, guess(text, kind) → 분류,
      kinds → [[값, 이름]] (안 주면 지출·수입), kind(text, kind) → 글을 보고 구분 고치기,
+     cost(text, kind) → 넣을 필요가 없는 '쓴 돈'이면 true (체크를 끈 채로 보여 줘요),
      extra(row, i) → 줄마다 더 넣을 칸 html (예: 개인/공동, 누구),
      dup(row) → 이미 있는 기록이면 true,
      save(list) → 저장 (list: [{date, kind, cat, amount, memo, get(name)}]) → 되돌리기 함수,
@@ -110,23 +111,23 @@ function stop() { try { rec?.stop(); } catch { } rec = null; }
 export function review(found, src, c) {
   if (c) cfg = c; stop();
   if (!found.length) { toast(src === 'pic' ? '사진에서 금액을 찾지 못했어요. 금액 부분을 크게 잘라 다시 해 보거나 글로 적어 주세요' : '금액을 찾지 못했어요. 예) 김밥 4500'); if (src === 'pic') open(cfg); return; }
-  const rows = found.map(o => { const t = o.memo + ' ' + (o.raw || ''), kind = o.ai ? o.kind : cfg.kind ? cfg.kind(t, o.kind) : o.kind, cat = o.ai && cfg.cats(kind).includes(o.cat) && !/^기타/.test(o.cat) ? o.cat : cfg.guess(t, kind); const r = { ...o, kind, cat }; r.dup = !!cfg.dup?.(r); return r; });
+  const rows = found.map(o => { const t = o.memo + ' ' + (o.raw || ''), kind = o.ai && !cfg.cost ? o.kind : cfg.kind ? cfg.kind(t, o.kind) : o.kind, cost = !!cfg.cost && (o.ai ? o.kind === 'out' : cfg.cost(t, o.kind)), cat = o.ai && cfg.cats(kind).includes(o.cat) && !/^기타/.test(o.cat) ? o.cat : cfg.guess(t, kind); const r = { ...o, kind, cat, cost }; r.dup = !!cfg.dup?.(r); return r; });
   const kinds = cfg.kinds || [['out', '지출'], ['in', '수입']], isK = k => kinds.some(x => x[0] === k);
   const opts = sel => kinds.map(([k, t]) => `<optgroup label="${t}">${cfg.cats(k).map(x => `<option value="${k}:${esc(x)}"${sel === k + ':' + x ? ' selected' : ''}>${cfg.icon?.(x) || '🏷'} ${esc(x)}</option>`).join('')}</optgroup>`).join('');
   const pics = src === 'pic' && thumbs.length ? `<div class="capthumbs">${thumbs.map((u, i) => `<img src="${u}" alt="읽은 사진 ${i + 1}">`).join('')}</div>` : '';
   openSheet(`<h2>${rows.length}건을 정리했어요</h2>${pics}<p class="mut sm">틀린 곳만 눌러 고치고 「넣기」를 누르세요. 체크를 끄면 빠져요.</p>
-    <div class="qlist">${rows.map((r, i) => `<div class="qr${r.dup ? ' dup' : ''}"><input type="checkbox" name="on${i}" aria-label="${i + 1}번 넣기" ${r.dup ? '' : 'checked'}>
-      <div class="qf"><div class="seg sm" role="group">${kinds.map(([k, t]) => `<button type="button" data-qk="${i}:${k}" aria-pressed="${r.kind === k}">${t}</button>`).join('')}</div>
+    <div class="qlist">${rows.map((r, i) => `<div class="qr${r.dup || r.cost ? ' dup' : ''}"><input type="checkbox" name="on${i}" aria-label="${i + 1}번 넣기" ${r.dup || r.cost ? '' : 'checked'}>
+      <div class="qf">${kinds.length > 1 ? `<div class="seg sm" role="group">${kinds.map(([k, t]) => `<button type="button" data-qk="${i}:${k}" aria-pressed="${r.kind === k}">${t}</button>`).join('')}</div>` : ''}
         <input name="memo${i}" value="${esc(r.memo)}" placeholder="내용 (어디서·무엇)" aria-label="내용">
         <div class="qm"><input name="amt${i}" data-money inputmode="numeric" value="${r.amount.toLocaleString('ko-KR')}" aria-label="금액"><input type="date" name="date${i}" value="${r.date}" aria-label="날짜"><select name="cat${i}" aria-label="분류">${opts(r.kind + ':' + r.cat)}</select>${cfg.extra ? cfg.extra(r, i) : ''}</div>
-        ${r.dup ? '<small class="warn">⚠ 같은 날 같은 금액 기록이 이미 있어요 (그래도 넣으려면 체크)</small>' : ''}</div></div>`).join('')}</div>
+        ${r.cost ? '<small class="warn">사거나 낸 돈 같아서 뺐어요 (번 돈이면 체크)</small>' : r.dup ? '<small class="warn">⚠ 같은 날 같은 금액 기록이 이미 있어요 (그래도 넣으려면 체크)</small>' : ''}</div></div>`).join('')}</div>
     <div class="sact"><button type="button" data-act="close">취소</button><button class="pri" id="qGo">✓ 넣기</button></div>`,
     async fd => {
       const list = [];
       for (let i = 0; i < rows.length; i++) {
         if (!fd.get('on' + i)) continue; const amt = Math.abs(num(fd.get('amt' + i))); if (!amt) continue;
         const [k, ...cc] = String(fd.get('cat' + i)).split(':');
-        list.push({ date: fd.get('date' + i) || today(), kind: isK(k) ? k : 'out', cat: cc.join(':'), amount: amt, memo: String(fd.get('memo' + i) || '').trim(), get: n => fd.get(n + i) });
+        list.push({ date: fd.get('date' + i) || today(), kind: isK(k) ? k : kinds[0][0], cat: cc.join(':'), amount: amt, memo: String(fd.get('memo' + i) || '').trim(), get: n => fd.get(n + i) });
       }
       if (!list.length) return toast('넣을 기록이 없어요');
       closeSheet(); const undo = await cfg.save(list);
