@@ -1,12 +1,12 @@
 // 공모주: 일정(청약·환불·상장), 주관사별 청약, 대출 조달과 이자, 손익분기, 수익
-import * as db from './db.js?v=202612250330';
-import { esc, num, uid, today, addDays } from './util.js?v=202612250330';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250330';
-import { bars } from './charts.js?v=202612250330';
-import { readTexts } from './quick.js?v=202612250330';
-import { parseIpo, stockOf } from './ipoocr.js?v=202612250330';
-import * as cc from './claudecap.js?v=202612250330';
-import { cropImages } from './cropper.js?v=202612250330';
+import * as db from './db.js?v=202612250430';
+import { esc, num, uid, today, addDays } from './util.js?v=202612250430';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250430';
+import { bars } from './charts.js?v=202612250430';
+import { readTexts } from './quick.js?v=202612250430';
+import { parseIpo, stockOf } from './ipoocr.js?v=202612250430';
+import * as cc from './claudecap.js?v=202612250430';
+import { cropImages } from './cropper.js?v=202612250430';
 
 const won = n => Math.round(n || 0).toLocaleString('ko-KR');
 const man = n => { n = Math.round(n || 0); const a = Math.abs(n); if (a >= 1e8) { const e = n / 1e8; return (Math.abs(e) >= 10 ? e.toFixed(1) : e.toFixed(2)).replace(/\.?0+$/, '') + '억'; } if (a >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만'; return n.toLocaleString('ko-KR'); };
@@ -637,7 +637,7 @@ async function enablePush() {
   const reg = await navigator.serviceWorker.ready; await (await reg.pushManager.getSubscription())?.unsubscribe();
   const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(s.pub) });
   await db.put('settings', { ...s, subs: { ...s.subs, [devId()]: JSON.parse(JSON.stringify(sub)) } });
-  reg.showNotification('굴려굴려 공모주', { body: '알림이 켜졌어요. 상장일 아침 8시에 알려 드릴게요.', icon: 'icon-192.png', tag: 'ipo' }); rerender();
+  reg.showNotification('굴려굴려 공모주', { body: '알림이 켜졌어요. 상장일과 이벤트 할 일을 아침에 알려 드릴게요.', icon: 'icon-192.png', tag: 'ipo' }); rerender();
 }
 async function disablePush() {
   const s = db.get('settings', 'push'); if (!s) return; const subs = { ...s.subs }; delete subs[devId()];
@@ -922,3 +922,5 @@ document.addEventListener('submit', async e => {
   await db.put('settings', { ...SET(), id: 'ipo', margin: num(f.get('margin')) || 50, tax: num(f.get('tax')), sellFee: num(f.get('sellFee')), refundDays: Math.max(0, Math.round(num(f.get('refundDays')))), hol: hol || HOL_DEF });
   toast('저장했어요');
 });
+// 이벤트 탭(event.js)에서 같이 쓰는 것: 영업일 계산, 자금원, 알림
+export { isBiz, bizAdd, bizBack, diff, dd, loans, availOf, poolOf, normB, DEF_BROKERS, canPush, pushOn };

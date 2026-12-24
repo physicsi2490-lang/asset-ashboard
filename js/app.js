@@ -1,17 +1,18 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612250330';
-import * as db from './db.js?v=202612250330';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250330';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612250330';
-import * as yen from './yen.js?v=202612250330';
-import * as usd from './usd.js?v=202612250330';
-import * as ipo from './ipo.js?v=202612250330';
-import * as sol from './sol.js?v=202612250330';
-import * as book from './book.js?v=202612250330';
-import * as stk from './stocks.js?v=202612250330';
-import * as reorder from './reorder.js?v=202612250330';
-import * as inv from './invest.js?v=202612250330';
-import * as theme from './theme.js?v=202612250330';
-import * as cc from './claudecap.js?v=202612250330';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612250430';
+import * as db from './db.js?v=202612250430';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250430';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612250430';
+import * as yen from './yen.js?v=202612250430';
+import * as usd from './usd.js?v=202612250430';
+import * as ipo from './ipo.js?v=202612250430';
+import * as event from './event.js?v=202612250430';
+import * as sol from './sol.js?v=202612250430';
+import * as book from './book.js?v=202612250430';
+import * as stk from './stocks.js?v=202612250430';
+import * as reorder from './reorder.js?v=202612250430';
+import * as inv from './invest.js?v=202612250430';
+import * as theme from './theme.js?v=202612250430';
+import * as cc from './claudecap.js?v=202612250430';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -45,7 +46,7 @@ function snapshot() {
 }
 
 /* ---------- 라우팅 ---------- */
-const VIEWS = ['home', 'assets', 'yen', 'usd', 'ipo', 'sol', 'book', 'settings'];
+const VIEWS = ['home', 'assets', 'yen', 'usd', 'ipo', 'event', 'sol', 'book', 'settings'];
 let view = 'home';
 function route() {
   if (location.hash.startsWith('#homejoin=')) { sessionStorage.setItem('homeJoin', location.hash.slice(10)); history.replaceState(null, '', '#book'); }
@@ -71,7 +72,7 @@ async function takeCap() {
 
 /* ---------- 아래 탭: 보이기/숨기기, 길게 눌러 자리 바꾸기 (계정마다 settings/ui 에 저장) ---------- */
 // 기본 순서 (사용자 요청 2026-12-17): 홈/가계부/부수입/엔화/달러/공모주/자산
-const TABS = [['home', '홈'], ['book', '가계부'], ['sol', '부수입'], ['yen', '엔화'], ['usd', '달러'], ['ipo', '공모주'], ['assets', '자산']];
+const TABS = [['home', '홈'], ['book', '가계부'], ['sol', '부수입'], ['yen', '엔화'], ['usd', '달러'], ['ipo', '공모주'], ['event', '이벤트'], ['assets', '자산']];
 const TABS_V = 2; // 이 숫자보다 예전에 저장된 순서는 한 번 버리고 기본 순서로 맞춰요
 const uiSet = () => db.get('settings', 'ui') || {};
 function tabOrder() {
@@ -90,31 +91,31 @@ function render(force) {
   if (!force && document.activeElement?.matches?.('section input, section textarea, section select')) { pendingRender = true; return; }
   $('#todayLabel').textContent = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
   const el = $(`section[data-v=${view}]`);
-  ({ home: renderHome, assets: renderAssets, yen: yen.render, usd: usd.render, ipo: ipo.render, sol: sol.render, book: book.render, settings: renderSettings })[view](el);
+  ({ home: renderHome, assets: renderAssets, yen: yen.render, usd: usd.render, ipo: ipo.render, event: event.render, sol: sol.render, book: book.render, settings: renderSettings })[view](el);
 }
 let pendingRender = false;
 document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && !document.activeElement?.matches?.('section input, section textarea, section select')) { pendingRender = false; render(); } }, 50));
 const sheetObs = new MutationObserver(() => { if ($('#sheet').hidden) later(); }); sheetObs.observe(document.getElementById('sheet'), { attributes: true, attributeFilter: ['hidden'] });
 let rT; const later = () => { clearTimeout(rT); rT = setTimeout(() => render(), 60); };
 let syT, cloudReady = false;
-const syncLater = () => { if (!cloudReady && db.storeMode() !== 'local') return; clearTimeout(syT); syT = setTimeout(() => sol.autoSync(ipo.soldAll()), 2500); };
-db.onChange(n => { if (n === 'settings') { applyNav(); if (stored || db.storeMode() === 'cloud') theme.fromAccount(uiSet().theme); } later(); if (n === 'accounts' || n === 'yenLots' || n === 'yenRates' || n === 'usdLots' || n === 'usdRates' || n === 'prices') snapshot(); if (n === 'yenLots' || n === 'usdLots' || n === 'ipos') syncLater(); });
+const syncLater = () => { if (!cloudReady && db.storeMode() !== 'local') return; clearTimeout(syT); syT = setTimeout(() => sol.autoSync(ipo.soldAll(), event.paidAll()), 2500); };
+db.onChange(n => { if (n === 'settings') { applyNav(); if (stored || db.storeMode() === 'cloud') theme.fromAccount(uiSet().theme); } later(); if (n === 'accounts' || n === 'yenLots' || n === 'yenRates' || n === 'usdLots' || n === 'usdRates' || n === 'prices') snapshot(); if (n === 'yenLots' || n === 'usdLots' || n === 'ipos' || n === 'events') syncLater(); });
 
 /* ---------- 홈 ---------- */
 // 홈 카드 순서 (기본: 공모주/부수입/엔화/달러). 길게 눌러 끌면 settings/ui.home 에 저장돼요
-const HOME_CARDS = ['ipo', 'sol', 'yen', 'usd'];
+const HOME_CARDS = ['ipo', 'sol', 'yen', 'usd', 'event'];
 function homeOrder() { const o = (uiSet().home || []).filter(k => HOME_CARDS.includes(k)); return [...o, ...HOME_CARDS.filter(k => !o.includes(k))]; }
 let homeSortOn = false;
 function renderHome(el) {
   if (!homeSortOn) { homeSortOn = true; reorder.enable(el, ids => db.put('settings', { ...uiSet(), id: 'ui', home: ids }), { sel: '#homeMods > a[data-sort]', axis: c => getComputedStyle(c.parentElement).gridTemplateColumns.split(' ').length > 1 ? 'x' : 'y' }); }
   const n = netWorth(), hist = db.all('history').sort((a, b) => a.id.localeCompare(b.id)).map(h => ({ ym: h.id, y: h.net }));
-  const y = yen.calc(), u = usd.calc(), I = ipo.summary(), Sl = sol.summary(), up = ipo.upcoming(10).slice(0, 5);
+  const y = yen.calc(), u = usd.calc(), I = ipo.summary(), Sl = sol.summary(), Ev = event.summary(), up = ipo.upcoming(10).slice(0, 5);
   const prev = hist.length > 1 ? hist[hist.length - 2] : null;
   const items = CATS.map(c => ({ label: c.label, value: Math.max(0, n.by[c.id]), color: c.hex })).filter(x => x.value > 0);
   const cf = sol.conflicts().length;
   el.innerHTML = moveCard() + (cf ? `<a class="card warn cflink" href="#sol"><span class="grow"><b>부수입에 겹치는 것 같은 기록이 ${cf}건 있어요</b><small class="mut">눌러서 어느 쪽을 남길지 골라 주세요</small></span><span>›</span></a>` : '') + `
   <div class="card hero"><span class="lab">올해 재테크로 번 돈</span><div class="fig num ${pn(Sl.yearNet)}">${signed(Sl.yearNet)}</div>
-    <div class="delta">이번 달 <b class="${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b> · 공모주·엔화·달러·부수입을 모두 더한 금액이에요.</div>
+    <div class="delta">이번 달 <b class="${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b> · 공모주·이벤트·엔화·달러·부수입을 모두 더한 금액이에요.</div>
     <div class="split3"><div><small>엔화 평가</small><b class="num ${pn(y.unreal)}">${y.openYen ? signed(y.unreal) : '보유 없음'}</b></div><div><small>진행 공모주</small><b class="num">${I.active}종목</b></div><div><small>열흘 안 일정</small><b class="num">${up.length}건</b></div></div></div>
   ${db.memberCount() != null ? `<div class="card members"><span class="mico">👥</span><div class="grow"><small class="mut">굴려굴려에 가입한 사람</small><b class="num">${db.memberCount().toLocaleString()}명</b></div><span class="mut sm">함께 굴리는 중</span></div>` : ''}
   <div class="modules" id="homeMods">${homeOrder().map(k => ({
@@ -122,6 +123,7 @@ function renderHome(el) {
     sol: `<a class="card mod" draggable="false" data-sort="sol" href="#sol"><span class="tag" style="--c:var(--s7)">부수입</span><b class="num ${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b><small class="mut">이번 달 가족 부수입 · 올해 ${signed(Sl.yearNet)}</small></a>`,
     yen: `<a class="card mod" draggable="false" data-sort="yen" href="#yen"><span class="tag" style="--c:var(--s3)">엔화 환테크</span><b class="num">${y.openYen ? won(y.value) : '보유 없음'}</b><small class="mut">${y.openYen ? `¥${Math.round(y.openYen).toLocaleString()} · 평가 <span class="${pn(y.unreal)}">${signed(y.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(y.yearReal)}">${signed(y.yearReal)}</span></small></a>`,
     usd: `<a class="card mod" draggable="false" data-sort="usd" href="#usd"><span class="tag" style="--c:#5f7fd6">달러 환테크</span><b class="num">${u.openUsd ? won(u.value) : '보유 없음'}</b><small class="mut">${u.openUsd ? `$${u.openUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} · 평가 <span class="${pn(u.unreal)}">${signed(u.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(u.yearReal)}">${signed(u.yearReal)}</span></small></a>`
+  , event: `<a class="card mod" draggable="false" data-sort="event" href="#event"><span class="tag" style="--c:var(--s6)">증권사 이벤트</span><b class="num ${pn(Ev.active ? Ev.expect : Ev.yearNet)}">${Ev.active ? signed(Ev.expect) : Ev.yearNet ? signed(Ev.yearNet) : '진행 없음'}</b><small class="mut">${Ev.active ? `진행 ${Ev.active}개에서 남을 돈${Ev.next ? ` · <span class="${Ev.next.hot ? 'gold' : ''}">${Ev.next.dday} ${esc(Ev.next.name)} ${Ev.next.t}</span>` : ''}` : Ev.yearNet ? '올해 이벤트로 번 돈' : '주식 옮기기, 매주·매달 거래 이벤트를 챙겨 드려요'}</small></a>`
   })[k]).join('')}</div>
   <div class="grid2">
     <div class="card"><div class="chead"><h2>다가오는 공모주 일정</h2><a class="sm" href="#ipo">전체 ›</a></div>${up.length ? up.map(e => `<div class="ev"><span class="dot" style="background:${e.c}"></span><div class="grow"><b>${esc(e.i.name)}</b> <span class="mut sm">${e.t}</span></div><span class="when">${md(e.d)}</span></div>`).join('') : '<div class="none">열흘 안에 잡힌 일정이 없어요.</div>'}</div>
