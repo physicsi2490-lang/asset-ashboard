@@ -1,18 +1,18 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612250600';
-import * as db from './db.js?v=202612250600';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250600';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612250600';
-import * as yen from './yen.js?v=202612250600';
-import * as usd from './usd.js?v=202612250600';
-import * as ipo from './ipo.js?v=202612250600';
-import * as event from './event.js?v=202612250600';
-import * as sol from './sol.js?v=202612250600';
-import * as book from './book.js?v=202612250600';
-import * as stk from './stocks.js?v=202612250600';
-import * as reorder from './reorder.js?v=202612250600';
-import * as inv from './invest.js?v=202612250600';
-import * as theme from './theme.js?v=202612250600';
-import * as cc from './claudecap.js?v=202612250600';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612250630';
+import * as db from './db.js?v=202612250630';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250630';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612250630';
+import * as yen from './yen.js?v=202612250630';
+import * as usd from './usd.js?v=202612250630';
+import * as ipo from './ipo.js?v=202612250630';
+import * as event from './event.js?v=202612250630';
+import * as sol from './sol.js?v=202612250630';
+import * as book from './book.js?v=202612250630';
+import * as stk from './stocks.js?v=202612250630';
+import * as reorder from './reorder.js?v=202612250630';
+import * as inv from './invest.js?v=202612250630';
+import * as theme from './theme.js?v=202612250630';
+import * as cc from './claudecap.js?v=202612250630';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -272,7 +272,7 @@ function renderSettings(el) {
   <div class="card"><h2>월별 순자산 기록</h2><p class="mut sm">순자산은 매달 자동으로 기록돼요. 앱을 쓰기 전 달의 금액을 넣으면 추이 그래프에 함께 보여요.</p>
     <form class="row" id="histForm"><label>월<input name="ym" type="month"></label>${moneyIn('net', '순자산(원)', '')}<button>추가</button></form>
     ${H.map(h => `<div class="ev"><b>${h.id.replace('-', '년 ')}월</b><span class="mut sm">${h.manual ? '직접 입력' : '자동'}</span><span class="when num">${won(h.net)}</span>${h.manual ? `<button class="txt dan" data-act="delHist" data-id="${h.id}">삭제</button>` : ''}</div>`).join('') || '<div class="none">아직 기록이 없어요.</div>'}</div>
-  <div class="card"><h2>탭 고르기</h2><p class="mut sm">자주 쓰는 탭만 켜 두세요. 꺼도 기록은 그대로 남아요. 탭을 <b>길게 누르고 끌면</b> 자리를 바꿀 수 있어요. (메뉴가 아래에 있으면 옆으로, 태블릿을 눕혀 오른쪽에 있으면 위아래로)</p>
+  <div class="card"><h2>탭 고르기</h2><p class="mut sm">자주 쓰는 탭만 켜 두세요. 꺼도 기록은 그대로 남아요. 탭을 <b>길게 누르고 끌면</b> 자리를 바꿀 수 있어요. (메뉴가 아래에 있으면 옆으로, 태블릿을 눕혀 왼쪽에 있으면 위아래로)</p>
     ${tabOrder().map(t => { const n = TABS.find(x => x[0] === t)[1]; return t === 'home' ? `<label class="item chk"><input type="checkbox" checked disabled><span class="t"><b>${n}</b><small>홈은 항상 보여요</small></span></label>` : `<label class="item chk"><input type="checkbox" data-tab="${t}" ${(uiSet().hide || []).includes(t) ? '' : 'checked'}><span class="t"><b>${n}</b></span></label>`; }).join('')}</div>
   <div class="card"><h2>캡처 읽는 방법</h2><p class="mut sm">Claude로 읽으면 훨씬 정확해요. 이 기기에서 읽으면 Claude 없이도 되지만 고칠 곳이 많을 수 있어요.</p>
     <div class="seg" role="group" aria-label="캡처 읽는 방법">${[['claude', 'Claude로 읽기'], ['phone', '이 기기에서 읽기']].map(([v, t]) => `<button type="button" data-capby="${v}" aria-pressed="${(v === 'claude') === cc.on()}">${t}</button>`).join('')}</div></div>
