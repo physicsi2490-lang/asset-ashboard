@@ -1,7 +1,7 @@
 // 함께 쓰는 가계부 코멘트: 서로 나눈 합계(homes/<id>/sums)만으로 지난주·지난달을 함께 돌아보고 자산을 늘리는 팁을 골라요.
 // Claude가 쓴 글(homes/<id>/notes)이 있으면 그 글을, 없으면 여기서 계산한 글을 보여 줘요.
 // 두 사람이 같이 보는 글이라 누가 더 썼는지 비교하지 않고, 각자의 자산·대출처럼 나누지 않은 정보는 쓰지 않아요.
-import { man, addDays, addMonths } from './util.js?v=202612250730';
+import { man, addDays, addMonths } from './util.js?v=202612251100';
 
 const FIXED = ['주거·관리비', '통신', '보험', '구독'];
 const LIVING = ['식비', '카페·간식', '장보기', '쇼핑', '여가·여행'];

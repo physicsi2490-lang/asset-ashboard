@@ -1,12 +1,12 @@
 // 공모주: 일정(청약·환불·상장), 주관사별 청약, 대출 조달과 이자, 손익분기, 수익
-import * as db from './db.js?v=202612250730';
-import { esc, num, uid, today, addDays } from './util.js?v=202612250730';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612250730';
-import { bars } from './charts.js?v=202612250730';
-import { readTexts } from './quick.js?v=202612250730';
-import { parseIpo, stockOf } from './ipoocr.js?v=202612250730';
-import * as cc from './claudecap.js?v=202612250730';
-import { cropImages } from './cropper.js?v=202612250730';
+import * as db from './db.js?v=202612251100';
+import { esc, num, uid, today, addDays } from './util.js?v=202612251100';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612251100';
+import { bars } from './charts.js?v=202612251100';
+import { readTexts } from './quick.js?v=202612251100';
+import { parseIpo, stockOf } from './ipoocr.js?v=202612251100';
+import * as cc from './claudecap.js?v=202612251100';
+import { cropImages } from './cropper.js?v=202612251100';
 
 const won = n => Math.round(n || 0).toLocaleString('ko-KR');
 const man = n => { n = Math.round(n || 0); const a = Math.abs(n); if (a >= 1e8) { const e = n / 1e8; return (Math.abs(e) >= 10 ? e.toFixed(1) : e.toFixed(2)).replace(/\.?0+$/, '') + '억'; } if (a >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만'; return n.toLocaleString('ko-KR'); };
@@ -48,7 +48,6 @@ const limOf = l => { if (l.kind === '증권담보' && l.val && l.ltv) { const x 
 const availOf = l => Math.max(0, limOf(l) - (l.used || 0));
 const mrate = l => (l.mode === 'fixed' || l.kind === '현금') ? 0 : (l.rate || 0);
 const loans = (o = 'me') => db.all('loans').filter(l => ownOf(l) === o).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-const totalAvail = o => loans(o).reduce((s, l) => s + availOf(l), 0);
 const bk = (name, o = 'me') => db.all('brokers').find(b => b.name === name && ownOf(b) === o);
 const priceOf = i => i.price || i.bandHi || 0;
 export const myMax = (s, o = 'me') => { if (num(s.my)) return num(s.my); const b = bk(s.broker, o); if (s.limits?.length) { const m = b?.mult || 100, one = s.limits.find(l => m === 100 ? /일반/.test(l.grade) : String(l.grade).includes(m + '%')); if (one) return num(one.max); } return Math.floor((s.base || 0) * ((b?.mult) || 100) / 100); };
@@ -89,8 +88,10 @@ function mgrTxt(i) {
   if (lead.length === 1 && !und.length && mb.length === 1 && mb[0] === lead[0]) return `주관·${my(ownOf(i))} 청약 ${esc(lead[0])}`;
   return [lead.length ? `주관 ${lead.map(esc).join('·')}` : '주관 확인 중', und.length ? `인수 ${und.map(esc).join('·')}` : '', `${my(ownOf(i))} 청약 ${mb.map(esc).join('·') || '증권사 모름'}`].filter(Boolean).join(' / ');
 }
-let IPC = {}; const PM = new Map();
-const fresh = () => { IPC = {}; PM.clear(); };
+let IPC = {}, UC = {}; const PM = new Map();
+/** 이벤트 탭이 나눈 대출을 적어 두는 곳. 청약·대출·이벤트가 바뀌면 함께 비워요 */
+export const legMemo = new Map();
+const fresh = () => { IPC = {}; UC = {}; PM.clear(); legMemo.clear(); };
 /** 한 사람의 종목 목록(공개 일정 + 그 사람 기록). 'all'은 모두의 기록 + 내 목록의 공개 일정 */
 export function IP(w = W) {
   if (IPC[w]) return IPC[w];
@@ -123,7 +124,66 @@ function merged() {
   return [...G.values()].map(g => ({ ...(g.find(isApplied) || g.find(i => i.status !== '포기') || g[0]), group: g }));
 }
 const listOf = () => W === 'all' ? merged() : IP();
-db.onChange(n => { if (['ipos', 'ipoFeed', 'loans', 'brokers', 'settings'].includes(n)) fresh(); });
+db.onChange(n => { if (['ipos', 'ipoFeed', 'loans', 'brokers', 'settings', 'events'].includes(n)) fresh(); });
+
+/* ---------- 대출 나눠 쓰기: 공모주 청약과 증권사 이벤트가 같은 한도를 함께 써요 ----------
+   이자가 싼 곳부터 한도까지 채우고, 먼저 빌린 쪽이 갚을 때까지 그만큼 다른 쪽의 남은 한도가 줄어요. */
+/** 청약 돈을 쓰는 기간: 청약 마감일(직접 고른 날이 먼저)부터 환불일까지. 환불일이 비었거나 마감일보다 앞서면 일정·달력으로 */
+const spanOf = i => { const from = (i.borrowSet && i.borrow) || endOf(i); return { from, to: [i.repaySet && i.repay, i.refund, i.refundAuto, calcRefund(i)].find(x => x && x > from) || '' }; };
+let outside = () => [];
+/** 이벤트 탭이 대출을 쓰는 구간을 알려 줘요: fn(pool) → [{ id, own, c 만든 때, from, to, name, src() → [{ id 대출, amt }] }] */
+export const linkUse = fn => { outside = fn; };
+/** 이 자금을 쓰는 모든 구간 (청약 + 이벤트) */
+export function uses(pool) {
+  if (UC[pool]) return UC[pool]; const U = [];
+  for (const j of OIDS.filter(o => poolOf(o) === pool).flatMap(o => IP(o))) { // 같은 자금을 쓰는 사람의 청약끼리. 이미 판 종목도 그때는 돈을 쓰고 있었어요
+    if (j.virtual || ['관심', '포기', '철회'].includes(j.status)) continue; const { from, to } = spanOf(j);
+    if (from && to) U.push({ id: j.id, own: j.id, c: j.createdAt || 0, from, to, name: j.name, kind: '공모주', need: () => plan(j).need, src: () => plan(j).alloc.map(a => ({ id: a.l.id, amt: a.amt })) });
+  }
+  return UC[pool] = [...U, ...outside(pool).map(u => ({ ...u, kind: '이벤트' }))];
+}
+/** 나보다 먼저 빌려서 아직 안 갚은 돈. 같은 날이면 먼저 적은 쪽이 먼저예요 */
+function taken(pool, me) {
+  const res = {}, who = []; let sum = 0; if (!me.from || !me.to) return { res, who, sum };
+  for (const u of uses(pool)) {
+    if (u.own === me.own || !(u.from <= me.from && me.from < u.to)) continue;
+    if (u.from === me.from && (u.c > me.c || (u.c === me.c && String(u.id) > String(me.id)))) continue;
+    let t = 0; for (const a of u.src()) if (a.id) { res[a.id] = (res[a.id] || 0) + a.amt; t += a.amt; } if (t) { sum += t; who.push({ name: u.name, kind: u.kind, amt: t }); }
+  }
+  return { res, who, sum };
+}
+/** 이자가 싼 곳부터 한도까지 채우기 */
+export function split(pool, need, me) {
+  const T = taken(pool, me), alloc = []; let left = need;
+  for (const l of loans(pool).sort((a, b) => mrate(a) - mrate(b))) { if (left <= 0) break; const t = Math.min(left, Math.max(0, availOf(l) - (T.res[l.id] || 0))); if (t > 0) { alloc.push({ l, amt: t }); left -= t; } }
+  return { alloc, left, reserved: T.sum, who: T.who };
+}
+/** 그 기간에 빌릴 수 있는 가장 큰 돈 */
+export const maxFor = (pool, me) => 1e13 - split(pool, 1e13, me).left;
+/** 어느 날 대출마다 얼마를 쓰는지 */
+function usedOn(pool, d) { const by = {}; for (const u of uses(pool)) if (u.from <= d && d < u.to) for (const a of u.src()) if (a.id) (by[a.id] ??= []).push({ name: u.name, kind: u.kind, amt: a.amt }); return by; }
+const roomOn = (pool, d) => { const by = usedOn(pool, d); return loans(pool).reduce((s, l) => s + Math.max(0, availOf(l) - (by[l.id] || []).reduce((t, x) => t + x.amt, 0)), 0); };
+/** 대출 한 줄: 쓰는 순서, 이율, 지금 쓰는 곳, 남은 한도 */
+function loanRows(pool) {
+  const L = loans(pool).sort((a, b) => mrate(a) - mrate(b)), by = usedOn(pool, today()), mx = Math.max(1, ...L.map(limOf));
+  return L.map((l, n) => {
+    const Lm = limOf(l), U = by[l.id] || [], sum = k => U.filter(x => x.kind === k).reduce((s, x) => s + x.amt, 0), ev = sum('이벤트'), ip = sum('공모주'), left = Math.max(0, availOf(l) - ev - ip), w = v => Lm ? Math.min(100, v / Lm * 100) : 0;
+    const stale = l.kind === '증권담보' && (!l.updatedAt || l.updatedAt < today()), use = [ev && `이벤트 ${man(ev)}`, ip && `공모주 ${man(ip)}`, l.used && `그 밖에 ${man(l.used)}`].filter(Boolean).join(' · ');
+    return `<button class="item" data-act="loanEdit" data-id="${esc(l.id)}"><span class="t"><b><em class="lnn">${n + 1}</em>${esc(l.name)}</b><small>${l.kind === '현금' ? '현금 · 이자 없음' : `${esc(l.kind)} · ${l.rate ? '연 ' + l.rate + '%' : '<span class="neg">금리 입력 필요</span>'}`}${l.mode === 'fixed' && l.kind !== '현금' ? ' · 고정' : ''}${stale ? ' · <span class="neg">평가금액 갱신 필요</span>' : ''}</small>${use ? `<small>${use} 쓰는 중</small>` : ''}
+      <span class="track" style="width:${Lm / mx * 100}%"><i style="width:${w(l.used || 0)}%;background:var(--mut)"></i><i style="width:${w(ev)}%;background:var(--s4)"></i><i style="width:${w(ip)}%;background:var(--s1)"></i></span></span><span class="a num">${man(left)}<small>한도 ${man(Lm)}</small></span></button>`;
+  }).join('');
+}
+/** 공모주 「청약」과 이벤트 「진행」에 함께 나오는 대출 현황 */
+let lnOpen = false;
+export function loanBox(pool = 'me') {
+  const L = loans(pool), td = today(), add = `<button data-act="loanNew" data-own="${pool}">＋ 대출 넣기</button>`;
+  if (!L.length) return pool !== 'me' ? '' : `<div class="card"><b>쓰는 대출을 모두 넣어 두세요</b><p class="mut sm">대출마다 한도와 이율을 넣으면 이율이 낮은 곳부터 나눠서, 어디서 얼마를 빌리고 이자가 얼마인지 계산해요. 이벤트와 공모주가 같은 한도를 함께 써요.</p>${add}</div>`;
+  const now = roomOn(pool, td), D = [...new Set(uses(pool).filter(u => u.from > td && u.from <= addDays(td, 45)).map(u => u.from))].map(d => ({ d, v: roomOn(pool, d) })).sort((a, b) => a.v - b.v || a.d.localeCompare(b.d))[0];
+  const late = uses(pool).filter(u => u.late);
+  return `<details class="card lnbox"${lnOpen ? ' open' : ''}><summary><span class="grow"><small>${pool === 'me' ? '' : OWN[pool] + ' '}지금 더 쓸 수 있는 돈 · ${L.length}곳</small><b class="num">${man(now)}원</b>${D && D.v < now ? `<small>${dd(D.d)}에는 ${man(D.v)}원으로 줄어요</small>` : ''}${late.length ? `<small class="neg">${esc(late[0].name)}${late.length > 1 ? ` 등 ${late.length}건` : ''}: 갚는 날이 지났어요. 갚았다면 이벤트에서 「했어요」를 눌러 주세요</small>` : ''}</span></summary>
+    <p class="mut sm">이율이 낮은 순서예요. 이 순서대로 한도까지 채워 써요.</p>${loanRows(pool)}<div class="lnleg"><span><i style="--c:var(--s4)"></i>이벤트</span><span><i style="--c:var(--s1)"></i>공모주</span><span><i style="--c:var(--mut)"></i>그 밖에</span></div>${add}</details>`;
+}
+document.addEventListener('toggle', e => { if (e.target.classList?.contains('lnbox')) lnOpen = e.target.open; }, true);
 
 let draft = null;
 export function plan(i) {
@@ -134,18 +194,8 @@ const hasInt = i => i.intActual != null && i.intActual !== '';
 function plan0(i) {
   const own = ownOf(i), pool = poolOf(own), funds = loans(pool), p = priceOf(i), m = marginOf(i) / 100, subs = i.subs || [], S = SET();
   const need = subs.reduce((a, s) => a + (num(s.dep) || (s.shares || 0) * p * m), 0);
-  const from = (i.borrowSet && i.borrow) || endOf(i), to = [i.repaySet && i.repay, i.refund, i.refundAuto, calcRefund(i)].find(x => x && x > from) || ''; // 환불일이 비었거나 마감일보다 앞서면 일정·달력으로
-  const days = from && to ? Math.max(0, diff(from, to)) : 0;
-  const res = {}; let reserved = 0;
-  if (from && to && funds.length) for (const j of OIDS.filter(o => poolOf(o) === pool).flatMap(o => IP(o))) { // 같은 자금을 쓰는 사람의 청약끼리
-    if (j.id === i.id || j.virtual || ['관심', '포기', '철회'].includes(j.status)) continue; // 이미 판 종목도 그때는 돈을 쓰고 있었어요
-    const jf = j.borrow || j.subEnd, jt = j.repay || j.refund;
-    if (!jf || !jt || !(jf < to && from < jt)) continue;
-    const ic = i.virtual ? Infinity : i.createdAt || 0, jc = j.createdAt || 0; if (jf > from || (jf === from && (jc > ic || (jc === ic && j.id > i.id)))) continue;
-    for (const a of plan(j).alloc) { res[a.l.id] = (res[a.l.id] || 0) + a.amt; reserved += a.amt; }
-  }
-  let left = need; const alloc = [];
-  for (const l of funds.sort((a, b) => mrate(a) - mrate(b))) { if (left <= 0) break; const t = Math.min(left, Math.max(0, availOf(l) - (res[l.id] || 0))); if (t > 0) { alloc.push({ l, amt: t }); left -= t; } }
+  const { from, to } = spanOf(i), days = from && to ? Math.max(0, diff(from, to)) : 0;
+  const me = { id: i.id, own: i.id, c: i.virtual ? Infinity : i.createdAt || 0, from, to }, { alloc, left, reserved, who } = split(pool, need, me);
   for (const x of alloc) x.int = x.amt * mrate(x.l) / 100 * days / 365;
   const autoInt = alloc.reduce((a, x) => a + x.int, 0), interest = hasInt(i) ? num(i.intActual) : autoInt; // 직접 넣은 이자가 먼저
   const fees = subs.reduce((a, s) => a + ((s.shares || 0) > 0 || num(s.dep) > 0 || num(s.alloc) > 0 ? (s.fee != null && s.fee !== '' ? num(s.fee) : s.alloc === 0 ? 0 : (bk(s.broker, own)?.fee || 0)) : 0), 0); // 미배정이면 보통 수수료가 없어요 (직접 넣은 값은 그대로)
@@ -155,7 +205,7 @@ function plan0(i) {
   const got = subs.reduce((a, s) => a + (num(s.alloc) || 0), 0);
   const be = got && p ? (p + cost / got) / (1 - t) : 0;
   const noFund = pool !== 'me' && !funds.length; // 부모님 자금을 등록하지 않았으면 부모님 돈으로 넣은 것으로 보고 이자 0원
-  const r = { noFund, p, need, from, to, days, alloc, interest, autoInt, fees, exp, got, cost, be, beRate: be && p ? (be / p - 1) * 100 : 0, short: noFund ? 0 : Math.max(0, left), reserved };
+  const r = { noFund, p, need, from, to, days, alloc, interest, autoInt, fees, exp, got, cost, be, beRate: be && p ? (be / p - 1) * 100 : 0, short: noFund ? 0 : Math.max(0, left), reserved, who };
   return r;
 }
 export function result(i, pl = plan(i)) {
@@ -178,7 +228,7 @@ export function summary() {
   const sold = soldOf('me');
   const ys = sold.filter(x => x.r.date.startsWith(y));
   return {
-    avail: totalAvail(), active: act.length,
+    avail: roomOn('me', td), active: act.length,
     tied: act.filter(i => { const p = plan(i); return p.from && p.to && p.from <= td && td < p.to; }).reduce((s, i) => s + plan(i).need, 0),
     estCost: act.filter(i => (i.repay || i.refund || '') >= td).reduce((s, i) => s + plan(i).cost, 0),
     yearNet: ys.reduce((s, x) => s + x.r.net, 0), yearCount: ys.length,
@@ -302,7 +352,7 @@ function rNow(el) {
   if (!S.length) S.push(card(`<h2>오늘은 청약도 상장도 없어요</h2><p class="mut" style="margin-bottom:0">${next[0] ? `다음 청약은 <b>${esc(next[0].name)}</b>, ${dd(next[0].subStart)}이에요.` : '새 일정이 잡히면 여기에 떠요.'}</p>`));
   // 태블릿을 가로로 두면 왼쪽은 오늘 할 일, 오른쪽은 다가오는 청약 (폰에서는 위아래로)
   el.innerHTML = '<div class="icols"><div>' + pushBanner() + S.join('')
-    + (late.length ? `<button class="item" data-ipotab="settle"><span class="t"><b>정산이 안 된 지난 종목 ${late.length}개</b><small>배정 주수와 판 가격을 넣으면 올해 수익이 완성돼요</small></span><span class="a">›</span></button>` : '')
+    + (late.length ? `<button class="item" data-ipotab="settle"><span class="t"><b>정산이 안 된 지난 종목 ${late.length}개</b><small>배정 주수와 판 가격을 넣으면 올해 수익이 완성돼요</small></span><span class="a">›</span></button>` : '') + loanBox(poolOf(curOwn()))
     + `</div><div><h3 class="isec">다가오는 청약 <span>${next.length}</span></h3><div class="pair">` + (next.map(nextCard).join('') || '<div class="none">한 달 반 안에 잡힌 청약이 없어요.</div>') + '</div></div></div>';
 }
 /** 전체 보기의 청약 중 종목: 누구 계좌로 넣을지 고르면 그 사람 화면으로 가요 */
@@ -342,7 +392,7 @@ function calcBox(i) {
   return `<div class="bigrow"><div><span>필요한 증거금</span><b>${won(o.need)}원</b><small>${won(sh)}주 · 청약금액 ${man(sh * p)}원의 ${Math.round(m * 100)}%</small></div><div><span>환불일까지 이자</span><b>${won(o.interest)}원</b><small>${o.days ? `${dd(o.from)} → ${dd(o.to)}, ${o.days}일` : '날짜 확인 중'}</small></div></div>
     ${o.alloc.length ? `<div class="src">${o.alloc.map(a => `<div><span>${esc(a.l.name)}</span><b>${man(a.amt)}원</b><small>${mrate(a.l) ? `연 ${mrate(a.l)}% · 이자 ${won(a.int)}원` : '이자 없음'}</small></div>`).join('')}</div>` : ''}
     ${o.fees ? `<p class="mut sm">청약 수수료 ${won(o.fees)}원까지 더하면 드는 비용은 <b>${won(o.cost)}원</b>이에요.</p>` : ''}
-    ${o.short > 0 ? `<p class="neg sm">쓸 수 있는 돈보다 ${man(o.short)}원 모자라요.</p>` : ''}${max && sh > max ? `<p class="neg sm">${my(ownOf(i))} 등급 한도 ${won(max)}주를 넘었어요.</p>` : ''}`;
+    ${o.short > 0 ? `<p class="neg sm">쓸 수 있는 돈보다 ${man(o.short)}원 모자라요.</p>` : ''}${o.reserved ? `<p class="mut sm">그때 ${o.who.slice(0, 2).map(w => esc(w.name)).join(', ')}${o.who.length > 2 ? ` 등 ${o.who.length}건` : ''}에 ${man(o.reserved)}원을 쓰고 있어서 남은 한도로 계산했어요.</p>` : ''}${max && sh > max ? `<p class="neg sm">${my(ownOf(i))} 등급 한도 ${won(max)}주를 넘었어요.</p>` : ''}`;
 }
 function subCard(i) {
   const td = today(), { L, c, s, p, m, max, fund, sh } = calcOf(i), own = ownOf(i), T = tiers(s, own), id = esc(i.id), mb = bk(s.broker, own);
@@ -509,15 +559,13 @@ function rSet(el) {
   $('#sPush').innerHTML = pushCard(); rFunds($('#sFunds')); rBrokers($('#sBrk'));
 }
 function rFunds(el) {
-  const own = curOwn(), pool = poolOf(own), S = SET(), L = loans(pool), lim = L.reduce((s, l) => s + limOf(l), 0), used = L.reduce((s, l) => s + (l.used || 0), 0), av = totalAvail(pool);
+  const own = curOwn(), pool = poolOf(own), S = SET(), L = loans(pool), lim = L.reduce((s, l) => s + limOf(l), 0), used = L.reduce((s, l) => s + (l.used || 0), 0), av = roomOn(pool, today());
   const flex = L.filter(l => mrate(l) > 0), fl = flex.reduce((s, l) => s + availOf(l), 0), w = fl ? flex.reduce((s, l) => s + availOf(l) * mrate(l), 0) / fl : 0;
-  const mx = Math.max(1, ...L.map(limOf));
   const src = own === 'me' ? '' : card(`<h2>${OWN[own]} 청약은 누구 돈으로 하나요?</h2><div class="seg" role="group">${[[own, `${OWN[own]} 돈`], ['me', '내 자금을 빌려서']].map(([k, t]) => `<button type="button" data-ipopool="${k}" aria-pressed="${pool === k}">${t}</button>`).join('')}</div>
     <p class="mut sm" style="margin-bottom:0">${pool === 'me' ? `내 대출·현금에서 빌린 것으로 보고 이자를 ${OWN[own]} 수익에서 빼요. 내 청약과 기간이 겹치면 남은 한도도 함께 계산해요.` : L.length ? `아래 ${OWN[own]} 자금으로 이자를 계산해요.` : `이자 없이 계산해요. ${OWN[own]} 이름으로 대출을 쓰면 아래에 넣어 주세요.`}</p>`);
-  el.innerHTML = src + `<div class="kpis">${kpi('가용 청약자금', man(av) + '원', '', 'gold')}${kpi('총 한도', man(lim) + '원', `다른 용도 사용 ${man(used)}`)}${kpi('1억을 하루 쓰면', won(1e8 * w / 100 / 365) + '원', `가중평균 연 ${w.toFixed(2)}%`)}</div>
-  ${card(`<div class="chead"><h2>${pool === 'me' ? own === 'me' ? '' : '내 ' : OWN[own] + ' '}대출·현금</h2>${pool === own ? '<button data-act="loanNew">+ 자금원</button>' : ''}</div><p class="mut sm">청약 증거금은 연 이자율이 낮은 자금원부터 채워 계산해요. '고정(이미 인출)'은 추가 비용 0원으로 봅니다.</p>
-    ${L.map(l => { const Lm = limOf(l), u = l.used || 0, stale = l.kind === '증권담보' && (!l.updatedAt || l.updatedAt < today()); return `<button class="item" data-act="loanEdit" data-id="${esc(l.id)}"><span class="t"><b>${esc(l.name)}</b><small>${esc(l.kind)} · ${l.kind === '현금' ? '이자 없음' : l.rate ? '연 ' + l.rate + '%' : '<span class="neg">금리 입력 필요</span>'}${l.mode === 'fixed' && l.kind !== '현금' ? ' · 고정' : ''}${stale ? ' · <span class="neg">평가금액 갱신 필요</span>' : ''}</small>
-      <span class="track" style="width:${Lm / mx * 100}%"><i style="width:${Lm ? u / Lm * 100 : 0}%;background:var(--mut)"></i><i style="width:${Lm ? availOf(l) / Lm * 100 : 0}%;background:var(--s1)"></i></span></span><span class="a num">${man(availOf(l))}<small>한도 ${man(Lm)}</small></span></button>`; }).join('') || '<div class="none">대출·현금을 등록하면 가용 청약자금과 이자가 계산돼요.</div>'}`)}
+  el.innerHTML = src + `<div class="kpis">${kpi('지금 더 쓸 수 있는 돈', man(av) + '원', '', 'gold')}${kpi('총 한도', man(lim) + '원', `다른 용도 사용 ${man(used)}`)}${kpi('1억을 하루 쓰면', won(1e8 * w / 100 / 365) + '원', `가중평균 연 ${w.toFixed(2)}%`)}</div>
+  ${card(`<div class="chead"><h2>${pool === 'me' ? own === 'me' ? '' : '내 ' : OWN[own] + ' '}대출·현금</h2>${pool === own ? '<button data-act="loanNew">+ 자금원</button>' : ''}</div><p class="mut sm">청약과 이벤트에 쓸 돈은 이율이 낮은 곳부터 한도까지 채워 계산해요. '고정(이미 인출)'은 추가 비용 0원으로 봅니다.</p>
+    ${loanRows(pool) || '<div class="none">대출·현금을 등록하면 가용 청약자금과 이자가 계산돼요.</div>'}`)}
   ${card(`<h2>계산 기준${own === 'me' ? '' : ' (모두 공통)'}</h2><form class="form" id="ipoSet">
     <label>기본 증거금률(%)<input name="margin" inputmode="decimal" value="${S.margin}"></label><label>증권거래세(%)<input name="tax" inputmode="decimal" value="${S.tax}"></label>
     <label>매도 수수료(%)<input name="sellFee" inputmode="decimal" value="${S.sellFee}"></label><label>환불일 = 마감 + (영업일)<input name="refundDays" inputmode="numeric" value="${S.refundDays}"></label>
@@ -598,19 +646,20 @@ function preview() {
     ${p.be ? `<p class="sm">배정 ${won(p.got)}주 기준, 공모가 ${won(p.p)}원에 이자·수수료·세금을 더하면 <b>${won(p.be)}원 이상</b>에 팔아야 이익이에요 (<b>+${p.beRate.toFixed(1)}%</b> 이상 상승).</p>` : ''}
     ${r.held ? `<p class="sm">아직 팔지 않은 주식 <b>${won(r.held)}주</b>는 '보유 중'으로 보여요.</p>` : ''}${p.short > 0 ? `<p class="neg sm">가용 자금보다 ${won(p.short)}원 많아요.</p>` : ''}`;
 }
-function loanSheet(id) {
-  const o = db.get('loans', id), d = o || { id: uid(), ...ownTag(curOwn()), kind: '마이너스', mode: 'flex', order: db.all('loans').length };
-  openSheet(`<h2>${o ? esc(o.name) : '자금원 추가'}</h2><div class="form">
+function loanSheet(id, own) {
+  const o = db.get('loans', id), d = o || { id: uid(), ...ownTag(own || curOwn()), kind: '마이너스', mode: 'flex', order: db.all('loans').length };
+  openSheet(`<h2>${o ? esc(o.name) : '대출·현금 넣기'}</h2><div class="form">
     ${field('name', '이름', d.name, 'text', 'placeholder="예: KB 마이너스 통장"')}${select('kind', '종류', d.kind, KINDS)}
     ${select('mode', '이자 방식', d.mode, [['flex', '쓴 만큼(마이너스형)'], ['fixed', '고정(이미 인출)']])}${field('rate', '연 이자율(%)', d.rate, 'text', 'inputmode="decimal"')}
     ${moneyIn('limit', '한도 / 보유 현금(원)', d.limit)}${moneyIn('used', '다른 용도로 사용 중(원)', d.used)}
-    ${moneyIn('val', '증권담보: 평가금액(원)', d.val)}${field('ltv', '증권담보: 담보인정비율(%)', d.ltv, 'text', 'inputmode="decimal"')}${moneyIn('cap', '증권담보: 최대 한도(원)', d.cap)}</div>
-    <p class="mut sm">증권담보는 평가금액×담보인정비율로 한도를 계산해요. 현금은 이자가 없어 가장 먼저 씁니다.</p>${sheetActions(!!o, 'loanDel', d.id)}`,
+    <div data-sec>${moneyIn('val', '증권담보: 평가금액(원)', d.val)}</div><div data-sec>${field('ltv', '증권담보: 담보인정비율(%)', d.ltv, 'text', 'inputmode="decimal"')}</div><div data-sec>${moneyIn('cap', '증권담보: 최대 한도(원)', d.cap)}</div></div>
+    <p class="mut sm">한도에는 받을 수 있는 전체 금액을 넣어 주세요. 이벤트와 공모주에 쓰는 돈은 앱이 알아서 빼니 '다른 용도'에는 그 밖에 쓰는 돈만 넣으면 돼요.<span data-sec> 증권담보는 평가금액×담보인정비율로 한도를 계산해요.</span></p>${sheetActions(!!o, 'loanDel', d.id)}`,
     async fd => {
       const n = { ...d, name: String(fd.get('name')).trim(), kind: fd.get('kind'), mode: fd.get('mode'), rate: num(fd.get('rate')), limit: num(fd.get('limit')), used: num(fd.get('used')), val: num(fd.get('val')), ltv: num(fd.get('ltv')), cap: num(fd.get('cap')) };
-      if (!n.name) return toast('이름을 넣어 주세요'); if (n.kind === '현금') { n.rate = 0; n.mode = 'flex'; } if (n.kind === '증권담보' && n.val) n.updatedAt = today();
+      if (!n.name) return toast('이름을 넣어 주세요'); if (!limOf(n)) return toast('한도를 넣어 주세요'); if (n.kind !== '현금' && !n.rate) return toast('연 이자율을 넣어 주세요'); if (n.kind === '현금') { n.rate = 0; n.mode = 'flex'; } if (n.kind === '증권담보' && n.val) n.updatedAt = today();
       closeSheet(); await db.put('loans', n); toast('저장했어요');
     });
+  const f = $('#sForm'), sec = () => f.querySelectorAll('[data-sec]').forEach(x => { x.hidden = f.elements.kind.value !== '증권담보'; }); f.oninput = sec; sec();
 }
 function brokerSheet(id) {
   const o = db.get('brokers', id), d = o || { id: uid(), ...ownTag(curOwn()), mult: 100, fee: 2000 };
@@ -903,7 +952,7 @@ document.addEventListener('click', async e => {
   else if (a === 'pushOn') { try { await enablePush(); } catch (err) { console.error(err); toast('알림을 켜지 못했어요. 크롬에서 다시 해 주세요'); } }
   else if (a === 'pushOff') disablePush();
   else if (a === 'pushLater') { localStorage.setItem('pushLater', '1'); rerender(); }
-  else if (a === 'loanNew') loanSheet();
+  else if (a === 'loanNew') loanSheet(null, b.dataset.own);
   else if (a === 'loanEdit') loanSheet(id);
   else if (a === 'loanDel') confirmTwice(b, async () => { closeSheet(); const old = await db.del('loans', id); toast('삭제했어요', () => db.put('loans', old)); });
   else if (a === 'brokerNew') brokerSheet();
