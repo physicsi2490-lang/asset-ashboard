@@ -603,6 +603,17 @@ html:not([data-theme=gold]) .hero::after{right:0;top:0;width:220px;height:170px;
 .subtabs.evtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:0}
 .evfit{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.evrew{font-size:16.5px;font-weight:700;line-height:1.45;margin:10px 0 4px}
 
+/* 대출 현황 (공모주·이벤트 공통) */
+.lnbox>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:48px}.lnbox>summary::-webkit-details-marker{display:none}
+.lnbox>summary::after{content:'›';font-size:24px;color:var(--mut);transform:rotate(90deg)}.lnbox[open]>summary::after{transform:rotate(-90deg)}
+.lnbox summary small{display:block;color:var(--mut);font-size:13px}.lnbox summary .neg{color:var(--neg)}.lnbox summary b{font-size:20px;letter-spacing:-.03em}
+.card.lnbox.lnbox:has(>.item+.item){display:block}
+.lnn{display:inline-grid;place-items:center;width:20px;height:20px;margin-right:6px;border-radius:50%;background:var(--card2);color:var(--sub);font-style:normal;font-size:12px}
+.lnleg{display:flex;gap:14px;margin:10px 2px 12px;font-size:13px;color:var(--mut)}.lnleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c)}
+.evsrc{margin:14px 2px 0;font-size:13px;font-weight:600;color:var(--mut)}.evsrc+.src{margin-top:0}
+.evsplit .form{margin-top:12px}#evMax p{margin:10px 2px 0}
+.evcap{margin:0 0 14px;padding:14px;background:rgb(var(--acc)/.1)}.evcap p{margin:6px 0;line-height:1.6}
+
 /* ==== 태블릿 ====
    600 이상: 아래 탭과 글자를 크게 · 760 이상(세로로 든 태블릿): 목록과 카드를 두 줄로
    900 이상(가로로 눕힌 태블릿): 왼쪽 메뉴(오른손으로 화면을 가리지 않게), 달력 옆에 내용 · 1100 이상(큰 태블릿): 긴 목록도 두 줄로 · 1400 이상(PC): 메뉴 글자를 옆으로 넓게 */

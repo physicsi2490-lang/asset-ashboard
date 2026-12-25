@@ -2,11 +2,11 @@
 //   앱 📷 버튼 → Claude 「굴려굴려 캡처 읽기」 페이지에서 사진·부분 고르고 「읽기」
 //   → 앱 주소 #cap=<z|j><base64url(JSON {v,k,items})> 로 돌아옴 → 탭별 확인 화면 → 저장
 // 추가 요금·API 키 없이 본인 Claude 계정으로 읽어요. # 뒤의 값은 서버로 전송되지 않아요.
-import * as db from './db.js?v=202612250730';
+import * as db from './db.js?v=202612251100';
 
 const PAGE = 'https://claude.ai/artifact/CX3dBKPJHqdwuxrEbMyb7U';
 const OWNER = 'UWcK5RMnfTQnPYfxHeMhQjqJiNB2'; // 이 페이지를 열 수 있는 사람 (firestore.rules 와 같은 값)
-export const KINDS = ['book', 'sol', 'yen', 'usd', 'ipo'];
+export const KINDS = ['book', 'sol', 'yen', 'usd', 'ipo', 'event'];
 const KEY = 'capIn';
 
 /** 캡처를 Claude로 읽을까요? 설정에서 고른 값, 없으면 주인 계정만 켜짐 (다른 가입자는 페이지를 열 수 없어요) */

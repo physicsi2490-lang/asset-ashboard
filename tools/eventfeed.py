@@ -7,7 +7,8 @@
 항목: id(영문 소문자·숫자·-), broker, title(40자 안), type(move 주식 옮기기|cash 현금 넣기|repeat 매주·매달|etc),
   fit(loan 대출로 잠깐 옮기기 좋음|cash 여윳돈|lock 연금·ISA처럼 묶이는 돈), reward(혜택 한 줄), evEnd(YYYY-MM-DD),
   sources [{name, url(https)}] 는 꼭 필요. 있으면: evStart, evEndNote, holdTo(유지 마지막 날), rule(last|all, 확인된 때만), every(week|month),
-  only(대상 제한, 예: 새 고객만), cond(조건), pay(지급 시기), note(주의할 점), tiers [{amt 옮길 금액, won 상금}].
+  only(대상 제한, 예: 새 고객만), cond(조건), pay(지급 시기), note(주의할 점), tiers [{amt 옮길 금액, won 상금}],
+  unit {per 이 금액마다, won 상금, max 최대 상금, min 최소 금액}, bonus [{amt 이 금액 이상이면, won 더 주는 돈}].
 안내문은 id "notice": {title, text, url, until}. checkedAt 은 저장한 날로 자동으로 들어가요. 확인 못 한 값은 비워 두세요.
 """
 import datetime as D, json, os, re, sys
@@ -15,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fs
 
 TODAY = D.datetime.now(D.timezone(D.timedelta(hours=9))).date().isoformat()
-KEYS = {'broker', 'title', 'type', 'fit', 'reward', 'evStart', 'evEnd', 'evEndNote', 'holdTo', 'rule', 'every', 'only', 'cond', 'pay', 'note', 'tiers', 'sources'}
+KEYS = {'broker', 'title', 'type', 'fit', 'reward', 'evStart', 'evEnd', 'evEndNote', 'holdTo', 'rule', 'every', 'only', 'cond', 'pay', 'note', 'tiers', 'unit', 'bonus', 'sources'}
 
 def day(s):
     try: return D.date.fromisoformat(s).isoformat() == s
@@ -33,6 +34,8 @@ def problems(o):
     S = o.get('sources') or []
     if not S or any(not str(s.get('url')).startswith('https://') or not s.get('name') for s in S): P.append('sources에 이름과 https 주소가 필요')
     if any(not (isinstance(t.get('amt'), int) and isinstance(t.get('won'), int)) for t in o.get('tiers') or []): P.append('tiers')
+    if any(not (isinstance(t.get('amt'), int) and isinstance(t.get('won'), int)) for t in o.get('bonus') or []): P.append('bonus')
+    if (u := o.get('unit')) and not (isinstance(u, dict) and all(isinstance(u.get(k), int) and u[k] > 0 for k in ('per', 'won')) and all(isinstance(u.get(k, 0), int) for k in ('max', 'min'))): P.append('unit')
     return P
 
 def main():
