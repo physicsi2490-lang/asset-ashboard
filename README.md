@@ -55,6 +55,7 @@ js/event.js           증권사 이벤트
 js/sol.js             부수입 장부
 js/homenote.js        함께 쓰는 가계부의 매주·매달 코멘트 계산
 js/invest.js          가계부 「투자」(예금·적금·주식) ↔ 자산 탭 연동
+js/swipe.js           화면을 옆으로 밀어 옆 탭으로 옮기기 (옆으로 미는 새 요소는 SKIP에 추가)
 js/app.js             홈·자산·설정, 화면 전환, 월별 순자산 기록
 ```
 
