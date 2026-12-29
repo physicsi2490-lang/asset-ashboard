@@ -687,3 +687,9 @@ a.item{text-decoration:none}
 }
 @media(min-width:900px) and (max-width:1399px) and (max-height:680px){.navbrand{display:none!important}.nav{padding-top:8px;padding-bottom:8px;gap:2px}.nav a{flex:1 0 44px;min-height:44px;max-height:64px;font-size:13px}.nav a .ic{font-size:19px;line-height:1.1}}
 @media(min-width:1200px){#homeMods{grid-template-columns:repeat(5,minmax(0,1fr))}#homeMods>a,#homeMods>a:nth-child(n+4){grid-column:auto}#homeMods .card{padding:18px 16px}#homeMods .mod b{font-size:21px}}
+
+/* 부수입: 기간 고르기, 공모주 자동 기록 모아 보기 */
+.solSpan{margin:0 0 12px;max-width:420px}
+.ipoWho{border-top:1px solid var(--line)}.ipoWho summary{display:flex;align-items:center;gap:12px;padding:12px 0;min-height:52px;cursor:pointer;list-style:none}
+.ipoWho summary::-webkit-details-marker{display:none}.ipoWho summary small{display:block;color:var(--mut)}
+.ipoWho summary::after{content:'▾';color:var(--mut)}.ipoWho[open] summary::after{content:'▴'}
