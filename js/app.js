@@ -1,19 +1,19 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612291230';
-import * as db from './db.js?v=202612291230';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612291230';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612291230';
-import * as yen from './yen.js?v=202612291230';
-import * as usd from './usd.js?v=202612291230';
-import * as ipo from './ipo.js?v=202612291230';
-import * as event from './event.js?v=202612291230';
-import * as sol from './sol.js?v=202612291230';
-import * as book from './book.js?v=202612291230';
-import * as stk from './stocks.js?v=202612291230';
-import * as reorder from './reorder.js?v=202612291230';
-import * as inv from './invest.js?v=202612291230';
-import * as theme from './theme.js?v=202612291230';
-import * as swipe from './swipe.js?v=202612291230';
-import * as cc from './claudecap.js?v=202612291230';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612291245';
+import * as db from './db.js?v=202612291245';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612291245';
+import { donut, area, showTip, hideTip } from './charts.js?v=202612291245';
+import * as yen from './yen.js?v=202612291245';
+import * as usd from './usd.js?v=202612291245';
+import * as ipo from './ipo.js?v=202612291245';
+import * as event from './event.js?v=202612291245';
+import * as sol from './sol.js?v=202612291245';
+import * as book from './book.js?v=202612291245';
+import * as stk from './stocks.js?v=202612291245';
+import * as reorder from './reorder.js?v=202612291245';
+import * as inv from './invest.js?v=202612291245';
+import * as theme from './theme.js?v=202612291245';
+import * as swipe from './swipe.js?v=202612291245';
+import * as cc from './claudecap.js?v=202612291245';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -49,14 +49,14 @@ function snapshot() {
 /* ---------- 라우팅 ---------- */
 const VIEWS = ['home', 'assets', 'yen', 'usd', 'ipo', 'event', 'sol', 'book', 'settings'];
 let view = 'home';
-function route() {
+function route(drawn) { // drawn === true: 옆으로 밀 때 이미 그려 둔 화면이라 다시 그리지 않아요
   if (location.hash.startsWith('#homejoin=')) { sessionStorage.setItem('homeJoin', location.hash.slice(10)); history.replaceState(null, '', '#book'); }
   if (location.hash.startsWith('#join=')) { sessionStorage.setItem('joinCode', location.hash.slice(6)); history.replaceState(null, '', '#sol'); }
   if (location.hash.startsWith('#cap=')) { const ok = cc.stash(location.hash); history.replaceState(null, '', '#home'); if (!ok) toast('캡처 내용이 온전히 오지 않았어요. 다시 읽어 주세요'); else if (stored) takeCap(); }
   view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   $$('section[data-v]').forEach(s => s.classList.toggle('on', s.dataset.v === view));
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === view));
-  render(true); scrollTo({ top: 0 });
+  if (drawn !== true) render(true); scrollTo({ top: 0 });
   if (view === 'yen') yen.refreshLive(); // 엔화 환율은 엔화 탭에 들어올 때만 새로 받아요
   if (view === 'usd') usd.refreshLive(); // 달러도 같은 방식
 }
@@ -87,14 +87,18 @@ function applyNav() {
   for (const t of tabOrder()) { const a = nav.querySelector(`a[data-t=${t}]`); if (!a) continue; a.dataset.sort = t; a.hidden = t !== 'home' && hide.has(t); nav.insertBefore(a, last); }
 }
 reorder.enable($('#nav'), ids => db.put('settings', { ...uiSet(), id: 'ui', tabs: ids, tabsV: TABS_V }), { sel: '#nav a[data-sort]', axis: () => matchMedia('(min-width: 900px)').matches ? 'y' : 'x' });
-swipe.enable($('#main'), { tabs: () => { const hide = new Set(uiSet().hide || []); return tabOrder().filter(t => t === 'home' || !hide.has(t)); }, current: () => view, go: t => { location.hash = t; } });
+swipe.enable($('#main'), { tabs: () => { const hide = new Set(uiSet().hide || []); return tabOrder().filter(t => t === 'home' || !hide.has(t)); }, current: () => view, draw,
+  mark: t => $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === t)), go: t => { history.pushState(null, '', '#' + t); route(true); } });
 function render(force) {
-  if (!force && document.body.classList.contains('sorting')) return later(); // 끌어서 옮기는 중에는 놓은 다음에 다시 그려요
+  if (!force && (document.body.classList.contains('sorting') || document.body.classList.contains('swiping'))) return later(); // 끌어서 옮기거나 옆으로 미는 중에는 놓은 다음에 다시 그려요
   if (!force && !$('#sheet').hidden) return; // 입력 중에는 화면을 다시 그리지 않음
   if (!force && document.activeElement?.matches?.('section input, section textarea, section select')) { pendingRender = true; return; }
   $('#todayLabel').textContent = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
-  const el = $(`section[data-v=${view}]`);
-  ({ home: renderHome, assets: renderAssets, yen: yen.render, usd: usd.render, ipo: ipo.render, event: event.render, sol: sol.render, book: book.render, settings: renderSettings })[view](el);
+  draw(view);
+}
+function draw(v) {
+  const el = $(`section[data-v=${v}]`);
+  ({ home: renderHome, assets: renderAssets, yen: yen.render, usd: usd.render, ipo: ipo.render, event: event.render, sol: sol.render, book: book.render, settings: renderSettings })[v](el);
 }
 let pendingRender = false;
 document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && !document.activeElement?.matches?.('section input, section textarea, section select')) { pendingRender = false; render(); } }, 50));
