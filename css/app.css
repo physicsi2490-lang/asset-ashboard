@@ -131,6 +131,13 @@ section[data-v].on{display:grid;gap:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .chead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 section>.chead{margin-bottom:0}
+/* 옆으로 밀어 탭 옮기기 (js/swipe.js). 떠 있는 ＋ 버튼은 움직이지 않아요 */
+html{overscroll-behavior-x:none}
+.main{touch-action:pan-y pinch-zoom}.main.zoomed{touch-action:auto}
+section.sw-drag>*:not(.fab){transform:translateX(var(--dx,0))}
+section.sw-back>*:not(.fab){transition:transform .2s ease-out}
+section.sw-in>*:not(.fab){animation:swin .24s ease-out}
+@keyframes swin{from{transform:translateX(var(--from,0))}to{transform:none}}
 .sect{margin:10px 2px -4px}
 .grid2{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:760px){.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}}
