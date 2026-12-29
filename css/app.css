@@ -650,7 +650,7 @@ a.item{text-decoration:none}
   #homeMods{grid-template-columns:repeat(2,minmax(0,1fr))}#homeMods>a:last-child:nth-child(odd){grid-column:1/-1}
 }
 @media(min-width:760px){
-  .card:has(>.dayb){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;align-items:start}.card:has(>.dayb)>*{grid-column:1/-1}.card:has(>.dayb)>.dayb{grid-column:auto}.dayb>.day{margin-top:8px}
+  :is(.card,.dlist):has(>.dayb){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;align-items:start}:is(.card,.dlist):has(>.dayb)>*{grid-column:1/-1}:is(.card,.dlist):has(>.dayb)>.dayb{grid-column:auto}.dayb>.day{margin-top:8px}
   .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}.pair>.none,.pair>.item{grid-column:1/-1}
   .pair>.todo,.pair>.inext{height:calc(100% - 10px)}
   .acols{display:block;columns:2;column-gap:20px}.acols>.group{break-inside:avoid;margin:0;padding-bottom:6px}.acols>.group>h3{margin-top:0;padding-top:12px}
@@ -673,8 +673,8 @@ a.item{text-decoration:none}
 }
 @media(min-width:1100px){
   section[data-v=book]>.hero,section[data-v=book]>.quick{grid-column:auto}
-  .card:has(>.item+.item){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;align-content:start}
-  .card:has(>.item+.item)>*{grid-column:1/-1}.card:has(>.item+.item)>.item{grid-column:auto}
+  :is(.card,.dlist):has(>.item+.item){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;align-content:start}
+  :is(.card,.dlist):has(>.item+.item)>*{grid-column:1/-1}:is(.card,.dlist):has(>.item+.item)>.item{grid-column:auto}
   :is(.grid2,.tside,.scols) .card:has(>.item+.item){grid-template-columns:minmax(0,1fr)}
   .hero.ylive:has(>.split3){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-items:start}
   .hero.ylive:has(>.split3)>*{grid-column:1}.hero.ylive:has(>.split3)>.chead{grid-column:1/-1}
@@ -695,3 +695,6 @@ a.item{text-decoration:none}
 .ipoWho{border-top:1px solid var(--line)}.ipoWho summary{display:flex;align-items:center;gap:12px;padding:12px 0;min-height:52px;cursor:pointer;list-style:none}
 .ipoWho summary::-webkit-details-marker{display:none}.ipoWho summary small{display:block;color:var(--mut)}
 .ipoWho summary::after{content:'▾';color:var(--mut)}.ipoWho[open] summary::after{content:'▴'}
+.solLog>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:48px}.solLog>summary::-webkit-details-marker{display:none}
+.solLog>summary::after{content:'▾';color:var(--mut)}.solLog[open]>summary::after{content:'▴'}.solLog>summary small{display:block;color:var(--mut);font-size:13px}.solLog>summary b{font-size:18px}
+.solLog h2{margin:0}.solLog[open]>summary{margin-bottom:12px}.solFind{align-items:center}.solFind input{flex:1;min-width:0}
