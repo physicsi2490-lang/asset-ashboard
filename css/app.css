@@ -4,7 +4,7 @@
   --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;
   --navw:232px;--r:20px;
 }
-/* ---- 테마 9가지 ----
+/* ---- 색 테마 9가지 (글꼴·모양까지 바뀌는 꾸미기 테마 5가지는 css/deco.css) ----
    gold=포인트색, gold2=포인트 글자색, acc/acc2=같은 색의 RGB, g2/g3=배경에 번지는 보조색,
    fg=얇은 선·면, well/wk=움푹한 칸, shade/sk=그림자, art=맨 위 카드 그림 */
 :root,[data-theme]{ /* 기본(미드나잇 골드). 다른 테마는 여기서 다른 값만 덮어써요 */
@@ -30,7 +30,8 @@
   --navc:10 24 18;--pop:#1a3027;--panel:#11241c;--dot:#375246;--dot2:#668878;
   --art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 170'%3E%3Cg fill='none' stroke='%23e2eea3' stroke-width='1.3' stroke-linecap='round' opacity='.5'%3E%3Cpath d='M214 4C178 34 150 74 138 134'/%3E%3C/g%3E%3Cg fill='%239fca6a' opacity='.34'%3E%3Cpath d='M184 32c-22-4-38 2-46 16 18 6 36 0 46-16z'/%3E%3Cpath d='M164 60c-22-3-37 4-44 19 18 5 35-2 44-19z'/%3E%3Cpath d='M149 92c-20-1-33 6-38 20 17 3 31-4 38-20z'/%3E%3C/g%3E%3Cg fill='%23e2eea3' opacity='.3'%3E%3Cpath d='M186 30c-2 22 5 37 20 44 5-18-3-36-20-44z'/%3E%3Cpath d='M166 58c-1 22 7 36 22 42 4-18-5-35-22-42z'/%3E%3Cpath d='M151 90c0 20 8 32 22 36 3-16-6-31-22-36z'/%3E%3C/g%3E%3C/svg%3E");
 }
-[data-theme=sky],[data-theme=blossom],[data-theme=spring],[data-theme=summer]{
+[data-theme=sky],[data-theme=blossom],[data-theme=spring],[data-theme=summer],
+[data-theme=diary],[data-theme=ribbon],[data-theme=candy],[data-theme=letter],[data-theme=retro]{
   color-scheme:light;
   --pos:#087a4b;--neg:#c92f35;--sun:#c92f35;--sat:#2563c9;--up:#d0312d;--dn:#2563c9;--onacc:#fff;
   --wk:.2;--sheen:rgba(255,255,255,.72);--sheen2:rgba(255,255,255,.72);--sel:#fff;--pop:#fff;--panel:#fff;
@@ -82,7 +83,7 @@
 }
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,"Samsung Sans","Noto Sans KR",system-ui,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.01em;overflow-x:clip;min-height:100dvh}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--font,"Pretendard Variable"),"Pretendard Variable",Pretendard,"Samsung Sans","Noto Sans KR",system-ui,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.01em;overflow-x:clip;min-height:100dvh}
 .glow{position:fixed;inset:0;pointer-events:none;z-index:0;
   background:radial-gradient(900px 500px at 85% -10%,rgb(var(--acc)/.16),transparent 60%),radial-gradient(700px 500px at -10% 30%,rgb(var(--g2)/.12),transparent 60%),radial-gradient(600px 400px at 60% 110%,rgb(var(--g3)/.10),transparent 60%)}
 a{color:var(--gold2)}
