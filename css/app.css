@@ -693,9 +693,11 @@ a.item{text-decoration:none}
 
 /* 부수입: 기간 고르기, 공모주 자동 기록 모아 보기 */
 .solSpan{margin:0 0 12px;max-width:420px}
-.ipoWho{border-top:1px solid var(--line)}.ipoWho summary{display:flex;align-items:center;gap:12px;padding:12px 0;min-height:52px;cursor:pointer;list-style:none}
-.ipoWho summary::-webkit-details-marker{display:none}.ipoWho summary small{display:block;color:var(--mut)}
-.ipoWho summary::after{content:'▾';color:var(--mut)}.ipoWho[open] summary::after{content:'▴'}
+.ipoWho{border-top:1px solid var(--line)}.ipoWho>summary{display:flex;align-items:center;gap:12px;padding:12px 0;min-height:52px;cursor:pointer;list-style:none}
+.ipoWho>summary::-webkit-details-marker{display:none}.ipoWho>summary small{display:block;color:var(--mut)}
+.ipoWho>summary::after{content:'▾';color:var(--mut)}.ipoWho[open]>summary::after{content:'▴'}
+.av.gic{background:rgb(var(--acc)/.14);font-size:18px}.gsub{padding-left:14px;margin-bottom:8px;border-left:2px solid var(--line)}.gsub>.ipoWho:first-child{border-top:0}
+.day.gmon{display:flex;justify-content:space-between}
 .solLog>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:48px}.solLog>summary::-webkit-details-marker{display:none}
 .solLog>summary::after{content:'▾';color:var(--mut)}.solLog[open]>summary::after{content:'▴'}.solLog>summary small{display:block;color:var(--mut);font-size:13px}.solLog>summary b{font-size:18px}
 .solLog h2{margin:0}.solLog[open]>summary{margin-bottom:12px}.solFind{align-items:center}.solFind input{flex:1;min-width:0}
