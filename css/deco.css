@@ -4,42 +4,50 @@
 [data-theme=diary]{ /* 다꾸 노트 */
   --font:"T diary";--r:10px;
   --bg:#faf3e3;--surface:#fffdf7;--card:#fffdf8;--card2:rgba(96,72,50,.075);
-  --line:rgba(96,72,50,.24);--ink:#3b322e;--mut:#75665c;--sub:#574a42;
+  --line:rgba(96,72,50,.24);--ink:#3b322e;--mut:#5c4e45;--sub:#463a33;
   --gold:#d0513f;--gold2:#ae3a2a;--acc:240 146 118;--acc2:174 58 42;--g2:122 196 176;--g3:248 205 96;
   --fg:96 72 50;--well:96 72 50;--shade:96 72 50;--sk:.45;--navc:255 252 243;--figtop:#3b322e;--dot:#d8c7ae;--dot2:#a8947b;--selsh:0 1px 3px rgba(96,72,50,.25);--panel:#fffdf7;--spark:"★";
 }
 [data-theme=ribbon]{ /* 딸기 리본 */
   --font:"T ribbon";--r:26px;
   --bg:#fff1f2;--surface:#fff;--card:#fffdfd;--card2:rgba(200,60,90,.075);
-  --line:rgba(190,60,90,.2);--ink:#43232b;--mut:#85606a;--sub:#69434e;
+  --line:rgba(190,60,90,.2);--ink:#43232b;--mut:#6b4550;--sub:#55323c;
   --gold:#d63f5f;--gold2:#b82a4a;--acc:244 142 162;--acc2:184 42 74;--g2:255 190 160;--g3:160 205 140;
   --fg:170 50 80;--well:200 70 100;--shade:170 50 80;--sk:.42;--navc:255 252 252;--figtop:#43232b;--dot:#f0c3cd;--dot2:#cb8c9b;--selsh:0 1px 4px rgba(170,50,80,.22);--spark:"♥";
 }
 [data-theme=candy]{ /* 솜사탕 젤리 */
   --font:"T candy";--r:30px;
   --bg:#f1eafe;--surface:#fff;--card:rgba(255,255,255,.86);--card2:rgba(118,76,200,.09);
-  --line:rgba(118,76,200,.15);--ink:#352450;--mut:#6f5d8e;--sub:#56447a;
+  --line:rgba(118,76,200,.15);--ink:#352450;--mut:#574673;--sub:#463563;
   --gold:#8450d8;--gold2:#6b39bd;--acc:176 140 246;--acc2:107 57 189;--g2:120 220 205;--g3:255 150 200;
   --fg:105 70 180;--well:118 76 200;--shade:105 70 180;--sk:.42;--navc:255 255 255;--figtop:#352450;--dot:#cfc0ee;--dot2:#9d87c8;--selsh:0 2px 6px rgba(105,70,180,.24);--spark:"●";
 }
 [data-theme=letter]{ /* 부티크 레터 */
   --font:"T letter";--r:3px;
   --bg:#f6f0e6;--surface:#fffcf6;--card:#fffcf6;--card2:rgba(110,80,50,.075);
-  --line:rgba(150,115,70,.32);--ink:#2f2522;--mut:#74655c;--sub:#574942;
+  --line:rgba(150,115,70,.32);--ink:#2f2522;--mut:#5b4d45;--sub:#463a34;
   --gold:#7d2a3c;--gold2:#7d2a3c;--acc:190 140 130;--acc2:125 42 60;--g2:200 175 130;--g3:150 165 130;
   --fg:130 95 60;--well:130 95 60;--shade:90 60 40;--sk:.4;--navc:253 249 241;--figtop:#7d2a3c;--dot:#d6c4a8;--dot2:#a48d6c;--selsh:0 1px 3px rgba(90,60,40,.2);--panel:#fffcf6;--spark:"✦";
 }
 [data-theme=retro]{ /* 레트로 미니룸 */
   --font:"T retro";--r:4px;
   --bg:#d6e6fb;--surface:#fff;--card:#fffefe;--card2:rgba(90,86,190,.1);
-  --line:rgba(63,61,143,.28);--ink:#2a2860;--mut:#5f5d92;--sub:#45437c;
+  --line:rgba(63,61,143,.28);--ink:#2a2860;--mut:#4b4980;--sub:#3a386e;
   --gold:#d23c86;--gold2:#ad2469;--acc:255 146 196;--acc2:173 36 105;--g2:140 200 255;--g3:190 170 255;
   --fg:63 61 143;--well:90 86 190;--shade:63 61 143;--sk:.5;--navc:236 232 255;--figtop:#2a2860;--dot:#bcb9e6;--dot2:#8683c4;--selsh:none;--spark:"♥";
 }
 
 /* ==== 꾸미기 테마 공통 ==== */
 html:is([data-theme=diary],[data-theme=ribbon],[data-theme=candy],[data-theme=letter],[data-theme=retro]){
-  font-synthesis:none;
+  /* 읽기 쉽게: 꾸밈 글꼴은 큰 제목과 맨 위 금액에만. 버튼·탭·본문·숫자·작은 글씨는 기본 글꼴로 조금 더 크고 진하게 */
+  & :is(h1,h2,.brand b,.navbrand b,.fig,.sectit){font-family:var(--font),"Pretendard Variable",Pretendard,sans-serif;font-synthesis:none}
+  & h1{font-size:clamp(27px,4.4vw,33px)}& h2{font-size:19px}.sectit{font-size:18px;color:var(--sub)}.isec{font-size:16px}.tag,.lab{font-size:15px;font-weight:700}
+  .brand .tagline{font-family:"Pretendard Variable",Pretendard,sans-serif;font-weight:600}.subtabs button,.seg button{font-weight:700;color:var(--sub)}
+  .mut,.delta,small{font-weight:500}.sm,.delta{font-size:14.5px}
+  .item .t small,.item .a small,.split3 small,.kpi small,.kpi>span,.brand small,.trk span,.facts span,.bigrow span,.bigrow small,.src small,.evnext small,.evstep small,.members small,.group h3,.tbl{font-size:14px}
+  .nav a{font-weight:700;color:var(--sub)}.nav a.on{color:var(--gold2)}
+  .split3{gap:7px}.split3 div{padding:10px 8px}.split3 b{font-size:clamp(14px,3.6vw,19px);letter-spacing:-.03em}
+  .bkd small{font-weight:700;letter-spacing:-.05em}.bkd.none b{opacity:.8}.chart text{font-weight:600}
   .card{backdrop-filter:none;-webkit-backdrop-filter:none;position:relative}
   .hero{overflow:visible}
   .hero.hero::after{border-radius:inherit;width:182px;height:141px}
@@ -52,16 +60,21 @@ html:is([data-theme=diary],[data-theme=ribbon],[data-theme=candy],[data-theme=le
   .grid2,.scols,.tcal,.tside{gap:20px}
   #ipoBody>.card,#ipoBody>div>.card,.icols .card,.icols .todo{margin-bottom:18px}.isec{margin-bottom:12px}
 }
+/* 폭이 좁은 폰(360px 안팎): 그림이 글씨를 가리지 않게 작게, 칸 안 글씨는 한 줄로 */
+@media(max-width:400px){html:is([data-theme=diary],[data-theme=ribbon],[data-theme=candy],[data-theme=letter],[data-theme=retro]){
+  .hero.hero::after{width:112px;height:87px}
+  .split3.split3{gap:6px;margin-left:-8px;margin-right:-8px}.split3.split3 div{padding:9px 7px}.split3.split3 small{font-size:13px;letter-spacing:-.04em;white-space:nowrap}.split3.split3 b{font-size:13.5px;letter-spacing:-.045em}
+  .qbtns{gap:6px;margin-left:-6px;margin-right:-6px}.qbtns.qbtns>*{font-size:13.5px;letter-spacing:-.04em;padding:0 3px;gap:3px;white-space:nowrap}
+}}
 /* 누를 때 톡 튀는 조각 (js/theme.js) */
 .spark{position:fixed;z-index:60;pointer-events:none;font-size:15px;line-height:1;margin:-8px;animation:spark .65s cubic-bezier(.15,.7,.4,1) forwards}
 @keyframes spark{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:translate(var(--sx),var(--sy)) rotate(var(--sr)) scale(1.15)}}
 
 /* ==== 다꾸 노트: 모눈종이 + 마스킹테이프 + 손으로 그린 테두리 + 형광펜 ==== */
 html[data-theme=diary]{
-  body{letter-spacing:-.045em}
   .isec{margin-bottom:18px}
   --wob:255px 18px 225px 16px/16px 225px 18px 255px;
-  .glow{background:linear-gradient(rgb(118 162 186/.17) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,rgb(118 162 186/.17) 1px,transparent 1px) 0 0/22px 22px}
+  .glow{background:linear-gradient(rgb(118 162 186/.1) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,rgb(118 162 186/.1) 1px,transparent 1px) 0 0/22px 22px}
   .card{border:1.5px solid rgb(var(--fg)/.5);border-radius:14px 9px 16px 8px/9px 15px 8px 14px;box-shadow:2px 3px 0 rgb(var(--shade)/.1)}
   .hero,.card.hot,.today-ipo,.aientry,.card.quick{background:var(--card)}
   .card:not(.members,.warn,.whoSum>.card)::before{content:"";position:absolute;z-index:2;left:22px;top:-12px;width:78px;height:22px;transform:rotate(-4deg);pointer-events:none;
@@ -69,7 +82,7 @@ html[data-theme=diary]{
     clip-path:polygon(0 0,3% 20%,0 40%,3% 60%,0 80%,3% 100%,100% 100%,97% 80%,100% 60%,97% 40%,100% 20%,97% 0)}
   .card.card.card:nth-child(4n+2)::before{--tp:134 205 186;transform:rotate(3deg)}.card.card.card:nth-child(4n+3)::before{--tp:244 160 150;transform:rotate(-2deg)}.card.card.card:nth-child(4n)::before{--tp:158 192 232;transform:rotate(4deg)}
   .modules{gap:20px 14px}
-  & h1,.card h2{width:fit-content;background:linear-gradient(transparent 60%,rgb(var(--g3)/.75) 60% 92%,transparent 92%);padding:0 4px;margin-left:-4px}
+  & h1,.card h2{letter-spacing:-.03em;width:fit-content;background:linear-gradient(transparent 60%,rgb(var(--g3)/.75) 60% 92%,transparent 92%);padding:0 4px;margin-left:-4px}
   .card:nth-child(even) h2{background-image:linear-gradient(transparent 60%,rgb(var(--g2)/.5) 60% 92%,transparent 92%)}
   .split3 div,.kpi,.bigrow>div{border:1.5px dashed rgb(var(--fg)/.38);background:rgb(var(--g3)/.13);border-radius:10px}
   .kpi.gold{background:rgb(var(--acc)/.2)}
@@ -94,7 +107,7 @@ html[data-theme=diary]{
 
 /* ==== 딸기 리본: 체크무늬 천 + 박음질 + 리본 ==== */
 html[data-theme=ribbon]{
-  .glow{background:repeating-linear-gradient(90deg,rgb(var(--acc)/.2) 0 18px,transparent 18px 36px),repeating-linear-gradient(rgb(var(--acc)/.2) 0 18px,transparent 18px 36px)}
+  .glow{background:repeating-linear-gradient(90deg,rgb(var(--acc)/.1) 0 18px,transparent 18px 36px),repeating-linear-gradient(rgb(var(--acc)/.1) 0 18px,transparent 18px 36px)}
   .card{border:0;box-shadow:0 6px 18px rgb(var(--shade)/.13)}
   .card:not(.members,.warn,.whoSum>.card){outline:1.6px dashed rgb(var(--acc)/.75);outline-offset:-8px;padding:24px 22px}
   .hero,.card.hot,.today-ipo,.aientry,.card.quick{background:linear-gradient(160deg,#fff,#ffeef1)}
@@ -124,9 +137,10 @@ html[data-theme=ribbon]{
 
 /* ==== 솜사탕 젤리: 말랑한 입체 카드 + 젤리 버튼 + 떠 있는 메뉴 ==== */
 html[data-theme=candy]{
+  & h2{font-size:21px}.brand b{line-height:1.4}
   --puff:inset 0 -7px 14px rgb(var(--acc)/.2),inset 0 3px 0 rgb(255 255 255/.95),0 10px 24px rgb(var(--shade)/.15);
   --jel:inset 0 -4px 0 rgb(var(--shade)/.2),inset 0 3px 2px rgb(255 255 255/.55),0 4px 10px rgb(var(--shade)/.18);
-  .glow{background:radial-gradient(60px 38px at 12% 20%,rgb(255 255 255/.6) 60%,transparent 62%),radial-gradient(46px 30px at 24% 21.500%,rgb(255 255 255/.6) 60%,transparent 62%),radial-gradient(70px 42px at 92% 62%,rgb(255 255 255/.6) 60%,transparent 62%),radial-gradient(48px 30px at 80% 63.500%,rgb(255 255 255/.6) 60%,transparent 62%),linear-gradient(165deg,#e6dcff,#ffe3f1 48%,#d8f6ef)}
+  .glow{background:radial-gradient(60px 38px at 12% 20%,rgb(255 255 255/.4) 60%,transparent 62%),radial-gradient(46px 30px at 24% 21.500%,rgb(255 255 255/.4) 60%,transparent 62%),radial-gradient(70px 42px at 92% 62%,rgb(255 255 255/.4) 60%,transparent 62%),radial-gradient(48px 30px at 80% 63.500%,rgb(255 255 255/.4) 60%,transparent 62%),linear-gradient(165deg,#e6dcff,#ffe3f1 48%,#d8f6ef)}
   .card{border:0;box-shadow:var(--puff)}
   .hero,.card.hot,.today-ipo,.aientry,.card.quick{background:linear-gradient(140deg,#fff,#f1e8ff 60%,#ffe6f3)}
   .split3 div,.bigrow>div,.kpi{border:0;border-radius:22px;background:rgb(255 255 255/.8);box-shadow:inset 0 -4px 8px rgb(var(--acc)/.18),0 3px 8px rgb(var(--shade)/.08)}
@@ -139,7 +153,7 @@ html[data-theme=candy]{
   .fab{box-shadow:var(--jel),0 10px 24px rgb(var(--shade)/.3)}
   .nav{border:0}
   .nav a.on{background:none;box-shadow:none}.nav a{position:relative;z-index:0}
-  .nav a .ic{color:#a893d2}.nav a.on .ic{color:#fff;animation:bounce .4s ease-out;transform:scale(.8)}
+  .nav a .ic{color:#8c74bd}.nav a.on .ic{color:#fff;animation:bounce .4s ease-out;transform:scale(.8)}
   .nav a.on::before{content:"";position:absolute;z-index:-1;top:0;left:50%;width:42px;height:38px;margin-left:-21px;border-radius:17px;background:linear-gradient(180deg,#b58cf6,var(--gold));box-shadow:var(--jel)}
   .spanel{border:0;background:linear-gradient(170deg,#fff,#f7f1ff);border-radius:34px 34px 0 0}
 }
@@ -160,12 +174,12 @@ html[data-theme=candy]{
 /* ==== 부티크 레터: 편지지 + 겹테두리 + 명조 ==== */
 html[data-theme=letter]{
   --gl:rgb(178 142 88/.75);
-  .glow{background:radial-gradient(1000px 600px at 50% -10%,rgb(255 253 247/.9),transparent 70%),repeating-linear-gradient(90deg,rgb(150 115 70/.05) 0 1px,transparent 1px 7px)}
+  .glow{background:radial-gradient(1000px 600px at 50% -10%,rgb(255 253 247/.9),transparent 70%),repeating-linear-gradient(90deg,rgb(150 115 70/.03) 0 1px,transparent 1px 7px)}
   .card{border:1px solid var(--gl);box-shadow:0 2px 10px rgb(var(--shade)/.06)}
   .card:not(.members,.warn,.whoSum>.card){outline:1px solid rgb(178 142 88/.38);outline-offset:-6px;padding:24px 22px}
   .hero,.card.hot,.today-ipo,.aientry,.card.quick{background:var(--card)}
   & h1{font-weight:700;letter-spacing:.01em}& h1::after{content:"";display:block;width:34px;height:3px;margin-top:8px;border:solid var(--gold2);border-width:1px 0}
-  .card h2{font-size:18px;letter-spacing:.01em;display:flex;align-items:center;gap:9px}.card h2::before{content:"";flex:none;width:6px;height:6px;background:var(--gold2);transform:rotate(45deg)}
+  .card h2{font-size:19px;letter-spacing:.01em;display:flex;align-items:center;gap:9px}.card h2::before{content:"";flex:none;width:6px;height:6px;background:var(--gold2);transform:rotate(45deg)}
   .brand b,.navbrand b{letter-spacing:.02em}.fig{letter-spacing:-.02em;font-weight:700}
   .split3 div,.bigrow>div{border:0;border-top:1px solid var(--gl);border-bottom:1px solid var(--gl);border-radius:0;background:none;padding:10px 4px}
   .split3{gap:12px}.bigrow{gap:14px}
@@ -190,12 +204,11 @@ html[data-theme=letter]{
 /* ==== 레트로 미니룸: 옛날 컴퓨터 창 + 도트 글꼴 ==== */
 html[data-theme=retro]{
   --bd:2px solid #3f3d8f;--up3:inset -2px -2px 0 rgb(63 61 143/.22),inset 2px 2px 0 #fff;--in3:inset 2px 2px 0 rgb(63 61 143/.25);
-  body{letter-spacing:0}
-  .glow{background:radial-gradient(circle,rgb(255 255 255/.75) 1.6px,transparent 2px) 0 0/18px 18px,linear-gradient(170deg,#c6defc,#dcd2ff 60%,#ffd9ec)}
+  .glow{background:radial-gradient(circle,rgb(255 255 255/.5) 1.4px,transparent 2px) 0 0/18px 18px,linear-gradient(170deg,#d9e9fd,#e8e2ff 60%,#ffe8f3)}
   .card{border:var(--bd);box-shadow:4px 4px 0 rgb(63 61 143/.28)}
   .hero,.card.hot,.today-ipo,.aientry,.card.quick{background:var(--card)}
   .card:not(.members,.warn,.whoSum>.card){padding-top:42px}
-  .card:not(.members,.warn,.whoSum>.card)::before{content:"♥ 굴려굴려";position:absolute;z-index:2;left:0;right:0;top:0;height:27px;line-height:25px;padding:0 9px;font-size:12px;font-weight:700;color:#2a2860;text-align:left;border-bottom:var(--bd);
+  .card:not(.members,.warn,.whoSum>.card)::before{font-family:"T retro",sans-serif;content:"♥ 굴려굴려";position:absolute;z-index:2;left:0;right:0;top:0;height:27px;line-height:25px;padding:0 9px;font-size:12px;font-weight:700;color:#2a2860;text-align:left;border-bottom:var(--bd);
     background:var(--winbtn) right 6px center/50px 14px no-repeat,linear-gradient(90deg,#ffa9d0,#cdbcff);pointer-events:none}
   .card.card.card:nth-child(3n+2)::before{background-image:var(--winbtn),linear-gradient(90deg,#a5d4ff,#cdbcff);content:"★ 오늘도 돈 굴리는 중"}.card.card.card:nth-child(3n)::before{background-image:var(--winbtn),linear-gradient(90deg,#a9ecd2,#a5d4ff);content:"☻ 내 미니룸"}
   .hero.card.card.card.card::before{content:"♥ 굴려굴려.exe";background-image:var(--winbtn),linear-gradient(90deg,#ffa9d0,#cdbcff)}
