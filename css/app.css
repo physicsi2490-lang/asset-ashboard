@@ -83,7 +83,7 @@
 }
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--font,"Pretendard Variable"),"Pretendard Variable",Pretendard,"Samsung Sans","Noto Sans KR",system-ui,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.01em;overflow-x:clip;min-height:100dvh}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,"Samsung Sans","Noto Sans KR",system-ui,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.01em;overflow-x:clip;min-height:100dvh}
 .glow{position:fixed;inset:0;pointer-events:none;z-index:0;
   background:radial-gradient(900px 500px at 85% -10%,rgb(var(--acc)/.16),transparent 60%),radial-gradient(700px 500px at -10% 30%,rgb(var(--g2)/.12),transparent 60%),radial-gradient(600px 400px at 60% 110%,rgb(var(--g3)/.10),transparent 60%)}
 a{color:var(--gold2)}
@@ -699,3 +699,5 @@ a.item{text-decoration:none}
 .solLog>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:48px}.solLog>summary::-webkit-details-marker{display:none}
 .solLog>summary::after{content:'▾';color:var(--mut)}.solLog[open]>summary::after{content:'▴'}.solLog>summary small{display:block;color:var(--mut);font-size:13px}.solLog>summary b{font-size:18px}
 .solLog h2{margin:0}.solLog[open]>summary{margin-bottom:12px}.solFind{align-items:center}.solFind input{flex:1;min-width:0}
+/* 폭이 좁은 폰: 가계부 달력 금액이 잘리지 않게 */
+@media(max-width:400px){.bkcal{margin:0 -10px}.bkg{gap:2px}.bkd{padding:5px 2px 4px}}
