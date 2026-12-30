@@ -1,12 +1,12 @@
 // 부수입: 가족 N잡 장부. 엔화 매도·공모주 매도 수익은 자동으로 들어옵니다.
-import * as db from './db.js?v=202612301510';
-import { esc, num, uid, today } from './util.js?v=202612301510';
-import { yenGain } from './yen.js?v=202612301510';
-import { usdGain } from './usd.js?v=202612301510';
-import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612301510';
-import { bars } from './charts.js?v=202612301510';
-import * as cap from './capture.js?v=202612301510';
-import * as cc from './claudecap.js?v=202612301510';
+import * as db from './db.js?v=202612302005';
+import { esc, num, uid, today } from './util.js?v=202612302005';
+import { yenGain } from './yen.js?v=202612302005';
+import { usdGain } from './usd.js?v=202612302005';
+import { $, $$, kpi, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, shrink } from './ui.js?v=202612302005';
+import { bars } from './charts.js?v=202612302005';
+import * as cap from './capture.js?v=202612302005';
+import * as cc from './claudecap.js?v=202612302005';
 
 export const CATS_IN = ['기프티콘 판매', '증권사 이벤트', '공모주', '배당', '강사비·강의', '환테크(엔화 등)', '리셀·카드적립', '통신사 사은품', '앱테크·포인트', '캐시백·리워드', '기타'];
 // 부수입은 번 돈만 적어요. 지출 분류는 예전에 지출로 적어 둔 기록을 보고 고칠 때만 써요
@@ -164,12 +164,34 @@ async function syncEvents(events, have) {
 let span = 'm'; // 'm' 한 달씩, 'y' 1년 전체
 const ipoOpen = new Set();
 let logOpen = false; // 내역은 접어 두고, 누를 때만 펼쳐요
-/** 공모주 탭에서 자동으로 들어온 수익: 판 달과 상관없이 그해 것을 사람별로 모아 보여 줘요 */
-function ipoCard(y, ms) {
-  const L = entries().filter(e => e.auto === 'ipo' && (e.date || '').startsWith(y + '-') && (view === 'all' || e.who === view));
-  const P = ms.map(m => [m, L.filter(e => e.who === m.id).sort((a, b) => b.date.localeCompare(a.date))]).filter(([, l]) => l.length); if (!P.length) return '';
-  return `<div class="card"><h2>${y}년 공모주 수익</h2><p class="mut sm">공모주 탭에서 자동으로 들어온 기록이에요. 판 날짜의 달에 들어가고, 이름을 누르면 종목이 모두 보여요.</p>
-    ${P.map(([m, l]) => { const s = l.reduce((a, e) => a + sv(e), 0); return `<details class="ipoWho" data-ipow="${esc(m.id)}"${ipoOpen.has(m.id) ? ' open' : ''}><summary><span class="av" style="background:${colorOf(m.id)}">${esc([...m.label][0] || '?')}</span><span class="grow"><b>${esc(m.label)}</b><small>${l.length}종목</small></span><b class="num ${pn(s)}">${sgn(s)}</b></summary>${l.map(e => row(e, true)).join('')}</details>`; }).join('')}</div>`;
+/** 큰 분류: 비슷한 분류끼리 묶어서 보여 줘요. 어디에도 없는 분류는 마지막 「앱테크·기타」로 가요 */
+const GROUPS = [
+  ['ipo', '공모주', '📈', ['공모주', '공모주·투자 비용']],
+  ['fx', '환테크', '💱', ['환테크(엔화 등)', '환전·송금 수수료']],
+  ['gift', '기프티콘', '🎟️', ['기프티콘 판매', '기프티콘·상품 구매']],
+  ['event', '증권사 이벤트', '🎁', ['증권사 이벤트']],
+  ['div', '배당', '💰', ['배당']],
+  ['card', '카드·리셀·통신사', '💳', ['리셀·카드적립', '캐시백·리워드', '통신사 사은품', '리셀 상품 구매', '카드 실적용 결제', '통신비·가입비']],
+  ['class', '강의', '🎤', ['강사비·강의']],
+  ['etc', '앱테크·기타', '🧩', []],
+];
+const groupOf = e => (GROUPS.find(g => g[3].includes(e.cat)) || GROUPS[GROUPS.length - 1])[0];
+const total = l => l.reduce((a, e) => a + sv(e), 0);
+const fold = (key, icon, name, sub, l, body) => { const s = total(l); return `<details class="ipoWho" data-ipow="${esc(key)}"${ipoOpen.has(key) ? ' open' : ''}><summary>${icon}<span class="grow"><b>${esc(name)}</b><small>${sub}</small></span><b class="num ${pn(s)}">${sgn(s)}</b></summary>${body}</details>`; };
+/** 달마다 합계를 붙여 나눈 목록 */
+const byMonth = l => [...new Set(l.map(e => e.date.slice(0, 7)))].map(k => { const m = l.filter(e => e.date.startsWith(k)); return `<div class="day gmon"><span>${+k.slice(5)}월</span><span class="num">${sgn(total(m))}</span></div><div class="dlist">${m.map(e => row(e, true)).join('')}</div>`; }).join('');
+/** 그해 기록을 큰 분류로 묶은 카드: 분류를 누르면 내역, 여러 사람이면 사람별로 한 번 더 접혀 있어요 */
+function groupCard(y, ms) {
+  const L = entries().filter(e => (e.date || '').startsWith(y + '-') && (view === 'all' || e.who === view)).sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0));
+  const G = GROUPS.map(g => [g, L.filter(e => groupOf(e) === g[0])]).filter(([, l]) => l.length).sort((a, b) => total(b[1]) - total(a[1])); if (!G.length) return '';
+  const mk = ymOf(cur), known = new Set(ms.map(m => m.id));
+  return `<div class="card"><h2>${y}년 분류별 내역</h2><p class="mut sm">1년 동안 번 돈을 큰 분류로 묶었어요. 누르면 내역이 보여요.</p>
+    ${G.map(([[id, name, icon], l]) => {
+      const mon = span === 'm' ? l.filter(e => e.date.startsWith(mk)) : [];
+      const P = [...ms.map(m => [m.id, m.label]), ['?', '가족']].map(([k, t]) => [k, t, l.filter(e => k === '?' ? !known.has(e.who) : e.who === k)]).filter(([, , x]) => x.length);
+      const body = P.length > 1 ? `<div class="gsub">${P.map(([k, t, x]) => fold(id + '|' + k, `<span class="av" style="background:${colorOf(k)}">${esc([...t][0] || '?')}</span>`, t, `${x.length}건`, x, byMonth(x))).join('')}</div>` : byMonth(l);
+      return fold(id, `<span class="av gic" aria-hidden="true">${icon}</span>`, name, `${l.length}건${mon.length ? ` · ${cur.getMonth() + 1}월 ${sgn(total(mon))}` : ''}`, l, body);
+    }).join('')}</div>`;
 }
 export function render(el) {
   const ms = members(), scope = view === 'all' ? entries() : entries().filter(e => e.who === view);
@@ -214,8 +236,8 @@ export function render(el) {
       ${ci.length ? `<p class="sub">어디서 벌었나</p>${barl(ci, 'var(--s3)')}` : ''}${!ci.length ? none(yr1 ? '이 해에 번 기록이 없어요.' : '이 달에 번 기록이 아직 없어요.') : ''}</div>
     <div class="card"><h2>${y}년 월별 순수익</h2><div id="solBars" class="chart"></div></div>
   </div>
-  ${ipoCard(y, ms)}
-  <details class="card solLog" data-sollog${logOpen ? ' open' : ''}><summary><span class="grow"><h2>내역</h2><small>${yr1 ? y + '년' : cur.getMonth() + 1 + '월'} 기록 ${rows.length}건 · 누르면 ${logOpen ? '접혀요' : '펼쳐요'}</small></span><b class="num ${pn(sum)}">${sgn(sum)}</b></summary>
+  ${groupCard(y, ms)}
+  <details class="card solLog" data-sollog${logOpen ? ' open' : ''}><summary><span class="grow"><h2>날짜순 내역·찾기</h2><small>${yr1 ? y + '년' : cur.getMonth() + 1 + '월'} 기록 ${rows.length}건 · 누르면 ${logOpen ? '접혀요' : '펼쳐요'}</small></span><b class="num ${pn(sum)}">${sgn(sum)}</b></summary>
     <div class="row solFind"><input id="solQ" type="search" placeholder="기록 찾기 (예: 공모주, 니콘내콘)" value="${esc(fq)}"><button class="txt" data-act="solCsv">CSV 복사</button></div>
     <div class="dlist">${fq ? `<p class="sub">찾은 기록 ${found.length}건 · 합계 ${sgn(found.reduce((s, e) => s + sv(e), 0))}</p>${found.slice(0, 60).map(e => row(e, true)).join('') || '<div class="none">찾는 기록이 없어요.</div>'}` : (list || none(yr1 ? '이 해의 기록이 없어요.' : '이 달의 기록이 없어요. 캡처를 올리거나 직접 추가해 보세요.'))}</div></details>
   <button class="fab pri noai-only" data-act="solCap" aria-label="부수입 기록 추가">＋ 기록</button>`;
