@@ -53,7 +53,7 @@ html:is([data-theme=diary],[data-theme=ribbon],[data-theme=candy],[data-theme=le
   .hero.hero::after{border-radius:inherit;width:182px;height:141px}
   .fig{line-height:1.3;margin:0;padding-bottom:.1em}
   .nav a .ic{width:27px;height:27px;font-size:0;background:currentColor;text-shadow:none;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
-  .nav a[data-t=home]{--i:var(--i-home)}.nav a[data-t=book]{--i:var(--i-book)}.nav a[data-t=sol]{--i:var(--i-sol)}.nav a[data-t=yen]{--i:var(--i-yen)}.nav a[data-t=usd]{--i:var(--i-usd)}.nav a[data-t=ipo]{--i:var(--i-ipo)}.nav a[data-t=event]{--i:var(--i-event)}.nav a[data-t=card]{--i:var(--i-card)}.nav a[data-t=assets]{--i:var(--i-assets)}.nav a[data-t=settings]{--i:var(--i-settings)}
+  .nav a[data-t=home]{--i:var(--i-home)}.nav a[data-t=book]{--i:var(--i-book)}.nav a[data-t=sol]{--i:var(--i-sol)}.nav a[data-t=yen]{--i:var(--i-yen)}.nav a[data-t=usd]{--i:var(--i-usd)}.nav a[data-t=ipo]{--i:var(--i-ipo)}.nav a[data-t=event]{--i:var(--i-event)}.nav a[data-t=card]{--i:var(--i-card)}.nav a[data-t=mvno]{--i:var(--i-mvno)}.nav a[data-t=assets]{--i:var(--i-assets)}.nav a[data-t=settings]{--i:var(--i-settings)}
   .top .iconbtn{color:transparent;position:relative}
   .top .iconbtn::before{content:"";position:absolute;inset:9px;background:var(--gold);-webkit-mask:var(--i-settings) center/contain no-repeat;mask:var(--i-settings) center/contain no-repeat}
   section[data-v].on{gap:18px}
