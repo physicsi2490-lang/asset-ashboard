@@ -627,6 +627,20 @@ html:not([data-theme=gold]) .hero::after{right:0;top:0;width:220px;height:170px;
 .lnleg{display:flex;gap:14px;margin:10px 2px 12px;font-size:13px;color:var(--mut)}.lnleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c)}
 .evsrc{margin:14px 2px 0;font-size:13px;font-weight:600;color:var(--mut)}.evsrc+.src{margin-top:0}
 .evsplit .form{margin-top:12px}#evMax p{margin:10px 2px 0}
+/* 알뜰폰 */
+#mvBody{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}#mvBody .kpis,#mvBody .card{margin:0}#mvBody .isec{margin-bottom:0}
+.subtabs.mvtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0}
+.kpis.mvk{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mvnet{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px}.mvnet small{display:block;color:var(--mut);font-size:13px}.mvnet b{font-size:16px}.mvnet>:first-child{flex:1 0 100%}.mvnet>:first-child b{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.mvline{margin:10px 0 0;line-height:1.55}
+.mvg{padding:12px;margin-bottom:10px;border:1px solid var(--line);border-radius:14px}.mvg .txt{margin-top:8px;min-height:36px;padding:0;color:var(--mut);font-size:13.5px}
+.mvprev{font-size:24px;font-weight:800;margin:2px 0}
+.mvchk{display:flex;align-items:center;gap:10px;margin:14px 0;min-height:44px}.mvchk input{width:22px;height:22px;min-height:0;flex:none}
+.mvgot summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer}
+.sheet [data-base][hidden]{display:none}
+@media(min-width:760px){#mvBody:has(>.ipc+.ipc){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#mvBody>:not(.ipc){grid-column:1/-1}}
+/* 탭이 많아져서 좁은 폰에서 글자가 겹치지 않게 */
+@media(max-width:480px){.nav a{font-size:11px;letter-spacing:-.07em;min-width:0}}
 .evcap{margin:0 0 14px;padding:14px;background:rgb(var(--acc)/.1)}.evcap p{margin:6px 0;line-height:1.6}
 
 /* ==== 태블릿 ====

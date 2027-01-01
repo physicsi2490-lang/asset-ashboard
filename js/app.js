@@ -1,19 +1,20 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202701011100';
-import * as db from './db.js?v=202701011100';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202701011100';
-import { donut, area, showTip, hideTip } from './charts.js?v=202701011100';
-import * as yen from './yen.js?v=202701011100';
-import * as usd from './usd.js?v=202701011100';
-import * as ipo from './ipo.js?v=202701011100';
-import * as event from './event.js?v=202701011100';
-import * as sol from './sol.js?v=202701011100';
-import * as book from './book.js?v=202701011100';
-import * as stk from './stocks.js?v=202701011100';
-import * as reorder from './reorder.js?v=202701011100';
-import * as inv from './invest.js?v=202701011100';
-import * as theme from './theme.js?v=202701011100';
-import * as swipe from './swipe.js?v=202701011100';
-import * as cc from './claudecap.js?v=202701011100';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202701020820';
+import * as db from './db.js?v=202701020820';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202701020820';
+import { donut, area, showTip, hideTip } from './charts.js?v=202701020820';
+import * as yen from './yen.js?v=202701020820';
+import * as usd from './usd.js?v=202701020820';
+import * as ipo from './ipo.js?v=202701020820';
+import * as event from './event.js?v=202701020820';
+import * as mvno from './mvno.js?v=202701020820';
+import * as sol from './sol.js?v=202701020820';
+import * as book from './book.js?v=202701020820';
+import * as stk from './stocks.js?v=202701020820';
+import * as reorder from './reorder.js?v=202701020820';
+import * as inv from './invest.js?v=202701020820';
+import * as theme from './theme.js?v=202701020820';
+import * as swipe from './swipe.js?v=202701020820';
+import * as cc from './claudecap.js?v=202701020820';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -47,7 +48,7 @@ function snapshot() {
 }
 
 /* ---------- 라우팅 ---------- */
-const VIEWS = ['home', 'assets', 'yen', 'usd', 'ipo', 'event', 'sol', 'book', 'settings'];
+const VIEWS = ['home', 'assets', 'yen', 'usd', 'ipo', 'event', 'mvno', 'sol', 'book', 'settings'];
 let view = 'home';
 function route(drawn) { // drawn === true: 옆으로 밀 때 이미 그려 둔 화면이라 다시 그리지 않아요
   if (location.hash.startsWith('#homejoin=')) { sessionStorage.setItem('homeJoin', location.hash.slice(10)); history.replaceState(null, '', '#book'); }
@@ -73,7 +74,7 @@ async function takeCap() {
 
 /* ---------- 아래 탭: 보이기/숨기기, 길게 눌러 자리 바꾸기 (계정마다 settings/ui 에 저장) ---------- */
 // 기본 순서 (사용자 요청 2026-12-17): 홈/가계부/부수입/엔화/달러/공모주/자산
-const TABS = [['home', '홈'], ['book', '가계부'], ['sol', '부수입'], ['yen', '엔화'], ['usd', '달러'], ['ipo', '공모주'], ['event', '이벤트'], ['assets', '자산']];
+const TABS = [['home', '홈'], ['book', '가계부'], ['sol', '부수입'], ['yen', '엔화'], ['usd', '달러'], ['ipo', '공모주'], ['event', '이벤트'], ['mvno', '알뜰폰'], ['assets', '자산']];
 const TABS_V = 2; // 이 숫자보다 예전에 저장된 순서는 한 번 버리고 기본 순서로 맞춰요
 const uiSet = () => db.get('settings', 'ui') || {};
 function tabOrder() {
@@ -98,7 +99,7 @@ function render(force) {
 }
 function draw(v) {
   const el = $(`section[data-v=${v}]`);
-  ({ home: renderHome, assets: renderAssets, yen: yen.render, usd: usd.render, ipo: ipo.render, event: event.render, sol: sol.render, book: book.render, settings: renderSettings })[v](el);
+  ({ home: renderHome, assets: renderAssets, yen: yen.render, usd: usd.render, ipo: ipo.render, event: event.render, mvno: mvno.render, sol: sol.render, book: book.render, settings: renderSettings })[v](el);
 }
 let pendingRender = false;
 document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && !document.activeElement?.matches?.('section input, section textarea, section select')) { pendingRender = false; render(); } }, 50));
@@ -110,13 +111,13 @@ db.onChange(n => { if (n === 'settings') { applyNav(); if (stored || db.storeMod
 
 /* ---------- 홈 ---------- */
 // 홈 카드 순서 (기본: 공모주/부수입/엔화/달러). 길게 눌러 끌면 settings/ui.home 에 저장돼요
-const HOME_CARDS = ['ipo', 'sol', 'yen', 'usd', 'event'];
+const HOME_CARDS = ['ipo', 'sol', 'yen', 'usd', 'event', 'mvno'];
 function homeOrder() { const o = (uiSet().home || []).filter(k => HOME_CARDS.includes(k)); return [...o, ...HOME_CARDS.filter(k => !o.includes(k))]; }
 let homeSortOn = false;
 function renderHome(el) {
   if (!homeSortOn) { homeSortOn = true; reorder.enable(el, ids => db.put('settings', { ...uiSet(), id: 'ui', home: ids }), { sel: '#homeMods > a[data-sort]', axis: c => getComputedStyle(c.parentElement).gridTemplateColumns.split(' ').length > 1 ? 'xy' : 'y' }); }
   const n = netWorth(), hist = db.all('history').sort((a, b) => a.id.localeCompare(b.id)).map(h => ({ ym: h.id, y: h.net }));
-  const y = yen.calc(), u = usd.calc(), I = ipo.summary(), Sl = sol.summary(), Ev = event.summary(), up = ipo.upcoming(10).slice(0, 5);
+  const y = yen.calc(), u = usd.calc(), I = ipo.summary(), Sl = sol.summary(), Ev = event.summary(), Mv = mvno.summary(), up = ipo.upcoming(10).slice(0, 5);
   const prev = hist.length > 1 ? hist[hist.length - 2] : null;
   const items = CATS.map(c => ({ label: c.label, value: Math.max(0, n.by[c.id]), color: c.hex })).filter(x => x.value > 0);
   const cf = sol.conflicts().length;
@@ -131,6 +132,7 @@ function renderHome(el) {
     yen: `<a class="card mod" draggable="false" data-sort="yen" href="#yen"><span class="tag" style="--c:var(--s3)">엔화 환테크</span><b class="num">${y.openYen ? won(y.value) : '보유 없음'}</b><small class="mut">${y.openYen ? `¥${Math.round(y.openYen).toLocaleString()} · 평가 <span class="${pn(y.unreal)}">${signed(y.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(y.yearReal)}">${signed(y.yearReal)}</span></small></a>`,
     usd: `<a class="card mod" draggable="false" data-sort="usd" href="#usd"><span class="tag" style="--c:#5f7fd6">달러 환테크</span><b class="num">${u.openUsd ? won(u.value) : '보유 없음'}</b><small class="mut">${u.openUsd ? `$${u.openUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} · 평가 <span class="${pn(u.unreal)}">${signed(u.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(u.yearReal)}">${signed(u.yearReal)}</span></small></a>`
   , event: `<a class="card mod" draggable="false" data-sort="event" href="#event"><span class="tag" style="--c:var(--s6)">금융사 이벤트</span><b class="num ${pn(Ev.active ? Ev.expect : Ev.yearNet)}">${Ev.active ? signed(Ev.expect) : Ev.yearNet ? signed(Ev.yearNet) : '진행 없음'}</b><small class="mut">${Ev.active ? `진행 ${Ev.active}개에서 남을 돈${Ev.next ? ` · <span class="${Ev.next.hot ? 'gold' : ''}">${Ev.next.dday} ${esc(Ev.next.name)} ${Ev.next.t}</span>` : ''}` : Ev.yearNet ? '올해 이벤트로 번 돈' : '주식 옮기기, 월급 입금, 매달 거래 이벤트를 챙겨 드려요'}</small></a>`
+  , mvno: `<a class="card mod" draggable="false" data-sort="mvno" href="#mvno"><span class="tag" style="--c:var(--s5)">알뜰폰</span><b class="num ${pn(Mv.active ? Mv.expect : Mv.yearNet)}">${Mv.active ? signed(Mv.expect) : Mv.total ? signed(Mv.yearNet) : '회선 없음'}</b><small class="mut">${Mv.active ? `쓰는 회선 ${Mv.active}개의 실질 이득${Mv.next ? ` · <span class="${Mv.next.hot ? 'gold' : ''}">${Mv.next.dday} ${esc(Mv.next.name)} ${esc(Mv.next.t)}</span>` : ''}` : Mv.total ? '올해 알뜰폰으로 남은 돈' : '받은 혜택에서 통신비를 빼고 남는 돈을 계산해 드려요'}</small></a>`
   })[k]).join('')}</div>
   <div class="grid2">
     <div class="card"><div class="chead"><h2>다가오는 공모주 일정</h2><a class="sm" href="#ipo">전체 ›</a></div>${up.length ? up.map(e => `<div class="ev"><span class="dot" style="background:${e.c}"></span><div class="grow"><b>${esc(e.i.name)}</b> <span class="mut sm">${e.t}</span></div><span class="when">${md(e.d)}</span></div>`).join('') : '<div class="none">열흘 안에 잡힌 일정이 없어요.</div>'}</div>
