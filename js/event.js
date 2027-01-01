@@ -1,9 +1,9 @@
 // 증권사 이벤트: 주식 옮기기(타사대체)·매주/매달 거래 미션·현금 넣기·그 밖의 이벤트. 할 일과 날짜, 대출 이자, 남는 돈을 계산해요.
-import * as db from './db.js?v=202701011100';
-import { esc, num, uid, today, addDays, won, man } from './util.js?v=202701011100';
-import { $, kpi, pn, signedWon, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202701011100';
-import * as ipo from './ipo.js?v=202701011100';
-import * as cc from './claudecap.js?v=202701011100';
+import * as db from './db.js?v=202701020820';
+import { esc, num, uid, today, addDays, won, man } from './util.js?v=202701020820';
+import { $, kpi, pn, signedWon, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202701020820';
+import * as ipo from './ipo.js?v=202701020820';
+import * as cc from './claudecap.js?v=202701020820';
 
 const { isBiz, bizAdd, bizBack, diff, dd, OWNERS } = ipo;
 const OWN = Object.fromEntries(OWNERS), ownOf = e => OWN[e?.owner] ? e.owner : 'me';
@@ -237,6 +237,8 @@ export function summary() {
   const y = today().slice(0, 4), A = all().filter(e => !closed(e)), N = A.map(e => ({ e, s: nextOf(e) })).filter(x => x.s?.d).sort((a, b) => a.s.d.localeCompare(b.s.d))[0];
   return { active: A.length, expect: A.reduce((s, e) => s + calc(e).net, 0), yearNet: paidAll().filter(x => x.date.startsWith(y)).reduce((s, x) => s + x.net, 0), next: N && { t: N.s.t, d: N.s.d, dday: dday(N.s.d), name: nameOf(N.e), hot: N.s.d <= today() } };
 }
+/** 다른 탭(카드테크)이 같은 아침 알림에 얹는 것: [{d, t, b, tag, url}] */
+let extra = null; export const linkPush = fn => { extra = fn; };
 let nxT; function publishNext() {
   if (db.storeMode() !== 'cloud' || !ipo.canPush() || !db.get('settings', 'push')) return;
   const td = today(), items = [];
@@ -246,10 +248,11 @@ let nxT; function publishNext() {
     add(day, day === s.d ? '오늘' : dd(s.d));
     if (['redep', 'move', 't'].includes(kd(s.k))) add(bizBack(day, 1), `미리 알림 ${dd(s.d)}`); // 놓치면 상금이 날아가는 일은 하루 전에도
   }
+  items.push(...(extra?.() || []));
   items.sort((a, b) => (a.d + a.tag).localeCompare(b.d + b.tag));
   const key = L => JSON.stringify((L || []).map(i => [i.d, i.t, i.b, i.tag])); if (key(db.get('settings', 'eventNext')?.items) !== key(items)) db.put('settings', { id: 'eventNext', items });
 }
-db.onChange(n => { if (n === 'events' || n === 'settings') { clearTimeout(nxT); nxT = setTimeout(publishNext, 4000); } });
+db.onChange(n => { if (n === 'events' || n === 'cards' || n === 'settings') { clearTimeout(nxT); nxT = setTimeout(publishNext, 4000); } });
 
 /* ---------- 화면 ---------- */
 let tab = 'now', bk = '', calM = '', calD = '', yr = ''; const open = new Set();
