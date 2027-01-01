@@ -165,31 +165,32 @@ const K={
 같은 날 같은 매도가 여러 번 나뉘어 체결됐으면 종목별로 주수와 금액을 더하고 단가는 평균으로 한 건. 판 날짜가 다르면 따로 적는다.
 출력: {"items":[{"stage":"alloc","stock":"...","broker":null,"date":"...","shares":null,"amount":null,"dep":null,"fee":null,"alloc":2,"allocAmt":null,"refundAmt":null,"refundDate":null,"sellQty":null,"sellPrice":null,"sellAmt":null,"sellFee":null,"sellTax":null,"profit":null,"buyPrice":null,"buyAmt":null,"subDate":null,"listDate":null,"periodFrom":null,"periodTo":null}]}`},
 };
-const EV_T={move:"주식 옮기기",repeat:"매주·매달",cash:"현금 넣기",etc:"기타"},EV_D={applied:"신청",bought:"매수",moved:"입고",sold:"매도",repaid:"출금",redeposited:"다시 입금"};
+const EV_T={move:"주식 옮기기",repeat:"매주·매달",cash:"현금 넣기",salary:"월급 입금",etc:"기타"},EV_D={applied:"신청",bought:"매수",moved:"입고",sold:"매도",repaid:"출금",redeposited:"다시 입금"};
 const ewon=n=>n>=1e8&&n%1e6===0?(n/1e8).toLocaleString("ko-KR")+"억원":n>=1e4&&n%1e4===0?(n/1e4).toLocaleString("ko-KR")+"만원":won(n);
-K.event={n:"이벤트",hint:"증권사 이벤트 안내, 신청 내역, 참여 현황 화면을 올려 주세요. 안내가 길면 여러 장으로 나눠 찍어도 돼요.",
+K.event={n:"이벤트",hint:"증권사·은행 이벤트 안내, 월급 입금 내역, 신청 내역, 참여 현황 화면을 올려 주세요. 안내가 길면 여러 장으로 나눠 찍어도 돼요.",
  fix:o=>{const r={broker:str(o.broker,20),title:str(o.title,40)};if(!r.broker&&!r.title)return null;
-  for(const[k,l]of Object.entries({type:["move","repeat","cash","etc"],rule:["last","all"],every:["week","month"],per:["all","each"],tax:["no"]}))if(l.includes(o[k]))r[k]=o[k];
+  for(const[k,l]of Object.entries({type:["move","repeat","cash","salary","etc"],rule:["last","all"],every:["week","month"],per:["all","each"],tax:["no"]}))if(l.includes(o[k]))r[k]=o[k];
   for(const k of["evStart","evEnd","holdTo","payDate","gotDate",...Object.keys(EV_D)])if(day(o[k]))r[k]=day(o[k]);
   for(const k of["amount","tradeAmt","reward","got"]){const v=Math.round(Math.abs(numb(o[k])));if(v)r[k]=v}
   for(const k of["tiers","bonus"]){const l=(Array.isArray(o[k])?o[k]:[]).map(t=>({amt:Math.round(numb(t?.amt)),won:Math.round(numb(t?.won))})).filter(t=>t.amt>0&&t.won>0);if(l.length)r[k]=l}
   const u=o.unit;if(numb(u?.per)>0&&numb(u?.won)>0)r.unit={per:numb(u.per),won:numb(u.won),max:numb(u.max),min:numb(u.min)};
   const t=(Array.isArray(o.trades)?o.trades:[]).map(t=>({d:day(t?.d),amt:Math.round(Math.abs(numb(t?.amt)))})).filter(t=>t.d&&t.amt);if(t.length)r.trades=t;
-  if(o.isApplied===true)r.isApplied=true;if(str(o.cond,200))r.cond=str(o.cond,200);return r},
- row:o=>[`${o.broker||"증권사 못 읽음"}${o.title?" · "+o.title:""}`,[o.type&&EV_T[o.type],(o.evStart||o.evEnd)&&`기간 ${o.evStart||"?"}~${o.evEnd||"?"}`,o.holdTo&&`${o.holdTo}까지 유지`,o.rule&&(o.rule==="all"?"기간 내내 유지":"마지막 날 잔고만 확인"),o.tradeAmt&&`거래 ${ewon(o.tradeAmt)} 이상`,o.tiers&&"상금 "+o.tiers.map(t=>`${ewon(t.amt)} 이상 ${ewon(t.won)}`).join(", "),o.unit&&`${ewon(o.unit.per)}마다 ${ewon(o.unit.won)}${o.unit.max?`(최대 ${ewon(o.unit.max)})`:""}`,o.bonus&&"추가 "+o.bonus.map(t=>`${ewon(t.amt)} 이상 ${ewon(t.won)}`).join(", "),o.reward&&`상금 ${ewon(o.reward)}`,o.payDate&&`지급 ${o.payDate}`,o.amount&&`내 금액 ${ewon(o.amount)}`,o.isApplied&&!o.applied&&"신청함",...Object.keys(EV_D).map(k=>o[k]&&`${EV_D[k]} ${o[k]}`),o.trades&&`거래 ${o.trades.length}건`,o.got&&`받은 상금 ${won(o.got)}`,o.cond].filter(Boolean).join(" · ")],
- p:()=>`첨부한 것은 한국 증권사의 이벤트 캡처다. 이벤트 안내문, 신청·참여 현황, 그 이벤트 때문에 한 주식 입고(타사대체)·매수·매도·입출금 내역, 상금 지급 알림일 수 있다. 이벤트마다 한 건으로 모아라. 같은 이벤트를 나눠 찍은 여러 장은 한 건이다.
-- broker: 이벤트를 하는 증권사(예: KB증권, 하나증권). title: 이벤트 이름, 짧게.
-- type: 다른 증권사 주식을 옮기면 "move", 매주·매달 거래나 유지를 되풀이하면 "repeat", 현금·연금·ISA를 넣으면 "cash", 그 밖은 "etc".
+  if(r.type==="salary"){if(str(o.word,10))r.word=str(o.word,10);const d=Math.round(numb(o.day));if(d>=1&&d<=31)r.day=d}if(o.isApplied===true)r.isApplied=true;if(str(o.cond,200))r.cond=str(o.cond,200);return r},
+ row:o=>[`${o.broker||"증권사 못 읽음"}${o.title?" · "+o.title:""}`,[o.type&&EV_T[o.type],(o.evStart||o.evEnd)&&`기간 ${o.evStart||"?"}~${o.evEnd||"?"}`,o.holdTo&&`${o.holdTo}까지 유지`,o.rule&&(o.rule==="all"?"기간 내내 유지":"마지막 날 잔고만 확인"),o.tradeAmt&&`${o.type==="salary"?"매달 입금":"거래"} ${ewon(o.tradeAmt)} 이상`,o.word&&`내역 「${o.word}」`,o.day&&`매달 ${o.day}일`,o.tiers&&"상금 "+o.tiers.map(t=>`${ewon(t.amt)} 이상 ${ewon(t.won)}`).join(", "),o.unit&&`${ewon(o.unit.per)}마다 ${ewon(o.unit.won)}${o.unit.max?`(최대 ${ewon(o.unit.max)})`:""}`,o.bonus&&"추가 "+o.bonus.map(t=>`${ewon(t.amt)} 이상 ${ewon(t.won)}`).join(", "),o.reward&&`상금 ${ewon(o.reward)}`,o.payDate&&`지급 ${o.payDate}`,o.amount&&`내 금액 ${ewon(o.amount)}`,o.isApplied&&!o.applied&&"신청함",...Object.keys(EV_D).map(k=>o[k]&&`${EV_D[k]} ${o[k]}`),o.trades&&`${o.type==="salary"?"입금":"거래"} ${o.trades.length}건`,o.got&&`받은 상금 ${won(o.got)}`,o.cond].filter(Boolean).join(" · ")],
+ p:()=>`첨부한 것은 한국 증권사나 은행의 이벤트 캡처다. 이벤트 안내문, 신청·참여 현황, 그 이벤트 때문에 한 주식 입고(타사대체)·매수·매도·입출금 내역, 상금 지급 알림일 수 있다. 이벤트마다 한 건으로 모아라. 같은 이벤트를 나눠 찍은 여러 장은 한 건이다.
+- broker: 이벤트를 하는 금융사(예: KB증권, 하나은행). title: 이벤트 이름, 짧게.
+- type: 다른 증권사 주식을 옮기면 "move", 매주·매달 거래나 유지를 되풀이하면 "repeat", 현금·연금·ISA를 넣으면 "cash", 매달 급여·월급으로 입금(급여이체)하면 "salary", 그 밖은 "etc".
 - evStart, evEnd: 이벤트 기간. holdTo: 자산을 유지해야 하는 마지막 날(잔고 유지일, 자산 평가일). payDate: 상금 지급 예정일. 모두 "YYYY-MM-DD". "1월 중"처럼 날짜가 아니면 null로 두고 cond에 적는다. 연도가 없으면 화면의 다른 날짜와 오늘을 보고 정한다.
 - rule: 유지 마지막 날(평가일)의 잔고만 본다고 분명히 적혀 있으면 "last", 기간 중에 출금·출고하거나 잔고가 모자라면 탈락한다고 분명히 적혀 있으면 "all", 분명하지 않으면 null.
 - 상금: 금액 구간마다 상금이 정해져 있으면 tiers [{"amt":100000000,"won":200000}](amt는 구간의 시작 금액). "1,000만원당 2만원"이면 unit {"per":10000000,"won":20000,"max":최대 상금 또는 null,"min":최소 금액 또는 null}. "1억원 이상이면 10만원 추가"는 bonus [{"amt":100000000,"won":100000}]. 상금이 하나로 정해져 있으면 reward. 추첨 경품은 넣지 말고 cond에 적는다.
 - 되풀이하는 이벤트: every "week" 또는 "month", tradeAmt 한 번에 거래할 금액, per는 회차마다 주면 "each", 끝나고 한 번에 주면 "all".
-- tax: 제세공과금을 증권사가 낸다고 적혀 있으면 "no", 아니면 null.
+- 월급 입금(salary): tradeAmt 매달 넣어야 하는 최소 금액, word 입금 내역에 써야 하는 말(예: "월급", "급여"), day 급여일이 정해져 있으면 그 날짜(숫자), trades는 내가 그 금융사에 월급으로 넣은 입금. 은행 거래내역에서 적요가 월급·급여인 입금만 있는 화면도 type "salary"로 한 건 만들고 trades에 모두 적는다. 회사 이름이나 보낸 사람은 적지 않는다.
+- tax: 제세공과금을 금융사가 낸다고 적혀 있으면 "no", 아니면 null.
 - 내 참여 현황: isApplied 신청이 끝났으면 true, applied 신청한 날, amount 내가 실제로 옮기거나 넣은 금액(순입고·순입금액), trades 이 이벤트로 인정되는 내 거래 [{"d":"YYYY-MM-DD","amt":1000000}], got 실제로 받은 상금과 gotDate 받은 날.
 - 내가 이미 한 일의 날짜: bought 옮길 주식을 산 날, moved 이벤트 증권사로 입고된 날, sold 판 날, repaid 돈을 뺀 날, redeposited 다시 넣은 날. 화면에 실제 내역이 있을 때만 적는다. 안내문의 일정을 내가 한 일로 적지 않는다.
 - cond: 놓치면 상금을 못 받는 조건을 쉬운 한국어로 120자 안에. 거래 금액 조건, 인정되지 않는 종목(예: ETF 제외), 신청 방법, 중간 출금 가능 여부, 대상 고객을 먼저 적는다.
 안내문의 최소·최대 금액을 내 금액으로 적지 않는다. 보이지 않는 값은 null. 계산하거나 지어내지 않는다. 계좌번호와 이름은 적지 않는다.
-출력: {"items":[{"broker":"...","title":"...","type":"move","evStart":null,"evEnd":null,"holdTo":null,"payDate":null,"rule":null,"tiers":null,"unit":null,"bonus":null,"reward":null,"every":null,"tradeAmt":null,"per":null,"tax":null,"isApplied":null,"applied":null,"amount":null,"trades":null,"bought":null,"moved":null,"sold":null,"repaid":null,"redeposited":null,"got":null,"gotDate":null,"cond":null}]}`};
+출력: {"items":[{"broker":"...","title":"...","type":"move","evStart":null,"evEnd":null,"holdTo":null,"payDate":null,"rule":null,"tiers":null,"unit":null,"bonus":null,"reward":null,"every":null,"tradeAmt":null,"word":null,"day":null,"per":null,"tax":null,"isApplied":null,"applied":null,"amount":null,"trades":null,"bought":null,"moved":null,"sold":null,"repaid":null,"redeposited":null,"got":null,"gotDate":null,"cond":null}]}`};
 let kind="book",pics=[],at=0,busy=false,ctl=null;
 let saved="";try{saved=localStorage.getItem("gulcap")||""}catch{}
 const fromHash=()=>{const h=location.hash.slice(1);return K[h]?h:""};
