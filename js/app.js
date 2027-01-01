@@ -1,19 +1,19 @@
-import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202612302005';
-import * as db from './db.js?v=202612302005';
-import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202612302005';
-import { donut, area, showTip, hideTip } from './charts.js?v=202612302005';
-import * as yen from './yen.js?v=202612302005';
-import * as usd from './usd.js?v=202612302005';
-import * as ipo from './ipo.js?v=202612302005';
-import * as event from './event.js?v=202612302005';
-import * as sol from './sol.js?v=202612302005';
-import * as book from './book.js?v=202612302005';
-import * as stk from './stocks.js?v=202612302005';
-import * as reorder from './reorder.js?v=202612302005';
-import * as inv from './invest.js?v=202612302005';
-import * as theme from './theme.js?v=202612302005';
-import * as swipe from './swipe.js?v=202612302005';
-import * as cc from './claudecap.js?v=202612302005';
+import { esc, num, won, man, today, thisYm, md, uid } from './util.js?v=202701011100';
+import * as db from './db.js?v=202701011100';
+import { $, $$, kpi, signed, pn, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202701011100';
+import { donut, area, showTip, hideTip } from './charts.js?v=202701011100';
+import * as yen from './yen.js?v=202701011100';
+import * as usd from './usd.js?v=202701011100';
+import * as ipo from './ipo.js?v=202701011100';
+import * as event from './event.js?v=202701011100';
+import * as sol from './sol.js?v=202701011100';
+import * as book from './book.js?v=202701011100';
+import * as stk from './stocks.js?v=202701011100';
+import * as reorder from './reorder.js?v=202701011100';
+import * as inv from './invest.js?v=202701011100';
+import * as theme from './theme.js?v=202701011100';
+import * as swipe from './swipe.js?v=202701011100';
+import * as cc from './claudecap.js?v=202701011100';
 
 const CATS = [
   { id: 'cash', label: '현금·예금', hex: '#338ced' }, { id: 'stock', label: '주식·ETF', hex: '#e76624' }, { id: 'yen', label: '엔화', hex: '#00a888' }, { id: 'usd', label: '달러', hex: '#5f7fd6' },
@@ -130,7 +130,7 @@ function renderHome(el) {
     sol: `<a class="card mod" draggable="false" data-sort="sol" href="#sol"><span class="tag" style="--c:var(--s7)">부수입</span><b class="num ${pn(Sl.monthNet)}">${signed(Sl.monthNet)}</b><small class="mut">이번 달 가족 부수입 · 올해 ${signed(Sl.yearNet)}</small></a>`,
     yen: `<a class="card mod" draggable="false" data-sort="yen" href="#yen"><span class="tag" style="--c:var(--s3)">엔화 환테크</span><b class="num">${y.openYen ? won(y.value) : '보유 없음'}</b><small class="mut">${y.openYen ? `¥${Math.round(y.openYen).toLocaleString()} · 평가 <span class="${pn(y.unreal)}">${signed(y.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(y.yearReal)}">${signed(y.yearReal)}</span></small></a>`,
     usd: `<a class="card mod" draggable="false" data-sort="usd" href="#usd"><span class="tag" style="--c:#5f7fd6">달러 환테크</span><b class="num">${u.openUsd ? won(u.value) : '보유 없음'}</b><small class="mut">${u.openUsd ? `$${u.openUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} · 평가 <span class="${pn(u.unreal)}">${signed(u.unreal)}</span> · ` : ''}올해 실현 <span class="${pn(u.yearReal)}">${signed(u.yearReal)}</span></small></a>`
-  , event: `<a class="card mod" draggable="false" data-sort="event" href="#event"><span class="tag" style="--c:var(--s6)">증권사 이벤트</span><b class="num ${pn(Ev.active ? Ev.expect : Ev.yearNet)}">${Ev.active ? signed(Ev.expect) : Ev.yearNet ? signed(Ev.yearNet) : '진행 없음'}</b><small class="mut">${Ev.active ? `진행 ${Ev.active}개에서 남을 돈${Ev.next ? ` · <span class="${Ev.next.hot ? 'gold' : ''}">${Ev.next.dday} ${esc(Ev.next.name)} ${Ev.next.t}</span>` : ''}` : Ev.yearNet ? '올해 이벤트로 번 돈' : '주식 옮기기, 매주·매달 거래 이벤트를 챙겨 드려요'}</small></a>`
+  , event: `<a class="card mod" draggable="false" data-sort="event" href="#event"><span class="tag" style="--c:var(--s6)">금융사 이벤트</span><b class="num ${pn(Ev.active ? Ev.expect : Ev.yearNet)}">${Ev.active ? signed(Ev.expect) : Ev.yearNet ? signed(Ev.yearNet) : '진행 없음'}</b><small class="mut">${Ev.active ? `진행 ${Ev.active}개에서 남을 돈${Ev.next ? ` · <span class="${Ev.next.hot ? 'gold' : ''}">${Ev.next.dday} ${esc(Ev.next.name)} ${Ev.next.t}</span>` : ''}` : Ev.yearNet ? '올해 이벤트로 번 돈' : '주식 옮기기, 월급 입금, 매달 거래 이벤트를 챙겨 드려요'}</small></a>`
   })[k]).join('')}</div>
   <div class="grid2">
     <div class="card"><div class="chead"><h2>다가오는 공모주 일정</h2><a class="sm" href="#ipo">전체 ›</a></div>${up.length ? up.map(e => `<div class="ev"><span class="dot" style="background:${e.c}"></span><div class="grow"><b>${esc(e.i.name)}</b> <span class="mut sm">${e.t}</span></div><span class="when">${md(e.d)}</span></div>`).join('') : '<div class="none">열흘 안에 잡힌 일정이 없어요.</div>'}</div>
