@@ -570,6 +570,12 @@ html:not([data-theme=gold]) .hero::after{right:0;top:0;width:220px;height:170px;
 .rown{display:grid;gap:8px;margin:12px 0}
 .whoSeg+.subtabs{margin-top:0}
 
+/* 카드테크 */
+.cdgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.cdgrid>div{background:rgb(var(--well)/calc(.22*var(--wk)));border-radius:14px;padding:10px 12px}.cdgrid span{display:block;font-size:13px;color:var(--mut)}.cdgrid b{display:block;font-size:17px;letter-spacing:-.02em;line-height:1.4;font-variant-numeric:tabular-nums}.cdgrid small{display:block;font-size:12.5px;color:var(--mut)}.cdgrid .ok small{color:var(--pos)}
+.cdamt{text-align:right;flex:none}.cdamt b{font-size:18px}
+.cdrow{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 0;border-bottom:1px solid var(--line)}.cdrow .grow{min-width:0}.cdrow b{display:block;font-size:16px}.cdrow small{display:block;color:var(--mut);font-size:13px}.cdrow button{flex:none}
+.cdrest{margin:12px 0 8px}.cdpay{margin-bottom:10px}.cdpay>small{grid-column:1/-1}.cdkeep{align-items:center;margin:10px 0 12px}
+
 /* 부수입: 겹치는 기록 확인 */
 .cfp{border-top:1px solid var(--line);padding:12px 0 4px}
 .cfl{display:flex;align-items:center;gap:10px;padding:5px 0}.cfl small{display:block;color:var(--mut);font-size:12.5px}.cfl .grow{min-width:0}
@@ -578,8 +584,8 @@ html:not([data-theme=gold]) .hero::after{right:0;top:0;width:220px;height:170px;
 .cflink{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}.cflink small{display:block}
 
 /* 증권사 이벤트 */
-#evBody{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}#evBody .kpis,#evBody .card{margin:0}
-@media(min-width:1100px){#evBody:has(>.ipc){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#evBody>:not(.ipc){grid-column:1/-1}}
+:is(#evBody,#cdBody){display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}:is(#evBody,#cdBody) .kpis,:is(#evBody,#cdBody) .card{margin:0}
+@media(min-width:1100px){:is(#evBody,#cdBody):has(>.ipc){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}:is(#evBody,#cdBody)>:not(.ipc){grid-column:1/-1}}
 .evtypes{grid-template-columns:repeat(5,minmax(0,1fr))}.evtypes button{padding:0 1px;font-size:13.5px;letter-spacing:-.04em;white-space:nowrap}
 .evnext{display:flex;align-items:center;gap:12px;margin-top:14px}.evnext b{display:block;font-size:17px;line-height:1.35}.evnext small{display:block;color:var(--mut);font-size:13px}.evnext button{flex:none}
 .evnext .grow{flex:1 1 0}
@@ -609,7 +615,7 @@ html:not([data-theme=gold]) .hero::after{right:0;top:0;width:220px;height:170px;
 .evstep .pill{font-size:11px}
 .toast{width:max-content;max-width:calc(100vw - 32px)}.toast button{flex:none;white-space:nowrap}
 .evbk{display:flex;align-items:baseline;gap:8px;margin:8px 2px -4px}.evbk b{font-size:18px;font-weight:800;letter-spacing:-.02em}.evbk small{color:var(--mut);font-size:13px;flex:1}.evbk .num{font-weight:700}
-#evBody .isec{margin-bottom:0}
+:is(#evBody,#cdBody) .isec{margin-bottom:0}
 .subtabs.evtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:0}
 .evfit{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.evrew{font-size:16.5px;font-weight:700;line-height:1.45;margin:10px 0 4px}
 
@@ -681,7 +687,7 @@ a.item{text-decoration:none}
   section[data-v=sol] .chead>.row:has(#solQ){flex-wrap:nowrap}#solQ{width:270px}
   section[data-v=book].on{grid-template-columns:repeat(2,minmax(0,1fr))}section[data-v=book]>*{grid-column:1/-1}
   section[data-v=book]>.card:has(>#bkBars),section[data-v=book]>.card:has(>#bkArea){grid-column:auto}
-  #evBody:has(>.ipc){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#evBody>:not(.ipc),#evBody>:not(.ipc)+.ipc:not(:has(+.ipc)){grid-column:1/-1}
+  :is(#evBody,#cdBody):has(>.ipc){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}:is(#evBody,#cdBody)>:not(.ipc),:is(#evBody,#cdBody)>:not(.ipc)+.ipc:not(:has(+.ipc)){grid-column:1/-1}
 }
 @media(min-width:760px) and (max-width:899px){.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2.wide-left{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
 @media(min-width:900px){

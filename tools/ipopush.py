@@ -76,13 +76,13 @@ def message(it, rate, look):
     return {'title': f"오늘 상장 · {it['name']}" + (f" ({it['who']})" if it.get('who') else ''), 'body': '\n'.join(L), 'tag': 'ipo-' + it['id'] + ('-' + it['who'] if it.get('who') else ''), 'url': './#ipo'}
 
 def events(t, today):
-    """증권사 이벤트에서 오늘 할 일. 앱이 settings/eventNext {items: [{d, t, b, tag}]} 에 날짜별 문구를 만들어 둬요. 내용은 출력하지 않아요"""
+    """이벤트·카드테크에서 오늘 할 일. 앱이 settings/eventNext {items: [{d, t, b, tag, url}]} 에 날짜별 문구를 만들어 둬요. 내용은 출력하지 않아요"""
     L = [i for i in get(t, f'users/{OWNER}/settings/eventNext').get('items') or [] if i.get('d') == today]
     if not L: return '없음'
     p = get(t, f'users/{OWNER}/settings/push')
     if not p.get('subs'): return f'{len(L)}건 있지만 앱 알림이 꺼져 있음'
     if '--dry' in sys.argv: return f'{len(L)}건 (보내지 않음)'
-    return f"{len(L)}건, 기기에 {sum(push(p, {'title': i['t'], 'body': i['b'], 'tag': i['tag'], 'url': './#event'}) for i in L)}번 보냄"
+    return f"{len(L)}건, 기기에 {sum(push(p, {'title': i['t'], 'body': i['b'], 'tag': i['tag'], 'url': i.get('url') or './#event'}) for i in L)}번 보냄"
 
 def main():
     cmd, today = (sys.argv[1:] or ['check'])[0], now().date().isoformat()
