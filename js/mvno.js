@@ -1,8 +1,8 @@
 // 알뜰폰 테크: 회선마다 받은 혜택, 낸 통신비, 아낀 통신비를 모아 실제로 남는 이득을 계산하고 갈아탈 날을 챙겨요.
-import * as db from './db.js?v=202701020845';
-import { esc, num, uid, today, addDays, ymd, won } from './util.js?v=202701020845';
-import { $, kpi, pn, signedWon, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202701020845';
-import * as sol from './sol.js?v=202701020845';
+import * as db from './db.js?v=202701021010';
+import { esc, num, uid, today, addDays, ymd, won } from './util.js?v=202701021010';
+import { $, kpi, pn, signedWon, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202701021010';
+import * as sol from './sol.js?v=202701021010';
 
 const OWNERS = [['me', '나'], ['spouse', '배우자'], ['mom', '엄마'], ['dad', '아빠']], OWN = Object.fromEntries(OWNERS);
 const ownOf = e => OWN[e?.owner] ? e.owner : 'me';

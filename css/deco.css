@@ -237,6 +237,7 @@ html[data-theme=retro]{
 :where(html[data-theme=retro]) :is(input,select,textarea){border-radius:2px;background:#fff;border:2px solid rgb(63 61 143/.6);box-shadow:var(--in3)}
 
 /* ==== 설정의 테마 고르기: 미리보기에도 글꼴과 모양을 보여 줘요 ==== */
+.themes.base{grid-template-columns:minmax(0,1fr);max-width:460px}.themes.themes.base button{flex-direction:row;align-items:center;gap:14px;padding:6px 14px 6px 6px}.themes.base .tpv{flex:0 0 42%;max-width:170px}.themes.themes.base .tpv :is(small,b){font-family:Pretendard,system-ui,sans-serif}.themes.base .tn{flex:1;min-width:0;text-align:left;font-size:16px;letter-spacing:0;white-space:normal;word-break:keep-all}.themes.base .tn small{display:block;margin-top:4px;font-size:13px;line-height:1.45;color:var(--mut);font-weight:500}
 .themes+h3{margin:22px 0 0}.themes.deco{grid-template-columns:repeat(2,minmax(0,1fr))}.themes.deco .tn{font-size:16px;letter-spacing:0}.themes.deco .tn small{display:block;font-size:12.5px;color:var(--mut);font-weight:500;white-space:normal;word-break:keep-all;line-height:1.35;margin-top:2px}
 @media(max-width:619px){.themes.deco>:last-child:nth-child(odd){grid-column:1/-1}}
 @media(min-width:620px){.themes.deco{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:900px){.themes.deco{grid-template-columns:repeat(5,minmax(0,1fr))}}
