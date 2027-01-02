@@ -1,8 +1,8 @@
 // 알뜰폰 테크: 회선마다 받은 혜택, 낸 통신비, 아낀 통신비를 모아 실제로 남는 이득을 계산하고 갈아탈 날을 챙겨요.
-import * as db from './db.js?v=202701021010';
-import { esc, num, uid, today, addDays, ymd, won } from './util.js?v=202701021010';
-import { $, kpi, pn, signedWon, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202701021010';
-import * as sol from './sol.js?v=202701021010';
+import * as db from './db.js?v=202701020925';
+import { esc, num, uid, today, addDays, ymd, won } from './util.js?v=202701020925';
+import { $, kpi, pn, signedWon, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202701020925';
+import * as sol from './sol.js?v=202701020925';
 
 const OWNERS = [['me', '나'], ['spouse', '배우자'], ['mom', '엄마'], ['dad', '아빠']], OWN = Object.fromEntries(OWNERS);
 const ownOf = e => OWN[e?.owner] ? e.owner : 'me';
@@ -11,6 +11,9 @@ const CARRIERS = ['KB리브모바일', '토스모바일', 'KT엠모바일', 'U+�
 const LOCK = 90; // 개통하고 약 90일 동안은 번호이동이 제한돼요
 const GCAT = '통신사 사은품';
 const all = () => db.all('mvno');
+/** 직접 쓴 내역: {dir: in 들어온 돈 | out 나간 돈, name, amt, date, line(비워도 됨), memo}. 지운 회선에 붙어 있던 내역은 회선 없는 내역으로 봐요 */
+const logs = () => db.all('mvnoLog'), lineOf = x => x.line && db.get('mvno', x.line), freeLogs = () => logs().filter(x => !lineOf(x));
+const logRows = L => L.map(x => ({ t: x.dir === 'out' ? 'etc' : 'gift', d: x.date, amt: x.dir === 'out' ? -num(x.amt) : num(x.amt), f: false }));
 const has = v => v != null && v !== '';
 const dd = d => d ? `${d.slice(0, 4) === today().slice(0, 4) ? '' : d.slice(2, 4) + '년 '}${+d.slice(5, 7)}/${+d.slice(8)}` : '날짜 미정';
 const diff = (a, b) => Math.round((new Date(b + 'T00:00') - new Date(a + 'T00:00')) / 864e5);
@@ -54,9 +57,9 @@ function ledger(e) {
     est.forEach((v, k) => { const d = mAdd(e.start, k); push('fee', d, -(paid == null ? v : sum ? v * paid / sum : paid / N), d > td); push('base', d, num(e.base), d > td); });
   }
   for (const p of parts(e)) push('gift', p.d, p.amt, !p.got);
-  return L;
+  return [...L, ...logRows(logs().filter(x => x.line === e.id))];
 }
-const add = L => { const s = { gift: 0, fee: 0, setup: 0, base: 0 }; for (const x of L) s[x.t] += x.amt; return { ...s, net: s.gift + s.fee + s.setup + s.base, hand: s.gift + s.fee + s.setup }; };
+const add = L => { const s = { gift: 0, fee: 0, setup: 0, etc: 0, base: 0 }; for (const x of L) s[x.t] += x.amt; return { ...s, net: s.gift + s.fee + s.setup + s.etc + s.base, hand: s.gift + s.fee + s.setup + s.etc }; };
 /** all: 끝까지 갔을 때 · now: 지금까지 */
 export function calc(e) { const L = ledger(e); return { all: add(L), now: add(L.filter(x => !x.f)), months: L.filter(x => x.t === 'fee').length || (e.start ? Math.max(1, monthsTo(e.start, e.end || leaveOf(e) || addDays(today(), 1))) : 0) }; }
 /** 지금 챙길 일: 받을 혜택과 갈아탈 날 */
@@ -70,7 +73,7 @@ function todos(L = all()) {
 }
 export function summary() {
   const y = today().slice(0, 4), A = all().filter(e => !ended(e)), N = todos().find(x => x.d);
-  return { total: all().length, active: A.length, expect: A.reduce((s, e) => s + calc(e).all.net, 0), yearNet: add(all().flatMap(ledger).filter(x => !x.f && x.d.startsWith(y))).net, next: N && { t: N.t, dday: dday(N.d), name: nameOf(N.e), hot: N.d <= today() } };
+  return { total: all().length + logs().length, active: A.length, expect: A.reduce((s, e) => s + calc(e).all.net, 0), yearNet: add([...all().flatMap(ledger), ...logRows(freeLogs())].filter(x => !x.f && x.d.startsWith(y))).net, next: N && { t: N.t, dday: dday(N.d), name: nameOf(N.e), hot: N.d <= today() } };
 }
 function warns(e) {
   const W = [], td = today(), lv = leaveOf(e), pe = promoEnd(e); if (ended(e)) return W;
@@ -89,50 +92,59 @@ const ownPill = e => ownOf(e) === 'me' ? '' : `<span class="pill own ${ownOf(e)}
 const rerender = () => { const s = $('section[data-v=mvno]'); if (s) render(s); };
 export function render(el) {
   el.innerHTML = `<div class="chead"><h1>알뜰폰</h1><button class="pri" data-act="mvNew">＋ 회선</button></div>
-    <div class="subtabs mvtabs" role="tablist">${[['now', '쓰는 회선'], ['gift', '혜택'], ['end', '이득 정리']].map(([k, t]) => `<button role="tab" data-mvtab="${k}" aria-selected="${k === tab}">${t}</button>`).join('')}</div><div id="mvBody"></div>`;
-  ({ now: rNow, gift: rGift, end: rEnd })[tab]($('#mvBody'));
+    <div class="subtabs mvtabs" role="tablist">${[['now', '회선'], ['gift', '혜택'], ['log', '내역'], ['end', '이득']].map(([k, t]) => `<button role="tab" data-mvtab="${k}" aria-selected="${k === tab}">${t}</button>`).join('')}</div><div id="mvBody"></div>`;
+  ({ now: rNow, gift: rGift, log: rLog, end: rEnd })[tab]($('#mvBody'));
 }
 const row = (t, v, sub = '') => `<tr><td>${t}${sub ? `<br><small class="mut">${sub}</small>` : ''}</td><td class="${v < 0 ? 'neg' : ''}">${v < 0 ? '−' : ''}${won(Math.abs(v))}</td></tr>`;
 /** 혜택에서 무엇이 빠지고 얼마가 남는지 */
 function breakdown(s, { label = '실질 이득', months = 0, base = 0, giftSub = '' } = {}) {
-  return `<table class="tbl brk2"><tbody>${row('혜택', s.gift, giftSub)}${row('낸 통신비', s.fee, months ? `${months}개월` : '')}${s.setup ? row('유심·개통 비용', s.setup) : ''}${s.base ? row('아낀 원래 통신비', s.base, base && months ? `월 ${won(base)} × ${months}개월` : '원래 요금제를 썼다면 냈을 돈') : ''}</tbody>
+  return `<table class="tbl brk2"><tbody>${row('혜택', s.gift, giftSub)}${row('낸 통신비', s.fee, months ? `${months}개월` : '')}${s.setup ? row('유심·개통 비용', s.setup) : ''}${s.etc ? row('직접 쓴 비용', s.etc) : ''}${s.base ? row('아낀 원래 통신비', s.base, base && months ? `월 ${won(base)} × ${months}개월` : '원래 요금제를 썼다면 냈을 돈') : ''}</tbody>
     <tfoot><tr><td>${label}</td><td class="${pn(s.net)}">${signedWon(s.net)}</td></tr></tfoot></table>${s.base ? `<p class="mut sm">아낀 통신비를 빼고 혜택에서만 남는 돈은 <b class="${pn(s.hand)}">${signedWon(s.hand)}</b>이에요.</p>` : ''}`;
 }
 const todoRow = x => `<button class="evstep ${x.d && x.d <= today() ? 'due' : ''}" data-act="${x.p ? 'mvGot' : 'mvMove'}" data-id="${esc(x.e.id)}"${x.p ? ` data-k="${esc(x.p.key)}"` : ''}><i style="--c:${x.p ? 'var(--s6)' : 'var(--s4)'}"></i><span class="grow"><b>${esc(x.t)}</b><small>${ownPill(x.e)}${esc(nameOf(x.e))} · ${x.s}</small></span><span class="when">${dd(x.d)}<small>${dday(x.d)}</small></span></button>`;
 const partRow = p => `<button class="evstep ${p.got ? 'did' : p.d && p.d <= today() ? 'due' : ''}" data-act="mvGot" data-id="${esc(p.e.id)}" data-k="${esc(p.key)}"><i style="--c:var(--s6)">${p.got ? '✓' : ''}</i><span class="grow"><b>${esc(p.name)}${p.n > 1 ? ` ${p.k + 1}/${p.n}회` : ''}</b><small>${won(p.amt)}</small></span><span class="when">${dd(p.d)}<small>${p.got ? p.amt ? '받았어요' : '못 받음' : dday(p.d)}</small></span></button>`;
 function card(e) {
-  const c = calc(e), o = open.has(e.id), fin = ended(e), P = parts(e).sort((a, b) => (a.d || '9').localeCompare(b.d || '9')), got = P.filter(p => p.got), lv = leaveOf(e), W = warns(e), n = lv && !fin ? diff(today(), lv) : null, s = c.all;
+  const c = calc(e), o = open.has(e.id), fin = ended(e), P = parts(e).sort((a, b) => (a.d || '9').localeCompare(b.d || '9')), got = P.filter(p => p.got), lv = leaveOf(e), W = warns(e), D = logs().filter(x => x.line === e.id).sort(byNew), n = lv && !fin ? diff(today(), lv) : null, s = c.all;
   return `<div class="card ipc"><div class="ihead"><div>${ownPill(e)}<b class="nm">${esc(nameOf(e))}</b><small>${[esc(e.plan || ''), e.net ? NETS.find(x => x[0] === e.net)?.[1] : '', e.use === 'sub' ? '보조 회선' : ''].filter(Boolean).join(' · ')}</small></div>${fin ? pill('옮김') : n == null ? '' : pill(n < 0 ? '할인 끝남' : n === 0 ? '오늘 갈아타기' : `갈아타기 D-${n}`, n <= 14 ? 'red' : 'gold')}</div>
-    <div class="mvnet"><span><small>${fin && P.every(p => p.got) ? '최종 실질 이득' : '실질 이득 (예상)'}</small><b class="num ${pn(s.net)}">${signedWon(s.net)}</b></span><span><small>혜택</small><b class="num">${won(s.gift)}</b></span><span><small>통신비·비용</small><b class="num">${won(-(s.fee + s.setup))}</b></span></div>
+    <div class="mvnet"><span><small>${fin && P.every(p => p.got) ? '최종 실질 이득' : '실질 이득 (예상)'}</small><b class="num ${pn(s.net)}">${signedWon(s.net)}</b></span><span><small>혜택</small><b class="num">${won(s.gift)}</b></span><span><small>통신비·비용</small><b class="num">${won(-(s.fee + s.setup + s.etc))}</b></span></div>
     <p class="mut sm mvline">${e.start ? `${dd(e.start)} 개통${lv ? ` → ${dd(lv)} ${fin ? '옮김' : '갈아타기'}` : ''} · ` : ''}월 ${won(num(e.fee))}${promoOf(e) ? ` (${promoOf(e)}개월${has(e.afterFee) ? `, 그 뒤 ${won(num(e.afterFee))}` : ''})` : ''} · 혜택 ${P.length}번 중 ${got.length}번 받음</p>
     ${W.map(w => `<p class="note evw">${w}</p>`).join('')}
-    ${o ? `${P.length ? `<div class="evsteps">${P.map(partRow).join('')}</div>` : ''}${breakdown(s, { months: c.months, base: num(e.base), giftSub: got.length < P.length ? `받은 것 ${won(c.now.gift)} + 받을 것 ${won(s.gift - c.now.gift)}` : '' })}${c.now.net !== s.net ? `<p class="mut sm">지금까지만 따지면 <b class="${pn(c.now.net)}">${signedWon(c.now.net)}</b>이에요.</p>` : ''}${!fin && freeDay(e) ? `<p class="mut sm">${dd(freeDay(e))}부터는 번호이동 제한${keepOf(e) ? '과 사은품 유지 조건' : ''}에 걸리지 않아요.</p>` : ''}${e.memo ? `<p class="mut sm">${esc(e.memo)}</p>` : ''}${/^https:\/\//.test(e.link || '') ? `<p class="sm"><a href="${esc(e.link)}" target="_blank" rel="noopener">이벤트 페이지 열기 ›</a></p>` : ''}` : ''}
+    ${o ? `${P.length || D.length ? `<div class="evsteps">${P.map(partRow).join('')}${D.map(x => logRow(x, true)).join('')}</div>` : ''}${breakdown(s, { months: c.months, base: num(e.base), giftSub: got.length < P.length ? `받은 것 ${won(c.now.gift)} + 받을 것 ${won(s.gift - c.now.gift)}` : '' })}${c.now.net !== s.net ? `<p class="mut sm">지금까지만 따지면 <b class="${pn(c.now.net)}">${signedWon(c.now.net)}</b>이에요.</p>` : ''}${!fin && freeDay(e) ? `<p class="mut sm">${dd(freeDay(e))}부터는 번호이동 제한${keepOf(e) ? '과 사은품 유지 조건' : ''}에 걸리지 않아요.</p>` : ''}${e.memo ? `<p class="mut sm">${esc(e.memo)}</p>` : ''}${/^https:\/\//.test(e.link || '') ? `<p class="sm"><a href="${esc(e.link)}" target="_blank" rel="noopener">이벤트 페이지 열기 ›</a></p>` : ''}` : ''}
     <div class="ibtn"><button class="grow" data-act="mvOpen" data-id="${esc(e.id)}" aria-expanded="${o}">${o ? '접기' : '혜택과 계산 보기'}</button>${e.end ? '' : `<button data-act="mvMove" data-id="${esc(e.id)}">옮겼어요</button>`}<button data-act="mvEdit" data-id="${esc(e.id)}">고치기</button></div></div>`;
 }
-const empty = () => `<div class="card empty"><h3>쓰고 있는 알뜰폰을 넣어 보세요</h3><p class="mut">받기로 한 혜택과 내는 요금을 넣으면<br>실제로 얼마가 남는지 계산하고,<br>할인이 끝나 갈아탈 날을 챙겨 드려요.</p><button class="pri" data-act="mvNew">＋ 첫 회선 넣기</button></div>`;
+const empty = () => `<div class="card empty"><h3>쓰고 있는 알뜰폰을 넣어 보세요</h3><p class="mut">받기로 한 혜택과 내는 요금을 넣으면<br>실제로 얼마가 남는지 계산하고,<br>할인이 끝나 갈아탈 날을 챙겨 드려요.</p><div class="row center"><button class="pri" data-act="mvNew">＋ 첫 회선 넣기</button><button data-act="mvLog">직접 쓰기</button></div></div>`;
+const byNew = (a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0);
+const logRow = (x, inCard) => { const e = lineOf(x), out = x.dir === 'out'; return `<button class="evstep mvlog" data-act="mvLog" data-id="${esc(x.id)}"><i style="--c:${out ? 'var(--s4)' : 'var(--s6)'}">${out ? '−' : '＋'}</i><span class="grow"><b>${esc(x.name)}</b><small>${[dd(x.date), inCard ? '직접 씀' : e ? `${ownPill(e)}${esc(nameOf(e))}` : '', esc(x.memo || '')].filter(Boolean).join(' · ')}</small></span><span class="when ${out ? 'neg' : 'pos'}">${out ? '−' : '+'}${won(num(x.amt))}</span></button>`; };
+let logAll = false;
+/** 직접 쓴 내역만 모아 보기. 길어지면 최근 것만 펼쳐 둬요 */
+function rLog(el) {
+  const L = logs().sort(byNew), s = add(logRows(L)), N = 10;
+  el.innerHTML = `<div class="card"><div class="chead"><h2>직접 쓰기</h2><button class="pri" data-act="mvLog">＋ 내역 쓰기</button></div><p class="mut sm" style="margin-bottom:0">회선에 넣기 애매한 혜택이나 비용을 이름, 금액, 날짜로 자유롭게 적어요. 쓴 금액은 실질 이득에 더하거나 빼요.</p></div>
+    ${L.length ? `<div class="kpis mvk">${kpi('직접 쓴 들어온 돈', won(s.gift))}${kpi('직접 쓴 나간 돈', won(-s.etc))}</div><div class="card"><div class="chead"><h2>쓴 내역</h2><span class="mut sm">${L.length}건</span></div>${L.slice(0, logAll ? L.length : N).map(x => logRow(x)).join('')}${L.length > N ? `<button class="wide" data-act="mvLogAll" style="margin-top:12px">${logAll ? '최근 것만 보기' : `나머지 ${L.length - N}건 더 보기`}</button>` : ''}</div>` : '<div class="none">아직 직접 쓴 내역이 없어요.</div>'}`;
+}
 function rNow(el) {
   const A = all().filter(e => !ended(e)).sort((a, b) => (leaveOf(a) || '9').localeCompare(leaveOf(b) || '9')); if (!all().length) { el.innerHTML = empty(); return; }
   const s = add(A.flatMap(ledger)), month = A.reduce((t, e) => t + (e.start ? feeAt(e, Math.max(0, monthsTo(e.start, addDays(today(), 1)) - 1)) : num(e.fee)), 0), T = todos().filter(x => x.d && x.d <= addDays(today(), 31));
   el.innerHTML = `${A.length ? `<div class="card hero sm"><span class="lab">지금 쓰는 ${A.length}개 회선의 실질 이득</span><div class="fig num">${signedWon(s.net)}</div><div class="delta">혜택 ${won(s.gift)} · 이번 달 통신비 ${won(month)}</div></div>` : ''}
     ${T.length ? `<div class="card"><div class="chead"><h2>곧 챙길 일</h2><span class="mut sm">한 달 안</span></div>${T.slice(0, 6).map(todoRow).join('')}</div>` : ''}
-    ${A.length ? `<h3 class="isec">쓰는 회선 <span>${A.length}</span></h3>${A.map(card).join('')}` : '<div class="none">지금 쓰는 회선이 없어요. 옮긴 회선은 「이득 정리」에 있어요.</div>'}`;
+    ${A.length ? `<h3 class="isec">쓰는 회선 <span>${A.length}</span></h3>${A.map(card).join('')}` : '<div class="none">지금 쓰는 회선이 없어요. 옮긴 회선은 「이득」에 있어요.</div>'}`;
 }
 function rGift(el) {
-  if (!all().length) { el.innerHTML = empty(); return; }
-  const P = all().flatMap(parts), W = P.filter(p => !p.got).sort((a, b) => (a.d || '9').localeCompare(b.d || '9')), G = P.filter(p => p.got).sort((a, b) => b.d.localeCompare(a.d)), sum = L => L.reduce((s, p) => s + p.amt, 0), td = today();
+  if (!all().length && !logs().length) { el.innerHTML = empty(); return; }
+  const H = logs().filter(x => x.dir !== 'out').sort(byNew), hs = H.reduce((s, x) => s + num(x.amt), 0), P = all().flatMap(parts), W = P.filter(p => !p.got).sort((a, b) => (a.d || '9').localeCompare(b.d || '9')), G = P.filter(p => p.got).sort((a, b) => b.d.localeCompare(a.d)), sum = L => L.reduce((s, p) => s + p.amt, 0), td = today();
   const late = W.filter(p => p.d && p.d < td), list = (t, L) => L.length ? `<div class="card"><div class="chead"><h2>${t}</h2><span class="mut sm">${won(sum(L))}</span></div>${L.map(p => partRow({ ...p, name: `${nameOf(p.e)} · ${p.name}` })).join('')}</div>` : '';
-  el.innerHTML = `<div class="kpis mvk">${kpi('받은 혜택', won(sum(G)), `${G.filter(p => p.amt).length}번`)}${kpi('받을 혜택', won(sum(W)), `${W.length}번`, 'gold')}</div>
+  el.innerHTML = `<div class="kpis mvk">${kpi('받은 혜택', won(sum(G) + hs), `${G.filter(p => p.amt).length + H.length}번${H.length ? ` · 직접 쓴 것 ${H.length}번` : ''}`)}${kpi('받을 혜택', won(sum(W)), `${W.length}번`, 'gold')}</div>
     ${list('받을 날이 지났어요', late)}${list('받을 혜택', W.filter(p => !late.includes(p)))}${W.length ? '' : '<div class="none">기다리는 혜택이 없어요.</div>'}
-    ${G.length ? `<div class="card"><details class="mvgot"${gotOpen ? ' open' : ''}><summary><b>받은 혜택 ${G.length}번</b> <span class="mut sm">${won(sum(G))}</span></summary>${G.map(p => partRow({ ...p, name: `${nameOf(p.e)} · ${p.name}` })).join('')}</details></div>` : ''}`;
+    ${G.length + H.length ? `<div class="card"><details class="mvgot"${gotOpen ? ' open' : ''}><summary><b>받은 혜택 ${G.length + H.length}번</b> <span class="mut sm">${won(sum(G) + hs)}</span></summary>${G.map(p => partRow({ ...p, name: `${nameOf(p.e)} · ${p.name}` })).join('')}${H.map(x => logRow(x)).join('')}</details></div>` : ''}`;
   const d = el.querySelector('.mvgot'); if (d) d.ontoggle = () => { gotOpen = d.open; };
 }
 function rEnd(el) {
-  if (!all().length) { el.innerHTML = empty(); return; }
-  const X = all().flatMap(e => ledger(e).filter(x => !x.f).map(x => ({ ...x, e }))), ys = [...new Set([today().slice(0, 4), ...X.map(x => x.d.slice(0, 4))])].sort().reverse(); if (yr !== 'all' && !ys.includes(yr)) yr = ys[0];
-  const Y = X.filter(x => yr === 'all' || x.d.startsWith(yr)), s = add(Y), m = new Map(); for (const x of Y) m.set(nameOf(x.e), [...(m.get(nameOf(x.e)) || []), x]);
+  if (!all().length && !logs().length) { el.innerHTML = empty(); return; }
+  const X = [...all().flatMap(e => ledger(e).filter(x => !x.f).map(x => ({ ...x, n: nameOf(e) }))), ...logRows(freeLogs()).map(x => ({ ...x, n: '회선 없이 쓴 것' }))], ys = [...new Set([today().slice(0, 4), ...X.map(x => x.d.slice(0, 4))])].sort().reverse(); if (yr !== 'all' && !ys.includes(yr)) yr = ys[0];
+  const Y = X.filter(x => yr === 'all' || x.d.startsWith(yr)), s = add(Y), m = new Map(); for (const x of Y) m.set(x.n, [...(m.get(x.n) || []), x]);
   const B = [...m].map(([k, L]) => [k, add(L).net]).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...B.map(b => Math.abs(b[1]))), E = all().filter(ended).sort((a, b) => b.end.localeCompare(a.end)), t = yr === 'all' ? '지금까지' : yr + '년';
   el.innerHTML = `<div class="chips">${[['all', '전체'], ...ys.map(y => [y, y + '년'])].map(([k, n]) => `<button data-mvyr="${k}" aria-pressed="${k === yr}">${n}</button>`).join('')}</div>
-    <div class="card hero sm"><span class="lab">${t} 알뜰폰으로 남은 실질 이득</span><div class="fig num">${signedWon(s.net)}</div><div class="delta">실제로 받은 혜택과 오늘까지 낸 통신비로 계산했어요.</div></div>
+    <div class="card hero sm"><span class="lab">${t} 알뜰폰으로 남은 실질 이득</span><div class="fig num">${signedWon(s.net)}</div><div class="delta">실제로 받은 혜택, 오늘까지 낸 통신비, 직접 쓴 내역으로 계산했어요.</div></div>
     <div class="card"><h2>어떻게 나온 금액인가요</h2>${breakdown(s)}</div>
     ${B.length ? `<div class="card"><h2>통신사별 실질 이득</h2>${B.map(([b, v]) => `<div class="catbar"><span>${esc(b)}</span><i><em style="width:${Math.max(3, Math.abs(v) / mx * 100)}%;background:${v < 0 ? 'var(--neg)' : 'var(--gold)'}"></em></i><b class="num ${pn(v)}">${signedWon(v)}</b></div>`).join('')}</div>` : ''}
     ${E.length ? `<h3 class="isec">옮긴 회선 <span>${E.length}</span></h3>${E.map(card).join('')}` : ''}`;
@@ -147,13 +159,34 @@ async function save(o, msg) {
   if (msg) toast(msg, async () => { old ? await db.put('mvno', old) : await db.del('mvno', o.id); for (const s of gone) await db.put('solEntries', s); });
 }
 
+/* ---------- 부수입과 겹치는지: 손으로 적어 둔 비슷한 사은품 찾기 ---------- */
+const dupOf = (d, a, name) => a && d ? db.all('solEntries').find(s => !s.id.startsWith('mvno-') && s.kind !== 'out' && s.date && Math.abs(diff(s.date, d)) <= 14 && Math.abs(num(s.amount) - a) <= 1000 && (s.cat === GCAT || (name && `${s.source || ''} ${s.memo || ''}`.includes(name)))) : null;
+const dupTxt = x => `부수입에 비슷한 기록이 이미 있어요: ${dd(x.date)} ${esc(x.source || x.cat)} ${won(num(x.amount))}. 같은 것이면 「부수입에도 적기」를 꺼 주세요.`;
+/* ---------- 내역 직접 쓰기 ---------- */
+function logSheet(id) {
+  const o = id && db.get('mvnoLog', id), x = o || { id: uid(), dir: 'in', date: today(), createdAt: Date.now() }, td = today(), sid = 'mvno-log-' + x.id, mine = db.get('solEntries', sid), M = sol.members();
+  openSheet(`<h2>${o ? '내역 고치기' : '내역 직접 쓰기'}</h2><div class="seg mvdir" role="group" aria-label="들어온 돈인지 나간 돈인지">${[['in', '들어온 돈 (혜택)'], ['out', '나간 돈 (비용)']].map(([k, t]) => `<button type="button" data-mvdir="${k}" aria-pressed="${x.dir === k}">${t}</button>`).join('')}</div><input type="hidden" name="dir" value="${x.dir}">
+    <div class="form">${field('name', '내용', x.name, 'text', 'maxlength="40" placeholder="예: 친구 추천 포인트, 해지 위약금"')}${moneyIn('amt', '금액(원)', num(x.amt), '예: 10,000')}${field('date', '날짜', x.date, 'date', `max="${td}"`)}${select('line', '어느 회선(없어도 돼요)', lineOf(x) ? x.line : '', [['', '회선 없이 적기'], ...all().map(e => [e.id, `${nameOf(e)}${ownOf(e) === 'me' ? '' : ` (${OWN[ownOf(e)]})`}${ended(e) ? ' · 옮김' : ''}`])])}${field('memo', '메모(비워도 돼요)', x.memo, 'text', 'maxlength="200"')}</div>
+    <div id="mvLogSol"><label class="mvchk"><input type="checkbox" name="sol"${mine || !o ? ' checked' : ''}><span>부수입에도 적기 <small class="mut">(${GCAT})</small></span></label>${M.length > 1 ? `<div class="form">${select('who', '누구 부수입', mine?.who || M[0].id, M.map(m => [m.id, m.label || '가족']))}</div>` : ''}<p class="note evw" id="mvDup" hidden></p></div>${sheetActions(!!o, 'mvLogDel', x.id)}`, async fd => {
+    const g = k => String(fd.get(k) || '').trim(), n = { ...x, dir: g('dir'), name: g('name'), amt: Math.abs(num(g('amt'))), date: g('date'), line: g('line'), memo: g('memo'), updatedAt: Date.now() };
+    if (!n.name) return toast('내용을 써 주세요'); if (!n.amt) return toast('금액을 넣어 주세요'); if (!n.date || n.date > td) return toast('오늘까지의 날짜를 넣어 주세요');
+    const on = n.dir === 'in' && !!fd.get('sol'), e = lineOf(n); closeSheet(); await db.put('mvnoLog', n);
+    if (on) await db.put('solEntries', { ...(mine || { id: sid, kind: 'in', cat: GCAT, memo: '알뜰폰 탭에서 적음', created: Date.now() }), who: fd.get('who') || mine?.who || M[0].id, date: n.date, amount: n.amt, source: [e && nameOf(e), n.name].filter(Boolean).join(' ') });
+    else if (mine) await db.del('solEntries', sid);
+    toast(on ? '적었어요. 부수입에도 들어갔어요' : '적었어요'); rerender();
+  });
+  const f = $('#sForm'), el = f.elements, draw = () => { $('#mvLogSol').hidden = el.dir.value === 'out'; const e = lineOf({ line: el.line.value }), h = mine ? null : dupOf(el.date.value, num(el.amt.value), e ? nameOf(e) : el.name.value.trim()), n = $('#mvDup'); n.hidden = !h; if (h) n.innerHTML = dupTxt(h); };
+  f.oninput = f.onchange = () => setTimeout(() => { if (el.dir) draw(); }); draw();
+  f.onclick = ev => { const b = ev.target.closest('[data-mvdir]'); if (!b) return; el.dir.value = b.dataset.mvdir; f.querySelectorAll('[data-mvdir]').forEach(y => y.setAttribute('aria-pressed', y === b)); draw(); };
+}
+
 /* ---------- 혜택 받았어요 ---------- */
 const KIN = { spouse: /배우자|아내|남편|와이프|신랑|신부/, mom: /엄마|어머니|모친/, dad: /아빠|아버지|부친/ };
 function gotSheet(id, key) {
   const e = db.get('mvno', id), p = e && parts(e).find(p => p.key === key); if (!p) return;
   const td = today(), M = sol.members(), mine = db.get('solEntries', solId(e, key)), who = mine?.who || (ownOf(e) !== 'me' && M.find(m => KIN[ownOf(e)].test(m.label || ''))?.id) || M[0].id;
   // 부수입에 이미 손으로 적어 둔 사은품이면 두 번 더해지지 않게 알려 줘요
-  const dup = (d, a) => !mine && a ? db.all('solEntries').find(s => !s.id.startsWith('mvno-') && s.kind !== 'out' && s.date && Math.abs(diff(s.date, d)) <= 14 && Math.abs(num(s.amount) - a) <= 1000 && (s.cat === GCAT || `${s.source || ''} ${s.memo || ''}`.includes(nameOf(e)))) : null;
+  const dup = (d, a) => mine ? null : dupOf(d, a, nameOf(e));
   const d0 = p.got?.d || (p.d && p.d <= td ? p.d : td);
   openSheet(`<h2>${esc(p.name)} 받았어요</h2><p class="mut sm">${esc(nameOf(e))}${p.n > 1 ? ` · ${p.k + 1}/${p.n}회` : ''} · 예정 ${won(num(p.g.amt))}</p><div class="form">${field('d', '받은 날', d0, 'date', `max="${td}"`)}<label>실제 가치(원)<input name="amt" data-money inputmode="numeric" value="${p.amt.toLocaleString('ko-KR')}"></label></div>
     <p class="mut sm">상품권을 팔아서 현금으로 바꿨다면 실제로 손에 들어온 금액을 적어 주세요. 못 받았으면 0을 적으면 돼요.</p>
@@ -166,7 +199,7 @@ function gotSheet(id, key) {
     else if (mine) await db.del('solEntries', mine.id);
     toast(!amt ? '못 받은 것으로 적었어요' : on ? '적었어요. 부수입에도 들어갔어요' : '적었어요');
   });
-  const f = $('#sForm'), chk = () => { const x = dup(f.elements.d.value || d0, num(f.elements.amt.value)), n = $('#mvDup'); n.hidden = !x; if (x) n.innerHTML = `부수입에 비슷한 기록이 이미 있어요: ${dd(x.date)} ${esc(x.source || x.cat)} ${won(num(x.amount))}. 같은 것이면 「부수입에도 적기」를 꺼 주세요.`; };
+  const f = $('#sForm'), chk = () => { const x = dup(f.elements.d.value || d0, num(f.elements.amt.value)), n = $('#mvDup'); n.hidden = !x; if (x) n.innerHTML = dupTxt(x); };
   f.oninput = chk; chk();
 }
 /** 옮겼어요: 실제로 옮긴(해지한) 날과 그동안 낸 요금 */
@@ -209,7 +242,7 @@ function editSheet(id) {
   }
   const draw = () => {
     f.querySelectorAll('[data-base]').forEach(x => { x.hidden = v('use') === 'sub'; }); const n = read(), box = $('#mvPrev'); if (!n.start || (n.fee === '' && !n.gifts.length)) { box.innerHTML = '<span class="mut sm">요금과 혜택을 넣으면 얼마가 남는지 바로 보여 드려요.</span>'; return; }
-    const c = calc(n), lv = leaveOf(n); box.innerHTML = `<small class="mut">${n.end ? '옮길 때까지' : lv ? `${dd(lv)}에 갈아타면` : `${c.months}개월 동안`} 남는 실질 이득</small><div class="mvprev num ${pn(c.all.net)}">${signedWon(c.all.net)}</div><small class="mut">혜택 ${won(c.all.gift)} − 통신비 ${won(-c.all.fee)}${c.all.setup ? ` − 유심·개통 ${won(-c.all.setup)}` : ''}${c.all.base ? ` + 아낀 통신비 ${won(c.all.base)}` : ''}</small>`;
+    const c = calc(n), lv = leaveOf(n); box.innerHTML = `<small class="mut">${n.end ? '옮길 때까지' : lv ? `${dd(lv)}에 갈아타면` : `${c.months}개월 동안`} 남는 실질 이득</small><div class="mvprev num ${pn(c.all.net)}">${signedWon(c.all.net)}</div><small class="mut">혜택 ${won(c.all.gift)} − 통신비 ${won(-c.all.fee)}${c.all.setup ? ` − 유심·개통 ${won(-c.all.setup)}` : ''}${c.all.etc ? ` − 직접 쓴 비용 ${won(-c.all.etc)}` : ''}${c.all.base ? ` + 아낀 통신비 ${won(c.all.base)}` : ''}</small>`;
   };
   f.oninput = f.onchange = () => setTimeout(draw); // 금액 칸의 콤마가 붙은 뒤에 읽어요
   f.onclick = ev => { if (ev.target.closest('[data-mvgadd]')) { $('#mvGs').insertAdjacentHTML('beforeend', gRow({ id: uid() })); $('#mvGs').lastElementChild.querySelector('input').focus(); } const x = ev.target.closest('[data-mvgdel]'); if (x) { x.closest('.mvg').remove(); draw(); } };
@@ -221,6 +254,9 @@ document.addEventListener('click', ev => {
   if (t) { tab = t.dataset.mvtab; return rerender(); } if (y) { yr = y.dataset.mvyr; return rerender(); }
   const b = q('[data-act]'); if (!b) return; const { act: a, id, k } = b.dataset;
   if (a === 'mvNew') editSheet();
+  else if (a === 'mvLog') logSheet(id);
+  else if (a === 'mvLogAll') { logAll = !logAll; rerender(); }
+  else if (a === 'mvLogDel') confirmTwice(b, async () => { closeSheet(); const sid = 'mvno-log-' + id, S = db.get('solEntries', sid), old = await db.del('mvnoLog', id); if (S) await db.del('solEntries', sid); toast('삭제했어요', async () => { await db.put('mvnoLog', old); if (S) await db.put('solEntries', S); }); });
   else if (a === 'mvEdit') editSheet(id);
   else if (a === 'mvOpen') { open.has(id) ? open.delete(id) : open.add(id); rerender(); }
   else if (a === 'mvGot') gotSheet(id, k);
