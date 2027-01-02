@@ -1,8 +1,8 @@
 // 알뜰폰 테크: 회선마다 받은 혜택, 낸 통신비, 아낀 통신비를 모아 실제로 남는 이득을 계산하고 해지할 날을 챙겨요.
-import * as db from './db.js?v=202701020945';
-import { esc, num, uid, today, addDays, ymd, won } from './util.js?v=202701020945';
-import { $, kpi, pn, signedWon, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202701020945';
-import * as sol from './sol.js?v=202701020945';
+import * as db from './db.js?v=202701021020';
+import { esc, num, uid, today, addDays, ymd, won } from './util.js?v=202701021020';
+import { $, kpi, pn, signedWon, toast, openSheet, closeSheet, confirmTwice, field, moneyIn, select, sheetActions } from './ui.js?v=202701021020';
+import * as sol from './sol.js?v=202701021020';
 
 const OWNERS = [['me', '나'], ['spouse', '배우자'], ['mom', '엄마'], ['dad', '아빠']], OWN = Object.fromEntries(OWNERS);
 const ownOf = e => OWN[e?.owner] ? e.owner : 'me';
@@ -98,8 +98,26 @@ const ownPill = e => ownOf(e) === 'me' ? '' : `<span class="pill own ${ownOf(e)}
 const rerender = () => { const s = $('section[data-v=mvno]'); if (s) render(s); };
 export function render(el) {
   el.innerHTML = `<div class="chead"><h1>알뜰폰</h1><button class="pri" data-act="mvNew">＋ 회선</button></div>
-    <div class="subtabs mvtabs" role="tablist">${[['now', '회선'], ['gift', '혜택'], ['log', '내역'], ['end', '이득']].map(([k, t]) => `<button role="tab" data-mvtab="${k}" aria-selected="${k === tab}">${t}</button>`).join('')}</div><div id="mvBody"></div>`;
+    <div class="subtabs mvtabs" role="tablist">${[['now', '회선'], ['gift', '혜택'], ['log', '내역'], ['end', '이득']].map(([k, t]) => `<button role="tab" data-mvtab="${k}" aria-selected="${k === tab}">${t}</button>`).join('')}</div>${earlyCard()}<div id="mvBody"></div>`;
   ({ now: rNow, gift: rGift, log: rLog, end: rEnd })[tab]($('#mvBody'));
+}
+/** 받을 날이 아직 안 됐는데 받은 것으로 체크된 혜택 (정말 미리 받았다고 한 것은 빼요) */
+const dueOf = p => p.g.due ? mAdd(p.g.due, p.k) : '', early = e => parts(e).filter(p => p.got && !p.got.early && dueOf(p) > today());
+function earlyCard() {
+  const P = all().flatMap(early); if (!P.length) return ''; const D = P.map(dueOf).sort();
+  return `<div class="card warn mvearly"><b>아직 받을 날이 안 된 혜택 ${P.length}건이 받은 것으로 되어 있어요</b><p class="sm">${dd(D[0])}${D.length > 1 ? `부터 ${dd(D[D.length - 1])}까지` : ''} 받을 ${won(P.reduce((s, p) => s + p.amt, 0))}이에요. 되돌리면 부수입에 함께 적힌 것도 지워요. 이미 지난 날짜의 혜택은 그대로 둬요.</p><div class="row"><button class="pri grow" data-act="mvEarlyUndo">안 받은 것으로 되돌리기</button><button data-act="mvEarlyOk">미리 받은 게 맞아요</button></div></div>`;
+}
+/** 체크 여러 개를 한 번에 고치기. fn(받은 기록)이 null 이면 안 받은 것으로 */
+async function fixEarly(fn, msg) {
+  const olds = [], sols = [];
+  for (const e of all()) {
+    const P = early(e); if (!P.length) continue; olds.push(e);
+    const gifts = e.gifts.map(g => { const got = { ...g.got }; for (const p of P.filter(p => p.g.id === g.id)) { const v = fn(p.got); if (v) got[p.k] = v; else delete got[p.k]; } return { ...g, got }; });
+    if (!fn({})) for (const p of P) { const x = db.get('solEntries', solId(e, p.key)); if (x) sols.push(x); }
+    await db.put('mvno', { ...e, gifts, updatedAt: Date.now() });
+  }
+  for (const x of sols) await db.del('solEntries', x.id);
+  rerender(); toast(msg, async () => { for (const e of olds) await db.put('mvno', e); for (const x of sols) await db.put('solEntries', x); });
 }
 const row = (t, v, sub = '') => `<tr><td>${t}${sub ? `<br><small class="mut">${sub}</small>` : ''}</td><td class="${v < 0 ? 'neg' : ''}">${v < 0 ? '−' : ''}${won(Math.abs(v))}</td></tr>`;
 /** 혜택에서 무엇이 빠지고 얼마가 남는지 */
@@ -194,13 +212,14 @@ function gotSheet(id, key) {
   const td = today(), M = sol.members(), mine = db.get('solEntries', solId(e, key)), who = mine?.who || (ownOf(e) !== 'me' && M.find(m => KIN[ownOf(e)].test(m.label || ''))?.id) || M[0].id;
   // 부수입에 이미 손으로 적어 둔 사은품이면 두 번 더해지지 않게 알려 줘요
   const dup = (d, a) => mine ? null : dupOf(d, a, nameOf(e));
+  const due = dueOf(p), soon = !p.got && due > td; // 받을 날이 안 된 혜택을 실수로 체크하지 않게 한 번 더 알려 줘요
   const d0 = p.got?.d || (p.d && p.d <= td ? p.d : td);
-  openSheet(`<h2>${esc(p.name)} 받았어요</h2><p class="mut sm">${esc(nameOf(e))}${p.n > 1 ? ` · ${p.k + 1}/${p.n}회` : ''} · 예정 ${won(num(p.g.amt))}</p><div class="form">${field('d', '받은 날', d0, 'date', `max="${td}"`)}<label>실제 가치(원)<input name="amt" data-money inputmode="numeric" value="${p.amt.toLocaleString('ko-KR')}"></label></div>
+  openSheet(`<h2>${esc(p.name)} 받았어요</h2><p class="mut sm">${esc(nameOf(e))}${p.n > 1 ? ` · ${p.k + 1}/${p.n}회` : ''} · 예정 ${won(num(p.g.amt))}</p>${soon ? `<p class="note evw"><b>아직 받을 날(${dd(due)})이 안 됐어요.</b> 받기 전이면 취소를 눌러 주세요.</p>` : ''}<div class="form">${field('d', '받은 날', d0, 'date', `max="${td}"`)}<label>실제 가치(원)<input name="amt" data-money inputmode="numeric" value="${p.amt.toLocaleString('ko-KR')}"></label></div>
     <p class="mut sm">상품권을 팔아서 현금으로 바꿨다면 실제로 손에 들어온 금액을 적어 주세요. 못 받았으면 0을 적으면 돼요.</p>
     <label class="mvchk"><input type="checkbox" name="sol"${mine || (!p.got && !dup(d0, p.amt)) ? ' checked' : ''}><span>부수입에도 적기 <small class="mut">(${GCAT})</small></span></label>${M.length > 1 ? `<div class="form">${select('who', '누구 부수입', who, M.map(m => [m.id, m.label || '가족']))}</div>` : ''}<p class="note evw" id="mvDup" hidden></p>
-    <div class="sact">${p.got ? `<button type="button" class="dan" data-act="mvUngot" data-id="${esc(id)}" data-k="${esc(key)}">안 받은 것으로</button>` : ''}<button type="button" data-act="close">취소</button><button class="pri">저장</button></div>`, async fd => {
+    <div class="sact">${p.got ? `<button type="button" class="dan" data-act="mvUngot" data-id="${esc(id)}" data-k="${esc(key)}">안 받은 것으로</button>` : ''}<button type="button" data-act="close">취소</button><button class="pri">${soon ? '미리 받았어요' : '저장'}</button></div>`, async fd => {
     const d = fd.get('d'), amt = num(fd.get('amt')); if (!d || d > td) return toast('오늘까지의 날짜를 넣어 주세요'); if (!String(fd.get('amt')).trim() || amt < 0) return toast('받은 금액을 넣어 주세요. 못 받았으면 0이에요');
-    const on = !!fd.get('sol') && amt > 0, w = fd.get('who') || who, o = { ...e, gifts: e.gifts.map(g => g.id === p.g.id ? { ...g, got: { ...g.got, [p.k]: { d, amt } } } : g) };
+    const on = !!fd.get('sol') && amt > 0, w = fd.get('who') || who, o = { ...e, gifts: e.gifts.map(g => g.id === p.g.id ? { ...g, got: { ...g.got, [p.k]: { d, amt, ...((soon || p.got?.early) && { early: true }) } } } : g) };
     closeSheet(); await save(o);
     if (on) await db.put('solEntries', { ...(mine || { id: solId(e, key), kind: 'in', cat: GCAT, memo: '알뜰폰 탭에서 적음', created: Date.now() }), who: w, date: d, amount: amt, source: `${nameOf(e)} ${p.name}${p.n > 1 ? ` ${p.k + 1}/${p.n}회` : ''}` });
     else if (mine) await db.del('solEntries', mine.id);
@@ -271,6 +290,8 @@ document.addEventListener('click', ev => {
   else if (a === 'mvEdit') editSheet(id);
   else if (a === 'mvOpen') { open.has(id) ? open.delete(id) : open.add(id); rerender(); }
   else if (a === 'mvGot') gotSheet(id, k);
+  else if (a === 'mvEarlyUndo') fixEarly(() => null, '안 받은 것으로 되돌렸어요');
+  else if (a === 'mvEarlyOk') fixEarly(g => ({ ...g, early: true }), '그대로 둘게요');
   else if (a === 'mvMove') moveSheet(id);
   else if (a === 'mvUngot') { const e = db.get('mvno', id), [g, n] = k.split(':'); closeSheet(); save({ ...e, gifts: e.gifts.map(x => { if (x.id !== g) return x; const got = { ...x.got }; delete got[n]; return { ...x, got }; }) }, '안 받은 것으로 바꿨어요'); }
   else if (a === 'mvDel') confirmTwice(b, async () => { closeSheet(); const S = solOf({ id }), old = await db.del('mvno', id); for (const s of S) await db.del('solEntries', s.id); toast('삭제했어요', async () => { await db.put('mvno', old); for (const s of S) await db.put('solEntries', s); }); });
